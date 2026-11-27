@@ -1364,7 +1364,10 @@ export class ConfigComponent implements OnInit {
     tipo.precios.T3_Cantidad = item.T3_Cantidad || item.cantidad;
     tipo.precios.T3_Tejido = Number(item.T3_Tejido) || 0;
     tipo.precios.T3_PVP = Number(item.T3_PVP) || 0;
-    tipo.precios.T3_PVP_C1 = '';
+    /* sqlLeroy/23: el C1 grabado (clientes con coeficiente_c1; si no, vacío) y la impresión digital de la línea */
+    tipo.precios.T3_PVP_C1 = item.T3_PVP_C1 || '';
+    tipo.impresion = String(item.impresion_1) === '1' || item.impresion_1 === true;
+    tipo.impresion_imagen = tipo.impresion ? (item.impresion_imagen_1 || '') : '';
     (tipo as any).ver = {
       tipo: item.ver_tipo || '', tipoCodigo: item.ver_tipo_codigo || '',
       modalidad: item.ver_modalidad || '', modalidadCodigo: item.ver_modalidad_codigo || '',

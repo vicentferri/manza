@@ -218,6 +218,9 @@ export class VerticalComponent implements OnInit, OnChanges {
       } else {
          this.PV_SEL_1 = false;
          this.PV_SEL_2 = true;
+         /* sqlLeroy/24 (bugfix): la inclinada solo tiene la completa; si se quedaba el tipo de la Normal (solo tejido o solo
+            riel), CheckPrice la valoraba como tal con las medidas de la Normal */
+         this.TipoVertical = '1';
       }
    }
 

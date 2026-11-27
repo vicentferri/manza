@@ -545,8 +545,8 @@
                         <div class="row">
                             <div class="col-xl-7 col-lg-9">
                                 <app-acc-tabla [catalogo]="pestanaVer.id" [titulo]="pestanaVer.label" [singular]="pestanaVer.singular" [ayuda]="pestanaVer.ayuda"
-                                    [conValor]="!!pestanaVer.conValor" [unidad]="pestanaVer.unidad || ''"
-                                    padreCampo="tipo_id" [padreId]="tipoVerId" [copiarDe]="otrosTiposVer"></app-acc-tabla>
+                                    [conValor]="!!pestanaVer.conValor" [unidad]="pestanaVer.unidad || ''" [fijo]="!!pestanaVer.fijo"
+                                    padreCampo="tipo_id" [padreId]="tipoVerId" [copiarDe]="pestanaVer.fijo ? [] : otrosTiposVer"></app-acc-tabla>
                             </div>
                         </div>
                     </ng-container>

@@ -47,6 +47,8 @@
       <div class="cfg-dato" *ngIf="ver.accionamiento"><span>Accionamiento</span><strong>{{ ver.accionamiento }}</strong></div>
       <div class="cfg-dato" *ngIf="ver.soporte"><span>{{ "SOPORTES" | translate }}</span><strong>{{ ver.soporte }}</strong></div>
       <div class="cfg-dato" *ngIf="ver.recogida"><span>Recogida</span><strong>{{ ver.recogida }}</strong></div>
+      <!-- sqlLeroy/23: código 48 del mecanismo del cliente (solo riel, combinada o soportes cobrados) -->
+      <div class="cfg-dato" *ngIf="ver.codigo48"><span>Cód. 48 mecanismo</span><strong>{{ ver.codigo48 }}</strong></div>
       <div class="cfg-dato cfg-dato-ancho" *ngIf="item.tej_tipo_text">
         <span>{{ "TEJIDO" | translate }}</span>
         <strong>{{ item.tej_tipo_text | frase }} · {{ item.tej_color_text | frase }}<span *ngIf="ver.color2"> · combinada con {{ ver.color2 | frase }}</span></strong>
