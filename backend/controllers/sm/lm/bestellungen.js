@@ -453,10 +453,20 @@ function Add_Tipo_3(idrow,values){
         PV_Accionamiento_2 = values.PV_Accionamiento_2;
         PV_TipoSoporte_2 = values.PV_TipoSoporte_2;
         PV_TipoRecogida_2 = values.PV_TipoRecogida_2;
+        /* sqlLeroy (bugfix 27/11): el tejido de la inclinada viene en los mismos PV_Tejido_* que la normal (CortinaTipo.Vertical_Add_T2)
+           y solo se leía en el bloque de la normal: el pedido de una inclinada se grababa sin tejido */
+        PV_Tejido_id = values.PV_Tejido_id;
+        PV_Tejido_text = values.PV_Tejido_text;
+        PV_Tejido_c1_id = values.PV_Tejido_c1_id;
+        PV_Tejido_c1_text = values.PV_Tejido_c1_text;
+        PV_Tejido_c2_id = values.PV_Tejido_c2_id;
+        PV_Tejido_c2_text = values.PV_Tejido_c2_text;
         Estancia_ID = values.PV_estancia_id_2;
         Estancia = values.PV_estancia_obs_2;
         PV_Impresion_2 = (values.PV_Impresion_2 == true) ? 1 : 0;
         PV_ID_Imagen_2 = PV_Impresion_2 ? Check(values.PV_ID_Imagen_2, '') : '';
+        /* sqlLeroy/24 (bugfix): la inclinada solo tiene la completa; el configurador no reiniciaba el tipo al pasar a inclinada */
+        TipoVertical = 1;
     }
 
     if (values.precios != null)

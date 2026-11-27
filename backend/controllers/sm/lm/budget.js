@@ -353,6 +353,17 @@ function Add_Tipo_2(idrow,values){
  
 }
  
+/* sqlLeroy/24: ¿el alta antigua del presupuesto del vertical ya tiene @TipoVertical? Se mira una vez y, cuando lo tiene, se
+   recuerda; con el SP de antes no se manda (mssql daría error por un parámetro que no existe) */
+var presupuestoT3ConTipoVertical = false;
+function presupuestoT3TieneTipoVertical() {
+  if (presupuestoT3ConTipoVertical) return Promise.resolve(true);
+  return new sql.Request()
+    .query("select count(*) as n from sys.parameters where object_id = object_id('dbo.sol_presupuestos_cola_tipo_3_add') and name = '@TipoVertical'")
+    .then(function (r) { presupuestoT3ConTipoVertical = r.recordset[0].n > 0; return presupuestoT3ConTipoVertical; })
+    .catch(function () { return false; });
+}
+
 function Add_Tipo_3(idrow,values){
  
     //console.log(values);
@@ -439,11 +450,24 @@ function Add_Tipo_3(idrow,values){
         PV_Accionamiento_2 = values.PV_Accionamiento_2;
         PV_TipoSoporte_2 = values.PV_TipoSoporte_2;
         PV_TipoRecogida_2 = values.PV_TipoRecogida_2;
+        /* sqlLeroy (bugfix 27/11): el tejido de la inclinada viene en los mismos PV_Tejido_* que la normal (CortinaTipo.Vertical_Add_T2)
+           y solo se leía en el bloque de la normal: el pedido de una inclinada se grababa sin tejido */
+        PV_Tejido_id = values.PV_Tejido_id;
+        PV_Tejido_text = values.PV_Tejido_text;
+        PV_Tejido_c1_id = values.PV_Tejido_c1_id;
+        PV_Tejido_c1_text = values.PV_Tejido_c1_text;
+        PV_Tejido_c2_id = values.PV_Tejido_c2_id;
+        PV_Tejido_c2_text = values.PV_Tejido_c2_text;
         Estancia_ID = values.PV_estancia_id_2;
         Estancia = values.PV_estancia_obs_2;
         PV_Impresion_2 = (values.PV_Impresion_2 == true) ? 1 : 0;
         PV_ID_Imagen_2 = PV_Impresion_2 ? Check(values.PV_ID_Imagen_2, '') : '';
     }
+
+    /* sqlLeroy/24 (bugfix): el tipo de pedido (1 tejido + riel, 2 solo tejido, 3 solo riel) se guarda en el presupuesto, como en
+       el pedido, para que la conversión no lo pierda. La inclinada solo tiene la completa (el configurador no reiniciaba el tipo) */
+    var TipoVertical = isel2 == 1 ? 1 : parseInt(values.TipoVertical, 10);
+    if (!(TipoVertical >= 1 && TipoVertical <= 3)) TipoVertical = null;
 
      var FechaEntrega      =  Check(values.precios.T3_Fecha_Entrega);
 
@@ -523,6 +547,8 @@ var request = new sql.Request();
 
   // Devuelve una promesa que se resuelve al terminar el alta de la línea (los errores solo se registran)
   return new Promise(function (resolve) {
+  presupuestoT3TieneTipoVertical().then(function (conTipo) {
+  if (conTipo) request.input('TipoVertical', sql.Int, TipoVertical);
   request.execute('sol_presupuestos_cola_tipo_3_add',
         function(err, recordsets, returnValue) {
  
@@ -531,6 +557,7 @@ var request = new sql.Request();
             }
            resolve();
        });
+  });
   });
      
 }
