@@ -4,6 +4,7 @@ import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
+import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, DocumentoPerfil, documentosDe } from '../config/perfil-configurador.service';
 
 /*
  * Vertical con las listas de la pantalla Productos (SOL_ACC_VER_*, C:\dev\prod\sqlVertical). Solo lo pinta
@@ -25,6 +26,11 @@ import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
  *
  * La línea viaja en la cesta como un CortinaTipo de tipo 3: la selección en `nver` (lo que graba el backend), los
  * textos para la cesta en `ver` y los importes en precios.T3_*.
+ *
+ * Cliente con rejilla propia (Leroy, sql/sqlLeroy 17-24; `opc.rejilla`): precio con su tarifa de siempre (rejilla, riel y
+ * tejido); el solo riel pide ancho de lama; combinada en los tipos que la admiten (`tipo.combinada`: Normal e Inclinada) y con
+ * impresión; tejidos en un solo grupo; C1 en pantalla y en la cesta; código 48 del mecanismo; foto del tejido y documentos del
+ * perfil (Ver cotas, COMPONENTES).
  */
 @Component({
    selector: 'manza-vertical-nuevo',
@@ -86,12 +92,18 @@ export class VerticalNuevoComponent implements OnChanges {
    /* Línea de la cesta que se quiere editar antes de que lleguen las opciones */
    private edicionPendiente: any = null;
 
-   constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService) { }
+   /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (Ver cotas, COMPONENTES) */
+   perfilCfg: PerfilConfigurador = PERFIL_VACIO;
+   get documentos(): DocumentoPerfil[] { return documentosDe(this.perfilCfg, 3); }
+
+   constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService,
+      private perfilConfigurador: PerfilConfiguradorService) { }
 
    ngOnChanges(changes: SimpleChanges): void {
       if ((changes['Cliente'] || changes['SubCliente']) && parseInt(this.Cliente, 10) > 0) {
          this.cargarOpciones();
          this.cargarEstancias();
+         this.perfilConfigurador.perfil(this.Cliente).subscribe(p => this.perfilCfg = p);
       }
    }
 
@@ -145,7 +157,16 @@ export class VerticalNuevoComponent implements OnChanges {
    get conTejido(): boolean { return this.codModalidad === 'COMPLETA' || this.codModalidad === 'SOLO_TEJIDO'; }
    get conAncho(): boolean { return this.codModalidad === 'COMPLETA' || this.codModalidad === 'SOLO_MECANISMO'; }
    get conAlto(): boolean { return this.codModalidad === 'COMPLETA' || this.codModalidad === 'SOLO_TEJIDO'; }
-   get admiteCombinada(): boolean { return this.codTipo === 'NORMAL' && this.codModalidad === 'COMPLETA' && !this.impresion; }
+   /* Cliente con rejilla propia (Leroy) */
+   get conRejilla(): boolean { return !!(this.opc && this.opc.rejilla); }
+   /* Ancho de lama: con tejido y, con rejilla, también en el solo riel (su tarifa depende de la lama) */
+   get conLama(): boolean { return this.conTejido || (this.conRejilla && this.codModalidad === 'SOLO_MECANISMO'); }
+   /* Combinada: en la completa de los tipos que la admiten (sqlLeroy/21; sin el dato, solo la Normal). Con rejilla, también
+      con impresión (como su configurador de siempre) */
+   get admiteCombinada(): boolean {
+      const conTipo = this.tipoSel && (this.tipoSel.combinada !== undefined ? !!this.tipoSel.combinada : this.codTipo === 'NORMAL');
+      return conTipo && this.codModalidad === 'COMPLETA' && (!this.impresion || this.conRejilla);
+   }
    /* La impresión digital sale solo en la completa y si el tipo tiene algún tejido apto */
    get hayImpresion(): boolean {
       if (this.codModalidad !== 'COMPLETA' || !this.opc || !this.tipoSel) { return false; }
@@ -158,7 +179,7 @@ export class VerticalNuevoComponent implements OnChanges {
       return this.codModalidad === 'SOLO_TEJIDO' ? 'Número de lamas' : this.codModalidad === 'SOLO_MECANISMO' ? 'Rieles' : 'Cortinas';
    }
 
-   get anchosLama(): any[] { return this.tipoSel && this.conTejido ? this.tipoSel.anchosLama : []; }
+   get anchosLama(): any[] { return this.tipoSel && this.conLama ? this.tipoSel.anchosLama : []; }
    get posiciones(): any[] { return this.tipoSel && this.conMecanismo ? this.tipoSel.posiciones : []; }
    get coloresRiel(): any[] { return this.tipoSel && this.conMecanismo ? this.tipoSel.coloresRiel : []; }
    get accionamientos(): any[] { return this.tipoSel && this.conMecanismo ? this.tipoSel.accionamientos : []; }
@@ -230,7 +251,8 @@ export class VerticalNuevoComponent implements OnChanges {
       if (this.nombreTejido && !this.nombresTejido.includes(this.nombreTejido)) { this.nombreTejido = ''; }
       if (this.colorTejido && !this.coloresTejido.includes(this.colorTejido)) { this.colorTejido = ''; }
    }
-   etiquetaTipo(t: any): string { return t.tipo || 'Sin tipo'; }
+   /* Con rejilla, todos los tejidos van en un único "tipo" que se elige solo (el desplegable no se ve), como su pantalla de siempre */
+   etiquetaTipo(t: any): string { return this.conRejilla ? 'Tejidos' : (t.tipo || 'Sin tipo'); }
    get tiposTejido(): string[] { return this.distintos(this.tejidosDisponibles.map(t => this.etiquetaTipo(t))); }
    get nombresTejido(): string[] {
       return this.distintos(this.tejidosDisponibles.filter(t => this.etiquetaTipo(t) === this.tipoTejido).map(t => t.nombre));
@@ -251,6 +273,15 @@ export class VerticalNuevoComponent implements OnChanges {
    }
    get tejidoFila(): any { return this.colorTejido ? this.filaDe(this.colorTejido) : null; }
    get tejido2Fila(): any { return this.combinada && this.colorTejido2 ? this.filaDe(this.colorTejido2) : null; }
+
+   /* Foto del color (parámetro imagenes_tejido del perfil): los ids de su configurador de siempre */
+   get fotoTejido(): any { const f = this.tejidoFila; return f && f.antiguo ? f.antiguo : null; }
+
+   /* C1 de Leroy ('C1 0001234', céntimos) de un importe ya calculado por el servidor */
+   c1Texto(valor: any): string {
+      if (valor === null || valor === undefined || valor === '') { return ''; }
+      return 'C1 ' + ('0000000' + Math.round(Number(valor) * 100)).slice(-7);
+   }
 
    cambiarTipoTejido(): void {
       this.nombreTejido = '';
@@ -361,11 +392,28 @@ export class VerticalNuevoComponent implements OnChanges {
 
       const t = this.construirLinea();
       /* importes para la cesta (el servidor los vuelve a calcular al grabar) */
+      const p = this.precio;
       t.precios.T3_Cantidad = this.cantidad;
-      t.precios.T3_Tejido = this.precio.unitario;
-      t.precios.T3_PVP = this.precio.total;
-      t.precios.T3_PVP_C1 = '';
-      (t as any).desglose = this.precio.desglose;
+      t.precios.T3_Tejido = p.unitario;
+      t.precios.T3_PVP = p.total;
+      t.precios.T3_PVP_C1 = p.c1 || '';
+      /* con rejilla (Leroy), las columnas como las graba el alta (sqlLeroy/23): tejido por unidad en la completa y de toda la
+         línea en el solo riel y el solo tejido; combinada por unidad; soporte = precio de uno y nº por cortina; C1 de la línea */
+      if (this.conRejilla && p.columnas) {
+         const c = p.columnas, cc = p.c1_columnas;
+         const n = Number(this.cantidad) || 1;
+         const porLinea = this.codModalidad !== 'COMPLETA';
+         const c1Comb = cc && c.combinada ? cc.combinada * n : null, c1Sop = cc && c.soporte ? cc.soporte * n : null;
+         t.precios.T3_Tejido = porLinea ? p.total : c.tejido;
+         t.precios.T3_Tejido_C1 = cc && p.c1_total !== null ? this.c1Texto(p.c1_total - (c1Comb || 0) - (c1Sop || 0)) : '';
+         t.precios.T3_TejidosCombinados = c.combinada || 0;
+         t.precios.T3_TejidosCombinados_C1 = this.c1Texto(c1Comb);
+         t.precios.T3_NumSoportes = c.soporte ? c.num_soportes : 0;
+         t.precios.T3_TipoSoporte = c.soporte && c.num_soportes ? Math.round(c.soporte / c.num_soportes * 100) / 100 : 0;
+         t.precios.T3_TipoSoporte_C1 = this.c1Texto(c1Sop);
+      }
+      (t as any).desglose = p.desglose;
+      (t as any).ver.codigo48 = p.codigo_48 || '';
 
       this.precio = null;
       this.onAdd.emit(t);

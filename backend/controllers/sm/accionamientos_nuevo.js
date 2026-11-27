@@ -85,6 +85,10 @@ const CATALOGOS = {
   ver_accionamientos:        { tabla: 'SOL_ACC_VER_ACCIONAMIENTO', sinSistema: true, ...POR_TIPO_VERTICAL },
   ver_soportes:              { tabla: 'SOL_ACC_VER_SOPORTE', sinSistema: true, ...POR_TIPO_VERTICAL },
   ver_recogidas:             { tabla: 'SOL_ACC_VER_RECOGIDA', sinSistema: true, ...POR_TIPO_VERTICAL },
+  /* sqlLeroy/21: combinada (dos colores), una fila fija COMBINADA en los tipos que la admiten (Normal e Inclinada): el elemento
+     al que se cuelga su suplemento. Fija y sin copiar a otro tipo (la Viena no tiene combinada) */
+  ver_combinadas:            { tabla: 'SOL_ACC_VER_COMBINADA', sinSistema: true, ...POR_TIPO_VERTICAL, copiable: false, fijo: true,
+                               protegidos: ['COMBINADA'] },
   /* Panel japonés (sqlPanelJapones/01): producto propio, sin sistemas ni tipos; listas planas y propias del panel.
      Modalidades fijas (COMPLETA, SOLO_RIEL, SOLO_TEJIDO); el número de vías es un valor entero (entero: true) */
   pj_modalidades:            { tabla: 'SOL_ACC_PJ_MODALIDAD', sinSistema: true, fijo: true, protegidos: ['COMPLETA', 'SOLO_RIEL', 'SOLO_TEJIDO'] },

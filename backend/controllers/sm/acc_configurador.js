@@ -956,6 +956,7 @@ const ERRORES_VER = {
   '-22': 'Desglose del precio no válido',
   '-50': 'Tipo de vertical no válido',
   '-51': 'Esa modalidad no está disponible para el tipo de vertical',
+  /* sqlLeroy/23: con la tarifa del cliente (Leroy), el solo riel también lleva ancho de lama */
   '-52': 'Ancho de lama no válido para ese tipo y esa modalidad',
   '-53': 'Posición del mecanismo no válida para ese tipo y esa modalidad',
   '-54': 'Color del riel no válido para ese tipo y esa modalidad',
@@ -963,10 +964,11 @@ const ERRORES_VER = {
   '-56': 'Soporte no válido para ese tipo y esa modalidad',
   '-57': 'Recogida no válida para ese tipo y esa modalidad',
   '-58': 'El tejido no está disponible para ese tipo de vertical (o la modalidad no lleva tejido)',
-  '-59': 'Combinada no válida: solo en la Normal completa y con otro color del mismo tejido',
+  /* sqlLeroy/23: la combinada, en los tipos con su elemento COMBINADA (Normal e Inclinada) */
+  '-59': 'Combinada no válida: solo en la completa de los tipos que la admiten y con otro color del mismo tejido',
   '-60': 'Medidas o cantidad no válidas para esa modalidad',
   '-61': 'Inclinada: indique el espacio a cubrir y el alto mínimo y máximo (mínimo menor que máximo, 30° como mucho)',
-  '-62': 'La impresión digital solo se puede pedir en la completa, sin combinar colores y con un tejido que la admita'
+  '-62': 'La impresión digital solo se puede pedir en la completa y con un tejido que la admita (sin combinar colores, salvo con tarifa del cliente)'
 };
 
 /* Interruptor del Vertical (sqlVertical/02), independiente de los demás productos */
@@ -1056,6 +1058,30 @@ async function ver_opciones(req, res) {
       return resto;
     });
 
+    /* sqlLeroy/20-23: rejilla del cliente (Leroy: su tarifa de siempre), combinada por tipo (sqlLeroy/21), códigos 48 del
+       cliente y, con rejilla, la foto del tejido de su pantalla de siempre. Sin los scripts, como antes */
+    const rejillaFilas = await q(`select tejido, impresion from dbo.SOL_ACC_TARIFA_REJILLA where cliente = ${cliente} and producto = 3`)
+      .catch(() => []);
+    const combinadas = await q(`select tipo_id from dbo.SOL_ACC_VER_COMBINADA where codigo = 'COMBINADA' and activo = 1`)
+      .catch(() => null);
+    const codigosFilas = await q(`select catalogo, clave, codigo from dbo.CFG_CLIENTE_CODIGO where cliente = ${cliente} and ambito = 'OPCION'`)
+      .catch(() => []);
+    const codigos = {};
+    codigosFilas.forEach(c => { (codigos[c.catalogo] = codigos[c.catalogo] || {})[c.clave] = c.codigo; });
+    const tejidosPerfil = s.filtrarTejidos('VER', tejidos);
+    if (rejillaFilas.length) {
+      /* con rejilla, solo se imprime lo que tiene tarifa «con impresión» en su rejilla (también con combinada) */
+      const conImpresion = new Set(rejillaFilas.filter(f => f.impresion === true || f.impresion === 1).map(f => f.tejido));
+      tejidosPerfil.forEach(t => { t.impresion_digital = conImpresion.has(t.id) ? 1 : 0; });
+      const antiguos = await q(`select tejido_maestro, tejido_antiguo, color_antiguo from dbo.CFG_TEJIDO_EQUIVALENCIA
+        where cliente = ${cliente} and producto = 3 and tejido_maestro is not null and origen <> 'EXCLUIDO'
+        order by tejido_maestro, color_antiguo`).catch(() => []);
+      const porMaestro = {};
+      antiguos.forEach(a => { if (!porMaestro[a.tejido_maestro]) porMaestro[a.tejido_maestro] = { tejido: a.tejido_antiguo, color: a.color_antiguo }; });
+      tejidosPerfil.forEach(t => { t.antiguo = porMaestro[t.id] || null; });
+    }
+    const conCombinada = combinadas ? new Set(combinadas.map(c => c.tipo_id)) : null;
+
     res.status(200).send({
       tipos: tipos.map(t => Object.assign(t, {
         modalidades: (modPorTipo[t.id] || []).filter(id => modA.has(id)),
@@ -1065,10 +1091,16 @@ async function ver_opciones(req, res) {
         accionamientos: de(accionamientos, t.id),
         soportes: de(soportes, t.id),
         recogidas: de(recogidas, t.id),
-        tejidos: tejPorTipo[t.id] || []
+        tejidos: tejPorTipo[t.id] || [],
+        /* sqlLeroy/21: admite combinada (sin el script, solo la Normal, como antes) */
+        combinada: conCombinada ? conCombinada.has(t.id) : t.codigo === 'NORMAL'
       })),
       modalidades,
-      tejidos: s.filtrarTejidos('VER', tejidos)
+      tejidos: tejidosPerfil,
+      /* sqlLeroy/20-23: el cliente valora con su rejilla (el solo riel pide ancho de lama, la impresión admite combinada y la
+         inclinada) y sus códigos 48 por lista (ver_mecanismo: por tipo de vertical) */
+      rejilla: rejillaFilas.length > 0,
+      codigos
     });
   } catch (err) {
     console.error(err);
@@ -1104,19 +1136,79 @@ async function precioLineaVer(pool, cliente, l) {
     .output('mensaje', sql.VarChar(250))
     .output('aviso', sql.VarChar(250));
   [d('base'), d('importe_impresion'), d('suplementos'), d('unitario'), d('total')].forEach(([nombre, tipo]) => request.output(nombre, tipo));
+  /* sqlLeroy/22: alto mínimo de la inclinada (30°), C1 por concepto y columnas de la línea; sin el script no se mandan */
+  const nuevo = await spTiene(pool, 'sp_acc_ver_precio_linea', 'c1_total');
+  if (nuevo) {
+    request.input('alto_min', sql.Decimal(12, 2), medidaVer(n.alto_min));
+    [d('c1_unitario'), d('c1_total'), d('c1_tejido'), d('c1_combinada'), d('c1_soporte'), d('col_tejido'), d('col_combinada'),
+     d('col_soporte')].forEach(([nombre, tipo]) => request.output(nombre, tipo));
+    request.output('c1', sql.VarChar(25)).output('num_soportes', sql.Int);
+  }
   const r = await request.execute('sp_acc_ver_precio_linea');
   const o = r.output;
   if (r.returnValue !== 0) {
     return { codigo: r.returnValue, mensaje: o.mensaje || 'No se puede calcular el precio', aviso: o.aviso || null };
   }
+  const columnas = nuevo ? { tejido: o.col_tejido, combinada: o.col_combinada, soporte: o.col_soporte, num_soportes: o.num_soportes } : null;
   return {
     codigo: 0,
     aviso: o.aviso || null,
     tipo_tarifa: null,
     tarifa: o.tarifa,
     base: o.base, impresion: o.importe_impresion, suplementos: o.suplementos, unitario: o.unitario, total: o.total,
-    desglose: (r.recordset || []).map(f => ({ concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe }))
+    /* sqlLeroy/22: C1 (solo perfiles con coeficiente_c1; si no, null) y columnas de siempre de la línea (por unidad) */
+    columnas,
+    c1: nuevo ? o.c1 || null : null, c1_unitario: nuevo ? o.c1_unitario : null, c1_total: nuevo ? o.c1_total : null,
+    c1_columnas: nuevo && o.c1_unitario !== null ? { tejido: o.c1_tejido, combinada: o.c1_combinada, soporte: o.c1_soporte } : null,
+    /* sqlLeroy/18-23: código 48 del mecanismo del cliente (solo riel, combinada o soportes cobrados), como lo grabará el alta */
+    codigo_48: nuevo ? await codigo48Ver(pool, cliente, n, columnas) : null,
+    desglose: await nombresPerfilDesgloseVer(pool, cliente, n, (r.recordset || []).map(f => ({
+      concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe, c1: f.c1 === undefined ? null : f.c1
+    })))
   };
+}
+
+/* sqlLeroy/23: el código 48 del mecanismo que pondrá sp_acc_t3_codigo_48 (CFG_CLIENTE_CODIGO, ver_mecanismo, clave = tipo) */
+async function codigo48Ver(pool, cliente, n, columnas) {
+  try {
+    const r = await pool.request().input('cliente', sql.Int, cliente).input('tipo', sql.VarChar(50), String(entero(n.tipo)))
+      .input('modalidad', sql.Int, entero(n.modalidad))
+      .query(`select (select codigo from dbo.CFG_CLIENTE_CODIGO where cliente = @cliente and ambito = 'OPCION' and catalogo = 'ver_mecanismo'
+                       and clave = @tipo) as codigo,
+                     (select codigo from dbo.SOL_ACC_VER_MODALIDAD where id = @modalidad) as modalidad`);
+    const f = r.recordset[0] || {};
+    if (!f.codigo) return null;
+    const toca = f.modalidad === 'SOLO_MECANISMO' || entero(n.tejido2) || (columnas && Number(columnas.num_soportes) > 0);
+    return toca ? f.codigo : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/* sqlLeroy/22: el desglose sale del SP con los nombres del maestro (Normal, Cordón, Pared 80 MM): se pasan a los del perfil del
+   cliente (Leroy: Vertical, Cordón, Pared 8 cm), en pantalla y en lo que se graba. Sin nombre propio, el del maestro */
+async function nombresPerfilDesgloseVer(pool, cliente, n, desglose) {
+  try {
+    const s = await surtido.surtidoDeCliente(pool, cliente);
+    const opcion = (catalogo, id, nombre) => {
+      if (!id || !nombre) return nombre;
+      const r = s.filtrarOpciones(catalogo, [{ id, nombre }]);
+      return r.length ? r[0].nombre : nombre;
+    };
+    const porConcepto = {
+      'Base': ['ver_tipos', 'tipo'], 'Mecanismo': ['ver_tipos', 'tipo'], 'Tipo de vertical': ['ver_tipos', 'tipo'],
+      'Modalidad': ['ver_modalidades', 'modalidad'], 'Ancho de lama': ['ver_anchos_lama', 'ancho_lama'],
+      'Posición del mecanismo': ['ver_posiciones_mecanismo', 'posicion_mecanismo'], 'Color del riel': ['ver_colores_riel', 'color_riel'],
+      'Accionamiento': ['ver_accionamientos', 'accionamiento'], 'Soporte': ['ver_soportes', 'soporte'], 'Recogida': ['ver_recogidas', 'recogida']
+    };
+    return desglose.map(f => {
+      const c = porConcepto[f.concepto];
+      return c ? Object.assign({}, f, { elemento: opcion(c[0], entero(n[c[1]]), f.elemento) }) : f;
+    });
+  } catch (err) {
+    console.error('desglose del vertical: no se pudieron aplicar los nombres del perfil', err.message);
+    return desglose;
+  }
 }
 
 /* POST /acc_cfg/ver/precio/:cliente   body: una línea de Vertical. No graba nada */
@@ -1147,7 +1239,7 @@ async function ver_precio(req, res) {
 /* Alta de una línea de Vertical dentro de la transacción del documento */
 async function altaLineaVer(transaction, doc, idDocumento, l, p) {
   const n = l.nver || {};
-  return new sql.Request(transaction)
+  const req = new sql.Request(transaction)
     .input(doc.id, sql.Int, idDocumento)
     .input('centro', sql.Int, entero(l.codeCentro) || 1)
     .input('tipo', sql.Int, entero(n.tipo))
@@ -1172,8 +1264,24 @@ async function altaLineaVer(transaction, doc, idDocumento, l, p) {
     .input('desglose', sql.Xml, desgloseXml(p.desglose))
     /* sqlImpresion/03 */
     .input('impresion', sql.Int, l.impresion === true || l.impresion === 1 ? 1 : 0)
-    .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250))
-    .execute(doc.lineaVer);
+    .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250));
+  /* sqlLeroy/23: importes y C1 de cada columna de siempre (por unidad) y el total de la línea, si el SP ya los admite. El total
+     solo se manda cuando no es unitario × cantidad (solo tejido con rejilla: todas las lamas juntas) */
+  if (p.columnas && await spTiene({ request: () => new sql.Request(transaction) }, doc.lineaVer, 'pvp_tejido')) {
+    const c = p.columnas, c1 = p.c1_columnas || {};
+    const cantidad = entero(l.cantidad) || 1;
+    const porCantidad = Math.round(Number(p.unitario) * cantidad * 100) / 100;
+    req.input('pvp_tejido', sql.Decimal(12, 2), c.tejido)
+      .input('pvp_combinada', sql.Decimal(12, 2), c.combinada)
+      .input('pvp_soporte', sql.Decimal(12, 2), c.soporte)
+      .input('num_soportes', sql.Int, c.num_soportes)
+      .input('c1_tejido', sql.Decimal(12, 2), p.c1_columnas ? c1.tejido : null)
+      .input('c1_combinada', sql.Decimal(12, 2), p.c1_columnas ? c1.combinada : null)
+      .input('c1_soporte', sql.Decimal(12, 2), p.c1_columnas ? c1.soporte : null)
+      .input('pvp_total', sql.Decimal(12, 2), Number(p.total) !== porCantidad ? p.total : null)
+      .input('c1_total', sql.Decimal(12, 2), p.c1_columnas ? p.c1_total : null);
+  }
+  return req.execute(doc.lineaVer);
 }
 
 /* ---------------- PANEL JAPONÉS (sqlPanelJapones 01-06; interruptor propio SOL_ACC_PJ_CLIENTE; tipo 2) ---------------- */

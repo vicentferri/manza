@@ -202,7 +202,10 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'ver_colores_riel', label: 'Color del riel', singular: 'color del riel', ayuda: '' },
         { id: 'ver_accionamientos', label: 'Accionamiento', singular: 'accionamiento', ayuda: 'El motor es una opción más (sin modelos ni mandos por ahora).' },
         { id: 'ver_soportes', label: 'Soporte', singular: 'soporte', ayuda: '' },
-        { id: 'ver_recogidas', label: 'Recogida', singular: 'recogida', ayuda: '' }
+        { id: 'ver_recogidas', label: 'Recogida', singular: 'recogida', ayuda: '' },
+        /* sqlLeroy/21: fija (una fila COMBINADA en los tipos que la admiten): solo para su suplemento */
+        { id: 'ver_combinadas', label: 'Combinada', singular: 'combinada', fijo: true,
+          ayuda: 'Dos colores del mismo tejido. Fija: aquí solo se pone su suplemento (por cortina). Si el tipo no la tiene, no admite combinada.' }
     ];
     pestanaVer: any = this.listasVer[0];
 
