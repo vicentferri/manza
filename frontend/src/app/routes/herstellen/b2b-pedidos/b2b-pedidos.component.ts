@@ -120,6 +120,11 @@ export class B2bPedidosComponent implements OnInit {
     return datos.length ? datos : null;
   }
 
+  /* Solar Mini con sus medidas propias (sqlB2B/07); los pedidos anteriores siguen con ancho, alto y ancho2 */
+  conMedidasMini(l: any): boolean {
+    return !!(l.ancho_cristal || l.alto_cristal || l.ancho_exterior || l.alto_exterior);
+  }
+
   /* Errores de formato que afectan a una línea (para resaltarla) */
   erroresDeLinea(l: any): any[] {
     const errores = (this.seleccionado && this.seleccionado.cabecera.errores) || [];

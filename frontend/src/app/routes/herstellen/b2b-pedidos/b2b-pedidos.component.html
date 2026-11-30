@@ -212,8 +212,14 @@
             <td>{{ l.producto || (l.tipo_cortina ? 'TipoCortina ' + l.tipo_cortina : '—') }}</td>
             <td>{{ l.sistema }}</td>
             <td>{{ l.tejido_cod_solupyme || '—' }}</td>
-            <td class="num">{{ l.ancho | number:'1.0-2' }}<span *ngIf="l.ancho2"> / {{ l.ancho2 | number:'1.0-2' }}</span></td>
-            <td class="num">{{ l.alto | number:'1.0-2' }}</td>
+            <ng-container *ngIf="!conMedidasMini(l)">
+              <td class="num">{{ l.ancho | number:'1.0-2' }}<span *ngIf="l.ancho2"> / {{ l.ancho2 | number:'1.0-2' }}</span></td>
+              <td class="num">{{ l.alto | number:'1.0-2' }}</td>
+            </ng-container>
+            <td class="num" colspan="2" *ngIf="conMedidasMini(l)">
+              <div>Cristal {{ (l.ancho_cristal | number:'1.0-2') || '—' }} × {{ (l.alto_cristal | number:'1.0-2') || '—' }}</div>
+              <div *ngIf="l.ancho_exterior || l.alto_exterior">Exterior {{ (l.ancho_exterior | number:'1.0-2') || '—' }} × {{ (l.alto_exterior | number:'1.0-2') || '—' }}</div>
+            </td>
             <td class="num">{{ l.cantidad }}</td>
             <td class="num">{{ l.precio | number:'1.2-2' }}</td>
             <td class="num">{{ l.importe | number:'1.2-2' }}</td>
