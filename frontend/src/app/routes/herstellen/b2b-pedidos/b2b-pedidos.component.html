@@ -146,6 +146,9 @@
           <span *ngIf="s.cabecera.estado_usuario"> · último cambio de estado: {{ s.cabecera.estado_usuario }} {{ s.cabecera.estado_fecha | date:'dd/MM/yyyy HH:mm' }}</span>
         </div>
         <div *ngIf="s.cabecera.observaciones" class="small"><b>Observaciones:</b> {{ s.cabecera.observaciones }}</div>
+        <div *ngIf="clienteFinal(s.cabecera) as c" class="small">
+          <b>Cliente final:</b> {{ c.join(' · ') }}
+        </div>
       </div>
       <div class="b2b-acciones">
         <button type="button" class="btn btn-sm btn-success" *ngIf="s.cabecera.estado !== 1" (click)="estadoPedido(1)">Marcar revisado</button>

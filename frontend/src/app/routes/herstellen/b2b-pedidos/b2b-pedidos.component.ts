@@ -113,6 +113,13 @@ export class B2bPedidosComponent implements OnInit {
     return estado === 1 ? 'Revisado' : estado === -1 ? 'Cancelado' : estado === 2 ? 'Con errores' : 'Recibido';
   }
 
+  /* Datos del cliente final (sqlB2B/06) que hayan llegado, o null si no hay ninguno */
+  clienteFinal(cab: any): string[] | null {
+    const poblacion = [cab.cli_cp, cab.cli_poblacion].filter(x => x).join(' ');
+    const datos = [cab.cli_nombre, cab.cli_direccion, poblacion, cab.cli_telefono, cab.cli_email].filter(x => x);
+    return datos.length ? datos : null;
+  }
+
   /* Errores de formato que afectan a una línea (para resaltarla) */
   erroresDeLinea(l: any): any[] {
     const errores = (this.seleccionado && this.seleccionado.cabecera.errores) || [];
