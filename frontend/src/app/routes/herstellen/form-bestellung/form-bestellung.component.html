@@ -299,6 +299,13 @@
             <td>Cantidad:</td>
             <td>{{ item.cantidad }}</td>
           </tr>
+          <!-- Solar Mini del configurador nuevo (sqlSolarMini/13) -->
+          <tr *ngIf="item.ancho_cristal">
+            <td>Cristal:</td>
+            <td colspan="3">{{ item.ancho_cristal }} x {{ item.alto_cristal }}</td>
+            <td>Exterior:</td>
+            <td colspan="3"><span *ngIf="item.ancho_exterior">{{ item.ancho_exterior }} x {{ item.alto_exterior }}</span></td>
+          </tr>
           <tr>
             <td>Accionamiento</td>
             <td colspan="7">

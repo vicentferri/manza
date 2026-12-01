@@ -1228,6 +1228,9 @@ export class ConfigComponent implements OnInit {
             if (item.nmini_junquillo_id) {
               (tipo as any).nmini = {
                 junquillo: item.nmini_junquillo_id,
+                /* medidas (sqlSolarMini/11) */
+                ancho_cristal: item.nmini_ancho_cristal, alto_cristal: item.nmini_alto_cristal,
+                ancho_exterior: item.nmini_ancho_exterior, alto_exterior: item.nmini_alto_exterior,
                 color_perfil: item.nmini_color_perfil_id, color_ral: item.nmini_color_ral_id,
                 color_cadena: item.nmini_color_cadena_id, color_tapa: item.nmini_color_tapa_id,
                 tejido: item.nmini_tejido_id,

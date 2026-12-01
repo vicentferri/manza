@@ -3,18 +3,19 @@ import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
-import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
+import { errorPasoMedidas, PASO_MEDIDA_SOLAR_MINI } from '../config/medidas';
 
 /*
  * Solar Mini con las listas de la pantalla Productos (SOL_ACC_MINI_*, C:\dev\prod\sqlSolarMini).
  * Solo lo pinta config.component para clientes con el interruptor del Solar Mini (SOL_ACC_MINI_CLIENTE,
  * hoy solo el cliente 4); Leroy sigue con manza-compac. Nada de este componente se usa en el configurador de siempre.
  *
- * Pasos: junquillo y medidas (con JR, Redondeado / Biselado, también el ancho exterior) → perfilería (un color
+ * Pasos: junquillo y medidas (ancho y alto del cristal; con JR, Redondeado / Biselado, también los exteriores; los
+ * mismos nombres que el contrato B2B: ancho_cristal, alto_cristal, ancho_exterior, alto_exterior) → perfilería (un color
  * de la lista o un color RAL) → accionamiento (color de cadena, altura de cadena en cm, posición del mando,
  * color de tapas) → tejido (los del maestro marcados para el Solar Mini; el criterio lo elige el configurador
  * según el ancho; con impresión digital, solo los que la admiten) → estancia y observaciones → precio.
- * Medidas en pasos de 0,5 cm, como el configurador de siempre. Impresión digital: sí/no y el texto de la imagen;
+ * Medidas en pasos de 0,1 cm. El precio y el ancho máximo del tejido salen de las de cristal. Impresión digital: sí/no y el texto de la imagen;
  * importe fijo, como el enrollable nuevo.
  * Precio: tarifa T1 (por grupo de tejido) o T2 (por tejido) del producto Solar Mini en el generador + suplementos
  * de sus listas (backend /acc_cfg/mini/precio). Solo se añade a la cesta con el precio calculado para la
@@ -37,8 +38,8 @@ export class CompacNuevoComponent implements OnChanges {
    @Input() ReferenciaTienda: string = '';
    @Output() onAdd = new EventEmitter<CortinaTipo>();
 
-   /* las medidas van en pasos de 0,5 cm, como el configurador de siempre */
-   readonly pasoMedida = PASO_MEDIDA;
+   /* las medidas van en pasos de 0,1 cm */
+   readonly pasoMedida = PASO_MEDIDA_SOLAR_MINI;
 
    /* listas del Solar Mini (GET /acc_cfg/mini/opciones) */
    opc: any = null;
@@ -46,10 +47,11 @@ export class CompacNuevoComponent implements OnChanges {
 
    /* junquillo y medidas */
    junquillo = '';
-   ancho: number = null;
-   /* ancho exterior: solo con JR */
-   ancho2: number = null;
-   alto: number = null;
+   anchoCristal: number = null;
+   altoCristal: number = null;
+   /* exteriores: solo con JR */
+   anchoExterior: number = null;
+   altoExterior: number = null;
    cantidad = 1;
 
    /* perfilería: 'color' (lista de colores) o 'ral' (lista de colores RAL) */
@@ -139,25 +141,31 @@ export class CompacNuevoComponent implements OnChanges {
    get coloresTapa(): any[] { return this.opc ? this.opc.coloresTapa : []; }
 
    get junquilloSel(): any { return this.porId(this.junquillos, this.junquillo); }
-   /* JR (Redondeado / Biselado) lleva también el ancho exterior, como en el configurador de siempre */
+   /* JR (Redondeado / Biselado) lleva también el ancho y el alto exteriores */
    get esJR(): boolean { return !!this.junquilloSel && this.junquilloSel.codigo === 'JR'; }
 
    /* Hay perfilería que elegir si alguna de las dos listas tiene opciones */
    get hayPerfil(): boolean { return this.coloresPerfil.length > 0 || this.coloresRal.length > 0; }
 
-   /* Redondeado / Biselado: entre el ancho exterior y el interior no puede haber más de 2 cm de diferencia.
-      Se avisa en cuanto están los dos anchos (antes de calcular el precio) y no deja calcular ni añadir */
+   /* Redondeado / Biselado: entre la medida exterior y la de cristal (en el ancho y en el alto) no puede haber más de
+      2 cm de diferencia. Se avisa en cuanto están las dos (antes de calcular el precio) y no deja calcular ni añadir */
    readonly maxDiferenciaBiselado = 2;
    get avisoBiselado(): string {
-      if (!this.esJR || !(this.ancho > 0) || !(this.ancho2 > 0)) { return ''; }
-      const diferencia = Math.abs(Number(this.ancho2) - Number(this.ancho));
-      if (diferencia <= this.maxDiferenciaBiselado) { return ''; }
-      return 'Entre el ancho exterior y el interior no puede haber más de ' + this.maxDiferenciaBiselado + ' cm de diferencia (ahora hay '
-         + String(+diferencia.toFixed(2)).replace('.', ',') + ' cm)';
+      if (!this.esJR) { return ''; }
+      return this.avisoDiferencia('ancho', this.anchoCristal, this.anchoExterior)
+         || this.avisoDiferencia('alto', this.altoCristal, this.altoExterior);
+   }
+
+   private avisoDiferencia(nombre: string, cristal: number, exterior: number): string {
+      if (!(cristal > 0) || !(exterior > 0)) { return ''; }
+      const diferencia = Math.abs(Number(exterior) - Number(cristal));
+      if (diferencia <= this.maxDiferenciaBiselado + 1e-6) { return ''; }
+      return 'Entre el ' + nombre + ' exterior y el de cristal no puede haber más de ' + this.maxDiferenciaBiselado
+         + ' cm de diferencia (ahora hay ' + String(+diferencia.toFixed(2)).replace('.', ',') + ' cm)';
    }
 
    cambiarJunquillo(): void {
-      if (!this.esJR) { this.ancho2 = null; }
+      if (!this.esJR) { this.anchoExterior = null; this.altoExterior = null; }
    }
 
    cambiarModoPerfil(): void {
@@ -221,10 +229,10 @@ export class CompacNuevoComponent implements OnChanges {
    private get filasTejido(): any[] {
       return this.tejidosDisponibles.filter(t => this.etiquetaTipo(t) === this.tipoTejido && t.nombre === this.nombreTejido && t.color === this.colorTejido);
    }
-   /* La fila que se usa: el menor criterio que cubra el ancho de la cortina */
+   /* La fila que se usa: el menor criterio que cubra el ancho del cristal */
    get tejidoFila(): any {
-      if (!(this.ancho > 0)) { return null; }
-      const validas = this.filasTejido.filter(t => t.criterio > 0 && t.criterio >= this.ancho).sort((a, b) => a.criterio - b.criterio);
+      if (!(this.anchoCristal > 0)) { return null; }
+      const validas = this.filasTejido.filter(t => t.criterio > 0 && t.criterio >= this.anchoCristal).sort((a, b) => a.criterio - b.criterio);
       return validas.length ? validas[0] : null;
    }
    /* Ancho máximo del tejido + color elegidos: el mayor de sus criterios */
@@ -254,10 +262,13 @@ export class CompacNuevoComponent implements OnChanges {
 
    private validar(): string {
       if (!this.junquillo) { return 'Seleccione el tipo de junquillo'; }
-      if (!(this.ancho > 0) || !(this.alto > 0)) { return 'Indique el ancho y el alto'; }
-      if (this.esJR && !(this.ancho2 > 0)) { return 'Indique el ancho exterior (junquillo Redondeado / Biselado)'; }
-      const errorMedida = errorPasoMedidas(this.esJR ? { 'Ancho interior': this.ancho, 'Ancho exterior': this.ancho2, 'Alto': this.alto }
-                                                     : { 'Ancho interior': this.ancho, 'Alto': this.alto });
+      if (!(this.anchoCristal > 0) || !(this.altoCristal > 0)) { return 'Indique el ancho y el alto del cristal'; }
+      if (this.esJR && (!(this.anchoExterior > 0) || !(this.altoExterior > 0))) {
+         return 'Indique el ancho y el alto exteriores (junquillo Redondeado / Biselado)';
+      }
+      const medidas: { [nombre: string]: any } = { 'Ancho cristal': this.anchoCristal, 'Alto cristal': this.altoCristal };
+      if (this.esJR) { medidas['Ancho exterior'] = this.anchoExterior; medidas['Alto exterior'] = this.altoExterior; }
+      const errorMedida = errorPasoMedidas(medidas, this.pasoMedida);
       if (errorMedida) { return errorMedida; }
       if (this.avisoBiselado) { return this.avisoBiselado; }
       if (!(this.cantidad > 0)) { return 'Indique la cantidad'; }
@@ -273,7 +284,7 @@ export class CompacNuevoComponent implements OnChanges {
       if (this.coloresTapa.length > 0 && !this.colorTapa) { return 'Seleccione el color de las tapas'; }
       if (!this.tipoTejido || !this.nombreTejido || !this.colorTejido) { return 'Seleccione el tejido y su color'; }
       if (!this.anchoMaximo) { return 'Este tejido no tiene criterio (ancho del rollo): complételo en el Maestro de tejidos'; }
-      if (!this.tejidoFila) { return 'El ancho (' + this.ancho + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
+      if (!this.tejidoFila) { return 'El ancho del cristal (' + this.anchoCristal + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
       if (this.impresion && !this.impresionTexto.trim()) { return 'Indique el texto de la impresión digital'; }
       return '';
    }
@@ -281,7 +292,7 @@ export class CompacNuevoComponent implements OnChanges {
    /* Lo que determina el precio: si cambia algo, el precio calculado deja de valer */
    private get firma(): string {
       const fila = this.tejidoFila;
-      return JSON.stringify({ a: this.ancho, a2: this.ancho2, h: this.alto, c: this.cantidad, j: this.junquillo, tj: fila ? fila.id : null,
+      return JSON.stringify({ a: this.anchoCristal, h: this.altoCristal, a2: this.anchoExterior, h2: this.altoExterior, c: this.cantidad, j: this.junquillo, tj: fila ? fila.id : null,
                               mp: this.modoPerfil, p: this.colorPerfil, r: this.colorRal, cc: this.colorCadena, ct: this.colorTapa, i: this.impresion,
                               t: this.tipoTarifa });
    }
@@ -350,9 +361,10 @@ export class CompacNuevoComponent implements OnChanges {
       const t = new CortinaTipo(this.codeCentro);
       t.TipoCortina = 4;
       t.junquillo = this.junquilloSel ? this.junquilloSel.codigo : '';
-      t.ancho = this.ancho;
-      t.ancho2 = this.esJR ? this.ancho2 : 0;
-      t.alto = this.alto;
+      /* columnas de siempre: ancho y alto son los de cristal (de ellos sale el precio) y ancho2 el ancho exterior */
+      t.ancho = this.anchoCristal;
+      t.ancho2 = this.esJR ? this.anchoExterior : 0;
+      t.alto = this.altoCristal;
       t.cantidad = this.cantidad;
 
       t.com_acc_tipo_id = 'COM'; t.com_acc_tipo_text = 'COMPAC';
@@ -386,6 +398,10 @@ export class CompacNuevoComponent implements OnChanges {
       /* la selección nueva, que es lo que graba el backend */
       (t as any).nmini = {
          junquillo: id(this.junquillo),
+         ancho_cristal: this.anchoCristal,
+         alto_cristal: this.altoCristal,
+         ancho_exterior: this.esJR ? this.anchoExterior : null,
+         alto_exterior: this.esJR ? this.altoExterior : null,
          color_perfil: perfil ? perfil.id : null,
          color_ral: ral ? ral.id : null,
          color_cadena: id(this.colorCadena),
@@ -406,9 +422,12 @@ export class CompacNuevoComponent implements OnChanges {
       const n = item.nmini;
       const txt = (v: any) => (v === null || v === undefined ? '' : String(v));
       this.junquillo = txt(n.junquillo);
-      this.ancho = item.ancho;
-      this.ancho2 = item.ancho2 > 0 ? item.ancho2 : null;
-      this.alto = item.alto;
+      /* líneas anteriores a las cuatro medidas (sqlSolarMini/11): las de cristal son el ancho y el alto de siempre */
+      this.anchoCristal = n.ancho_cristal > 0 ? Number(n.ancho_cristal) : item.ancho;
+      this.altoCristal = n.alto_cristal > 0 ? Number(n.alto_cristal) : item.alto;
+      const anchoExterior = n.ancho_exterior > 0 ? n.ancho_exterior : item.ancho2;
+      this.anchoExterior = this.esJR && anchoExterior > 0 ? Number(anchoExterior) : null;
+      this.altoExterior = this.esJR && n.alto_exterior > 0 ? Number(n.alto_exterior) : null;
       this.cantidad = item.cantidad;
       this.modoPerfil = n.color_ral ? 'ral' : 'color';
       this.colorPerfil = txt(n.color_perfil);
