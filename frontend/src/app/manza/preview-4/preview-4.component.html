@@ -36,14 +36,35 @@
         <!-- Con el Solar Mini nuevo pueden existir junquillos con otros códigos: se enseña el código -->
         <strong>{{ (item.junquillo == 'JR' ? 'REDONDEADO' : (item.junquillo == 'JC' ? 'CUADRADO' : item.junquillo)) | translate }}</strong>
       </div>
-      <div class="cfg-dato">
-        <span>{{ "ANCHO" | translate }}</span>
-        <strong>{{ item.ancho }} cm</strong>
-      </div>
-      <div class="cfg-dato">
-        <span>{{ "ALTO" | translate }}</span>
-        <strong>{{ item.alto }} cm</strong>
-      </div>
+      <ng-container *ngIf="!medidasMini">
+        <div class="cfg-dato">
+          <span>{{ "ANCHO" | translate }}</span>
+          <strong>{{ item.ancho }} cm</strong>
+        </div>
+        <div class="cfg-dato">
+          <span>{{ "ALTO" | translate }}</span>
+          <strong>{{ item.alto }} cm</strong>
+        </div>
+      </ng-container>
+      <!-- Solar Mini del configurador nuevo: medidas de cristal y, con junquillo redondeado / biselado, exteriores -->
+      <ng-container *ngIf="medidasMini as m">
+        <div class="cfg-dato">
+          <span>{{ "ANCHO CRISTAL" | translate }}</span>
+          <strong>{{ m.ancho_cristal }} cm</strong>
+        </div>
+        <div class="cfg-dato">
+          <span>{{ "ALTO CRISTAL" | translate }}</span>
+          <strong>{{ m.alto_cristal }} cm</strong>
+        </div>
+        <div class="cfg-dato" *ngIf="m.ancho_exterior > 0">
+          <span>{{ "ANCHOEXTERIOR" | translate }}</span>
+          <strong>{{ m.ancho_exterior }} cm</strong>
+        </div>
+        <div class="cfg-dato" *ngIf="m.alto_exterior > 0">
+          <span>{{ "ALTO EXTERIOR" | translate }}</span>
+          <strong>{{ m.alto_exterior }} cm</strong>
+        </div>
+      </ng-container>
       <div class="cfg-dato">
         <span>{{ "CANTIDAD" | translate }}</span>
         <strong>{{ item.cantidad }}</strong>

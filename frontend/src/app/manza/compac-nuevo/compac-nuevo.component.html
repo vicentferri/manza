@@ -21,22 +21,30 @@
                <small *ngIf="junquillos.length === 0" class="enx-error">No hay tipos de junquillo visibles.</small>
             </div>
             <div class="col-md-2 col-6 form-group">
-               <label>{{ "ANCHO INTERIOR" | translate }} (cm)</label>
-               <input type="number" class="form-control form-control-sm" min="1" [step]="pasoMedida" [(ngModel)]="ancho" [ngModelOptions]="{ standalone: true }" />
+               <label>{{ "ANCHO CRISTAL" | translate }} (cm)</label>
+               <input type="number" class="form-control form-control-sm" min="0.1" [step]="pasoMedida" [(ngModel)]="anchoCristal" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="col-md-2 col-6 form-group">
-               <label>{{ "ANCHOEXTERIOR" | translate }} (cm)</label>
-               <input type="number" class="form-control form-control-sm" min="1" [step]="pasoMedida" [(ngModel)]="ancho2" [ngModelOptions]="{ standalone: true }"
-                  [disabled]="!esJR" [placeholder]="esJR ? '' : 'Solo con Redondeado'" />
-               <small *ngIf="esJR && !avisoBiselado" class="enx-nota">Máximo {{ maxDiferenciaBiselado }} cm más o menos que el interior</small>
-            </div>
-            <div class="col-md-2 col-6 form-group">
-               <label>{{ "ALTO" | translate }} (cm)</label>
-               <input type="number" class="form-control form-control-sm" min="1" [step]="pasoMedida" [(ngModel)]="alto" [ngModelOptions]="{ standalone: true }" />
+               <label>{{ "ALTO CRISTAL" | translate }} (cm)</label>
+               <input type="number" class="form-control form-control-sm" min="0.1" [step]="pasoMedida" [(ngModel)]="altoCristal" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="col-md-2 col-6 form-group">
                <label>{{ "CANTIDAD" | translate }}</label>
                <input type="number" class="form-control form-control-sm" min="1" [(ngModel)]="cantidad" [ngModelOptions]="{ standalone: true }" />
+            </div>
+         </div>
+         <!-- medidas exteriores: solo con junquillo Redondeado / Biselado -->
+         <div class="row" *ngIf="esJR">
+            <div class="col-md-2 col-6 form-group">
+               <label>{{ "ANCHOEXTERIOR" | translate }} (cm)</label>
+               <input type="number" class="form-control form-control-sm" min="0.1" [step]="pasoMedida" [(ngModel)]="anchoExterior" [ngModelOptions]="{ standalone: true }" />
+            </div>
+            <div class="col-md-2 col-6 form-group">
+               <label>{{ "ALTO EXTERIOR" | translate }} (cm)</label>
+               <input type="number" class="form-control form-control-sm" min="0.1" [step]="pasoMedida" [(ngModel)]="altoExterior" [ngModelOptions]="{ standalone: true }" />
+            </div>
+            <div class="col-md-4 col-12 form-group align-self-end" *ngIf="!avisoBiselado">
+               <small class="enx-nota">Máximo {{ maxDiferenciaBiselado }} cm más o menos que el cristal, en el ancho y en el alto</small>
             </div>
          </div>
          <div *ngIf="avisoBiselado" class="enx-error mb-2"><i class="fa fa-exclamation-triangle"></i> {{ avisoBiselado }}</div>
@@ -132,7 +140,7 @@
                   <option *ngFor="let c of coloresTejido" [value]="c">{{ c }}</option>
                </select>
                <small *ngIf="tejidoFila" class="enx-nota">Rollo de {{ tejidoFila.criterio }} cm<span *ngIf="tejidoFila.grupo"> · grupo {{ tejidoFila.grupo }}</span></small>
-               <small *ngIf="colorTejido && ancho > 0 && !tejidoFila && anchoMaximo" class="enx-error">Supera el ancho máximo ({{ anchoMaximo }} cm)</small>
+               <small *ngIf="colorTejido && anchoCristal > 0 && !tejidoFila && anchoMaximo" class="enx-error">Supera el ancho máximo ({{ anchoMaximo }} cm)</small>
                <app-cfg-tejido-perfil [fila]="filaPerfil"></app-cfg-tejido-perfil>
             </div>
          </div>

@@ -32,6 +32,12 @@ export class Preview4Component implements OnInit {
     });
   }
 
+  /* Solar Mini del configurador nuevo: sus medidas (nmini), o null en las líneas de siempre */
+  get medidasMini(): any {
+    const n = this.item && (this.item as any).nmini;
+    return n && n.ancho_cristal > 0 ? n : null;
+  }
+
   DeleteLine(item) {
     this.onDelete.emit(item);
   }

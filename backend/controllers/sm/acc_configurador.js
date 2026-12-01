@@ -114,11 +114,14 @@ const ERRORES_MINI = {
   '-35': 'Color de tapas no válido',
   '-36': 'El tejido no está disponible para el Solar Mini',
   '-37': 'Posición del mando no válida',
-  '-38': 'El segundo ancho es obligatorio con el junquillo Redondeado / Biselado, y solo con él',
+  '-38': 'El ancho exterior es obligatorio con el junquillo Redondeado / Biselado, y solo con él',
   '-39': 'Altura de cadena no válida',
   '-40': 'Faltan las medidas o la cantidad',
   '-41': 'El tejido no admite impresión digital',
-  '-42': 'Entre el ancho exterior y el interior no puede haber más de 2 cm de diferencia'
+  '-42': 'Entre el ancho exterior y el de cristal no puede haber más de 2 cm de diferencia',
+  /* sqlSolarMini/11 */
+  '-43': 'El alto exterior es obligatorio con el junquillo Redondeado / Biselado, y solo con él',
+  '-44': 'Entre el alto exterior y el de cristal no puede haber más de 2 cm de diferencia'
 };
 
 function entero(value) {
@@ -142,22 +145,55 @@ function decimal(value) {
    Devuelve el número, o null si falta, no es un número o no va en pasos de 0,5 */
 const PASO_MEDIDA = 0.5;
 const MAX_DIFERENCIA_BISELADO = 2;
-function medida(value) {
+function medida(value, paso = PASO_MEDIDA) {
   const n = decimal(value);
   if (n === null || n <= 0) return null;
-  const pasos = n / PASO_MEDIDA;
+  const pasos = n / paso;
   return Math.abs(pasos - Math.round(pasos)) > 1e-6 ? null : n;
 }
 
-/* Mensaje si alguna medida de la línea no es válida ('' si todas lo son). ancho2 solo si llega con valor */
-function errorMedidas(l) {
+/* Solar Mini: cuatro medidas en nmini (ancho_cristal y alto_cristal siempre; ancho_exterior y alto_exterior solo con el
+   junquillo JR), en pasos de 0,1 cm, con los nombres del contrato B2B. Son las que valen: ancho, alto y ancho2 de la línea
+   se rellenan con ellas (precio, tejido y límites del perfil van por las de cristal). Una línea sin las medidas nuevas
+   (cesta anterior al cambio) usa ancho, alto y ancho2; con JR le faltará el alto exterior y se rechaza */
+const PASO_MEDIDA_MINI = 0.1;
+
+/* Prepara las medidas de una línea de Solar Mini y devuelve el mensaje de error ('' si son válidas) */
+async function prepararMedidasMini(pool, l) {
+  const n = l.nmini;
   const vacio = (v) => v === null || v === undefined || v === '' || Number(v) === 0;
-  if (medida(l.ancho) === null || medida(l.alto) === null) return 'El ancho y el alto tienen que ser mayores que 0 y en múltiplos de 0,5 cm';
-  if (!vacio(l.ancho2) && medida(l.ancho2) === null) return 'El ancho exterior tiene que ir en múltiplos de 0,5 cm';
-  /* Solar Mini Redondeado / Biselado (el único con ancho exterior): no más de 2 cm de diferencia con el interior */
-  if (!vacio(l.ancho2) && Math.abs(medida(l.ancho2) - medida(l.ancho)) > MAX_DIFERENCIA_BISELADO) {
-    return `Entre el ancho exterior y el interior no puede haber más de ${MAX_DIFERENCIA_BISELADO} cm de diferencia`;
+  const elegir = (nueva, antigua) => (vacio(nueva) ? antigua : nueva);
+  const r = await pool.request().input('id', sql.Int, entero(n.junquillo))
+    .query('select codigo from dbo.SOL_ACC_MINI_JUNQUILLO where id = @id and activo = 1');
+  if (r.recordset.length === 0) return ERRORES_MINI['-30'];
+  const esJR = r.recordset[0].codigo === 'JR';
+
+  const m = {
+    ancho_cristal: elegir(n.ancho_cristal, l.ancho), alto_cristal: elegir(n.alto_cristal, l.alto),
+    ancho_exterior: elegir(n.ancho_exterior, l.ancho2), alto_exterior: n.alto_exterior
+  };
+  if (!esJR && !vacio(m.ancho_exterior)) return ERRORES_MINI['-38'];
+  if (!esJR && !vacio(m.alto_exterior)) return ERRORES_MINI['-43'];
+  const nombres = { ancho_cristal: 'ancho del cristal', alto_cristal: 'alto del cristal',
+                    ancho_exterior: 'ancho exterior', alto_exterior: 'alto exterior' };
+  for (const campo of Object.keys(nombres).filter(c => esJR || c.endsWith('_cristal'))) {
+    m[campo] = medida(m[campo], PASO_MEDIDA_MINI);
+    if (m[campo] === null) return `El ${nombres[campo]} tiene que ser mayor que 0 y en múltiplos de 0,1 cm`;
   }
+  if (esJR && Math.abs(m.ancho_exterior - m.ancho_cristal) > MAX_DIFERENCIA_BISELADO + 1e-6) return ERRORES_MINI['-42'];
+  if (esJR && Math.abs(m.alto_exterior - m.alto_cristal) > MAX_DIFERENCIA_BISELADO + 1e-6) return ERRORES_MINI['-44'];
+
+  n.ancho_cristal = l.ancho = m.ancho_cristal;
+  n.alto_cristal = l.alto = m.alto_cristal;
+  n.ancho_exterior = esJR ? m.ancho_exterior : null;
+  n.alto_exterior = esJR ? m.alto_exterior : null;
+  l.ancho2 = esJR ? m.ancho_exterior : 0;
+  return '';
+}
+
+/* Mensaje si alguna medida de la línea no es válida ('' si todas lo son). El Solar Mini va por prepararMedidasMini */
+function errorMedidas(l) {
+  if (medida(l.ancho) === null || medida(l.alto) === null) return 'El ancho y el alto tienen que ser mayores que 0 y en múltiplos de 0,5 cm';
   return '';
 }
 
@@ -580,8 +616,8 @@ async function precio(req, res) {
 /* ---------------- SOLAR MINI (sqlSolarMini/01-05) ----------------
    Mismo flujo que el enrollable, con sus propias listas (Productos → Solar Mini), su interruptor
    (SOL_ACC_MINI_CLIENTE) y su tarifa (producto Solar Mini en el generador). Una línea de Solar Mini:
-   { TipoCortina: 4, ancho, ancho2 (solo con JR), alto, cantidad, codeCentro, tipo_tarifa ('T1' o 'T2'),
-     nmini: { junquillo, color_perfil | color_ral, color_cadena, color_tapa, tejido (SOL_TEJIDOS_MAESTRO.idrow),
+   { TipoCortina: 4, cantidad, codeCentro, tipo_tarifa ('T1' o 'T2'),
+     nmini: { ancho_cristal, alto_cristal, ancho_exterior y alto_exterior (solo con JR), junquillo, color_perfil | color_ral, color_cadena, color_tapa, tejido (SOL_TEJIDOS_MAESTRO.idrow),
               altura_cadena (cm), posicion ('DER' o 'IZQ') },
      instrucciones, estancia_id, estancia_obs } */
 
@@ -640,8 +676,8 @@ async function precioLineaMini(pool, cliente, l) {
   const d = (nombre) => [nombre, sql.Decimal(12, 2)];
   const request = pool.request()
     .input('cliente', sql.Int, cliente)
-    .input('ancho', sql.Decimal(12, 2), medida(l.ancho))
-    .input('alto', sql.Decimal(12, 2), medida(l.alto))
+    .input('ancho', sql.Decimal(12, 2), n.ancho_cristal)
+    .input('alto', sql.Decimal(12, 2), n.alto_cristal)
     .input('cantidad', sql.Int, entero(l.cantidad) || 1)
     .input('tejido', sql.Int, entero(n.tejido))
     .input('tipo_tarifa', sql.VarChar(2), TIPOS_TARIFA.includes(l.tipo_tarifa) ? l.tipo_tarifa : null)
@@ -678,14 +714,14 @@ async function mini_precio(req, res) {
   if (cliente === null) return res.status(400).send({ message: 'Cliente no válido' });
   const l = req.body || {};
   if (!l.nmini) return res.status(400).send({ message: 'Falta la selección del Solar Mini' });
-  const errorM = errorMedidas(l);
-  if (errorM) return res.status(400).send({ message: errorM });
   try {
     const pool = await sql.connect();
     if (!await miniActivo(pool, cliente)) {
       return res.status(403).send({ message: 'El cliente no tiene activado el configurador nuevo del Solar Mini' });
     }
     /* Fase 2: lo que el perfil del cliente no ve, o medidas fuera de los límites del tejido */
+    const errorM = await prepararMedidasMini(pool, l);
+    if (errorM) return res.status(400).send({ message: errorM });
     const errorPerfil = (await surtido.surtidoDeCliente(pool, cliente)).validarLinea('MINI', l);
     if (errorPerfil) return res.status(400).send({ message: errorPerfil });
     const p = await precioLineaMini(pool, cliente, l);
@@ -1812,9 +1848,14 @@ async function altaLineaMini(transaction, doc, idDocumento, l, p) {
     .input(doc.id, sql.Int, idDocumento)
     .input('centro', sql.Int, entero(l.codeCentro) || 1)
     .input('junquillo', sql.Int, entero(n.junquillo))
-    .input('ancho', sql.Decimal(12, 2), medida(l.ancho))
-    .input('ancho2', sql.Decimal(12, 2), medida(l.ancho2) || 0)
-    .input('alto', sql.Decimal(12, 2), medida(l.alto))
+    .input('ancho', sql.Decimal(12, 2), n.ancho_cristal)
+    .input('ancho2', sql.Decimal(12, 2), n.ancho_exterior || 0)
+    .input('alto', sql.Decimal(12, 2), n.alto_cristal)
+    /* sqlSolarMini/11 */
+    .input('ancho_cristal', sql.Decimal(12, 2), n.ancho_cristal)
+    .input('alto_cristal', sql.Decimal(12, 2), n.alto_cristal)
+    .input('ancho_exterior', sql.Decimal(12, 2), n.ancho_exterior)
+    .input('alto_exterior', sql.Decimal(12, 2), n.alto_exterior)
     .input('cantidad', sql.Int, entero(l.cantidad))
     .input('color_perfil', sql.Int, entero(n.color_perfil))
     .input('color_ral', sql.Int, entero(n.color_ral))
@@ -1864,7 +1905,8 @@ async function alta(doc, req, res) {
     return res.status(400).send({ message: `Línea ${otras + 1}: el configurador nuevo, de momento, solo admite enrollables, Solar Mini, Cajón ZIP, Vertical, panel japonés y HoneyComb` });
   }
   for (let i = 0; i < lineas.length; i++) {
-    /* el Vertical, el panel y la HoneyComb tienen sus propias medidas */
+    /* el Vertical, el panel y la HoneyComb tienen sus propias medidas; las del Solar Mini, más abajo (dependen del junquillo) */
+    if (esMiniNuevo(lineas[i])) continue;
     const errorM = esVerNuevo(lineas[i]) ? errorMedidasVer(lineas[i])
       : esPjNuevo(lineas[i]) ? errorMedidasPj(lineas[i])
       : esHoneyComb(lineas[i]) ? errorMedidasHc(lineas[i]) : errorMedidas(lineas[i]);
@@ -1890,6 +1932,11 @@ async function alta(doc, req, res) {
     }
     if (lineas.some(esPjNuevo) && !await pjActivo(pool, cliente)) {
       return res.status(400).send({ message: ERRORES_PJ['-2'] });
+    }
+
+    for (let i = 0; i < lineas.length; i++) {
+      const errorM = esMiniNuevo(lineas[i]) ? await prepararMedidasMini(pool, lineas[i]) : '';
+      if (errorM) return res.status(400).send({ message: `Línea ${i + 1}: ${errorM}` });
     }
 
     /* Fase 2: cada línea contra el perfil del cliente (lo que no ve y los límites de medida de cada tejido).
