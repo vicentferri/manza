@@ -546,8 +546,8 @@ const TEJIDOS_PRODUCTO = {
   ZIP: 'select tejido from dbo.SOL_ACC_ZIP_TEJIDO',
   VER: 'select distinct tejido from dbo.SOL_ACC_VER_TIPO_TEJIDO',
   PJ: 'select tejido from dbo.SOL_ACC_PJ_TEJIDO',
-  /* sql/sqlHoney/20-21: los tejidos del maestro enlazados a los colores de tejido de la HoneyComb */
-  HC: 'select distinct tejido_maestro as tejido from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESTEJIDO where tejido_maestro is not null'
+  /* sql/sqlHoney/31: la lista de tejidos de la HoneyComb nueva (antes, sqlHoney/20-21: los enlazados a sus colores de tejido) */
+  HC: 'select tejido from dbo.SOL_ACC_HC_TEJIDO'
 };
 /* Producto de Fase 1 (CFG_PERFIL_PRODUCTO.tipo_producto) de cada producto con tejidos */
 const TIPO_DE_PRODUCTO = { ENR: 1, PJ: 2, VER: 3, MINI: 4, ZIP: 6, HC: 7 };
@@ -580,17 +580,10 @@ async function textosPerfil(conexion, perfilId, ambito, catalogos) {
   return m;
 }
 
-/* Listas de la HoneyComb (sql/sqlHoney/21): sus tablas de siempre vistas como listas de Productos (vw_cfg_hc_*, solo lectura).
-   Solo para los perfiles: no van en CATALOGOS para que el mantenimiento genérico de listas no las toque */
-const CATALOGOS_HC = {
-  hc_tipos_tejido: { tabla: 'vw_cfg_hc_tipos_tejido' },
-  hc_colores_perfil: { tabla: 'vw_cfg_hc_colores_perfil' },
-  hc_accionamientos: { tabla: 'vw_cfg_hc_accionamientos' }
-};
-
+/* sql/sqlHoney/31 y 36: las listas de la HoneyComb (colores de perfil y accionamientos) son listas de Productos, en CATALOGOS
+   (antes, sqlHoney/21: vistas de sus tablas de siempre, ya quitadas) */
 function catalogoValido(clave) {
-  if (Object.prototype.hasOwnProperty.call(CATALOGOS, clave)) return CATALOGOS[clave];
-  return Object.prototype.hasOwnProperty.call(CATALOGOS_HC, clave) ? CATALOGOS_HC[clave] : null;
+  return Object.prototype.hasOwnProperty.call(CATALOGOS, clave) ? CATALOGOS[clave] : null;
 }
 
 /* GET /cfg/admin/perfil/:id/opciones/:catalogo */

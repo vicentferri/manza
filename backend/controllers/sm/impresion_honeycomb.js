@@ -29,7 +29,8 @@ const DOCUMENTOS = {
     cabecera: 'dbo.SOL_PEDIDOS_COLA',
     lineas: 'dbo.SOL_PEDIDOS_COLA_LINEAS',
     lineasHoneycomb: 'dbo.vw_report_bestellung_lines_7',
-    ordenLineas: 'linea, id',
+    tablaHoneycomb: 'dbo.SOL_PEDIDOS_COLA_TIPO_7',
+    ordenLineas: 'v.linea, v.id',
     textoFecha: 'Fecha pedido',
     conPrecios: true
   },
@@ -37,7 +38,8 @@ const DOCUMENTOS = {
     cabecera: 'dbo.SOL_PRESUPUESTOS_COLA',
     lineas: 'dbo.SOL_PRESUPUESTOS_COLA_LINEAS',
     lineasHoneycomb: 'dbo.vw_reports_budget_lines_7',
-    ordenLineas: 'id',
+    tablaHoneycomb: 'dbo.SOL_PRESUPUESTOS_COLA_TIPO_7',
+    ordenLineas: 'v.id',
     textoFecha: 'Fecha presupuesto',
     conPrecios: true
   }
@@ -140,9 +142,16 @@ async function leerDatos(pool, doc, id) {
   const lin = await pool.request()
     .input('id', sql.Int, id)
     .query(
-      'select ancho, alto, cantidad, tej_tipo_text, tej_color_text, color_perfil_text, ' +
-      '  hc_accionamiento_text, T7_PVP, T7_PVP_C1 ' +
-      'from ' + doc.lineasHoneycomb + ' where IDROW = @id order by ' + doc.ordenLineas
+      /* sql/sqlHoney/32-35: la HoneyComb nueva (nhc_tejido_id) lleva el código del tejido del cliente (CFG_CLIENTE_CODIGO,
+         Productos → Perfiles de cliente → Códigos); la de siempre, el 48007280 de siempre */
+      'select v.ancho, v.alto, v.cantidad, v.tej_tipo_text, v.tej_color_text, v.color_perfil_text, ' +
+      '  v.hc_accionamiento_text, v.T7_PVP, v.T7_PVP_C1, t.nhc_tejido_id, cc.codigo as codigo_cliente ' +
+      'from ' + doc.lineasHoneycomb + ' v ' +
+      'left join ' + doc.tablaHoneycomb + ' t on t.id = v.id ' +
+      'left join dbo.CFG_CLIENTE_CODIGO cc on cc.ambito = \'TEJIDO\' and cc.catalogo = \'HC\' ' +
+      '  and cc.clave = cast(t.nhc_tejido_id as varchar(20)) ' +
+      '  and cc.cliente = (select CLIENTE from ' + doc.cabecera + ' where IDROW = @id) ' +
+      'where v.IDROW = @id order by ' + doc.ordenLineas
     );
 
   return { cabecera: cab.recordset[0], lineas: lin.recordset };
@@ -161,6 +170,8 @@ function montarModelo(doc, datos, nombreFichero) {
     return {
       producto: 'HoneyComb' + (texto(l.tej_tipo_text) ? ' - ' + texto(l.tej_tipo_text) : ''),
       colorTejido: texto(l.tej_color_text),
+      /* sql/sqlHoney/35: la HoneyComb nueva, el código del cliente para su tejido; la de siempre, el de siempre */
+      codigo: l.nhc_tejido_id !== null && l.nhc_tejido_id !== undefined ? (l.codigo_cliente || '') : CODIGO_TEJIDO,
       colorMecanismo: texto(l.color_perfil_text),
       accionamiento: texto(l.hc_accionamiento_text),
       ancho: formatMedida(l.ancho),

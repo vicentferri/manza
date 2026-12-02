@@ -954,7 +954,8 @@ export class TarifasSimulateComponent implements OnInit {
      (si sus colores cuestan distinto, el mayor) y se deja sin tejido de siempre */
   /* Desplegable "Sistema o producto (configurador nuevo)": un sistema del enrollable (su id), el Solar Mini
      ('P4', sqlSolarMini/03), un modelo de cajón del Cajón ZIP ('Z' + id, sqlCajonZip/03), el panel japonés
-     ('P2', sqlPanelJapones/03, solo en tarifas de panel) o ninguno ('').
+     ('P2', sqlPanelJapones/03, solo en tarifas de panel), la HoneyComb ('P7', sql/sqlHoney/33, solo en tarifas de
+     HoneyComb y por tejido del maestro) o ninguno ('').
      Una tarifa tiene un solo destino */
   get accDestino(): string {
     if (this.model.acc_zip_modelo_id) { return 'Z' + this.model.acc_zip_modelo_id; }
@@ -987,6 +988,12 @@ export class TarifasSimulateComponent implements OnInit {
       this.toaster.warning('Los colores de ' + serie.nombre + ' cuestan entre ' + serie.coste_min + ' y ' + serie.coste_max +
         ' €/m²: se usa el mayor. Puede cambiarlo en Precio m².', 'Tarifa T2');
     }
+  }
+
+  /* sql/sqlHoney/33: con la HoneyComb (P7), los tejidos del maestro sin criterio; con el resto, los que tienen criterio */
+  get seriesMaestroDestino(): any[] {
+    const hc = String(this.model.acc_producto) === '7';
+    return this.series_maestro.filter(t => hc ? t.criterio === null : t.criterio !== null);
   }
 
   get serieMaestroSel(): any {

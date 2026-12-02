@@ -1,0 +1,123 @@
+<div class="enx">
+   <div class="enx-aviso">
+      <i class="fa fa-flask"></i>
+      Configurador nuevo de la HoneyComb: las opciones salen de Configuración → Productos → HoneyComb.
+   </div>
+
+   <div *ngIf="cargando" class="text-muted small mb-2"><i class="fa fa-spinner fa-spin"></i> Cargando opciones...</div>
+   <div *ngIf="!cargando && !opc" class="enx-error mb-2">No se han podido cargar las opciones de la HoneyComb.</div>
+
+   <ng-container *ngIf="opc">
+      <!-- MEDIDAS -->
+      <div class="enx-seccion">
+         <div class="enx-titulo">1. Medidas</div>
+         <div class="row">
+            <div class="col-md-2 col-6 form-group">
+               <label>{{ "ANCHO" | translate }} (cm)</label>
+               <input type="number" class="form-control form-control-sm" [min]="anchoMin" [max]="anchoMax" [step]="pasoMedida"
+                  [(ngModel)]="ancho" [ngModelOptions]="{ standalone: true }" />
+               <small class="enx-nota">De {{ anchoMin }} a {{ anchoMax }} cm</small>
+            </div>
+            <div class="col-md-2 col-6 form-group">
+               <label>{{ "ALTO" | translate }} (cm)</label>
+               <input type="number" class="form-control form-control-sm" [min]="altoMin" [max]="altoMax" [step]="pasoMedida"
+                  [(ngModel)]="alto" [ngModelOptions]="{ standalone: true }" />
+               <small class="enx-nota">De {{ altoMin }} a {{ altoMax }} cm</small>
+            </div>
+            <div class="col-md-2 col-6 form-group">
+               <label>{{ "CANTIDAD" | translate }}</label>
+               <input type="number" class="form-control form-control-sm" min="1" step="1" [(ngModel)]="cantidad" [ngModelOptions]="{ standalone: true }" />
+            </div>
+         </div>
+      </div>
+
+      <!-- TEJIDO -->
+      <div class="enx-seccion">
+         <div class="enx-titulo">2. Tejido</div>
+         <div *ngIf="tejidos.length === 0" class="enx-error mb-2">
+            No hay tejidos disponibles para la HoneyComb. Márquelos en Configuración → Productos → HoneyComb → Tejido.
+         </div>
+         <div class="row">
+            <div class="col-md-3 col-6 form-group" *ngIf="nombresTejido.length > 1">
+               <label>{{ "TEJIDO" | translate }}</label>
+               <select class="form-control form-control-sm" [(ngModel)]="nombreTejido" [ngModelOptions]="{ standalone: true }" (change)="cambiarNombreTejido()">
+                  <option value="">Seleccionar</option>
+                  <option *ngFor="let n of nombresTejido" [value]="n">{{ n }}</option>
+               </select>
+            </div>
+            <div class="col-md-3 col-6 form-group">
+               <label>{{ "COLOR" | translate }}<span *ngIf="nombresTejido.length === 1" class="enx-nota"> · {{ nombreTejido }}</span></label>
+               <select class="form-control form-control-sm" [(ngModel)]="tejido" [ngModelOptions]="{ standalone: true }" [disabled]="!nombreTejido">
+                  <option value="">Seleccionar</option>
+                  <option *ngFor="let c of coloresTejido" [value]="c.id">{{ c.color }}</option>
+               </select>
+               <app-cfg-tejido-perfil [fila]="tejidoSel"></app-cfg-tejido-perfil>
+            </div>
+         </div>
+      </div>
+
+      <!-- PERFIL Y ACCIONAMIENTO -->
+      <div class="enx-seccion">
+         <div class="enx-titulo">3. Perfil y accionamiento</div>
+         <div class="row">
+            <div class="col-md-3 col-6 form-group">
+               <label>{{ "COLOR_PERFIL" | translate }}</label>
+               <select class="form-control form-control-sm" [(ngModel)]="colorPerfil" [ngModelOptions]="{ standalone: true }" [disabled]="coloresPerfil.length === 0">
+                  <option value="">{{ coloresPerfil.length === 0 ? 'Sin colores de perfil' : 'Seleccionar' }}</option>
+                  <option *ngFor="let c of coloresPerfil" [value]="c.id">{{ c.nombre }}</option>
+               </select>
+            </div>
+            <div class="col-md-3 col-6 form-group">
+               <label>{{ "ACCIONAMIENTO" | translate }}</label>
+               <select class="form-control form-control-sm" [(ngModel)]="accionamiento" [ngModelOptions]="{ standalone: true }" [disabled]="accionamientos.length === 0">
+                  <option value="">{{ accionamientos.length === 0 ? 'Sin accionamientos' : 'Seleccionar' }}</option>
+                  <option *ngFor="let a of accionamientos" [value]="a.id">{{ a.nombre }}</option>
+               </select>
+            </div>
+         </div>
+      </div>
+
+      <!-- PRECIO Y AÑADIR -->
+      <div class="enx-seccion">
+         <div class="enx-titulo">Precio</div>
+         <div class="row align-items-end">
+            <div class="col-md-3 col-6 form-group">
+               <button type="button" class="btn btn-sm btn-primary btn-block" (click)="CalcularPrecio()" [disabled]="calculando">
+                  <i class="fa" [class.fa-calculator]="!calculando" [class.fa-spinner]="calculando" [class.fa-spin]="calculando"></i> Calcular precio
+               </button>
+            </div>
+            <div class="col-md-6 col-6 form-group text-right enx-total">
+               <ng-container *ngIf="precioVigente">
+                  <div class="enx-total-importe">{{ precio.total | number:'1.2-2' }} €</div>
+                  <div class="enx-nota">{{ precio.unitario | number:'1.2-2' }} € por cortina<span *ngIf="precio.c1"> · {{ precio.c1 }}</span></div>
+               </ng-container>
+               <span *ngIf="precio && !precioVigente" class="enx-nota">Ha cambiado la configuración: vuelva a calcular el precio</span>
+            </div>
+            <div class="col-md-3 col-12 form-group text-right">
+               <button type="button" class="btn btn-success" (click)="Agregar()" [disabled]="!precioVigente"
+                  [title]="precioVigente ? '' : 'Calcule el precio antes de añadir'">
+                  <i class="fa fa-plus"></i> {{ "AGREGAR" | translate }}
+               </button>
+            </div>
+         </div>
+
+         <div *ngIf="precioError" class="enx-error mb-2"><i class="fa fa-times-circle"></i> {{ precioError }}</div>
+         <div *ngIf="precioAviso" class="enx-aviso"><i class="fa fa-exclamation-triangle"></i> {{ precioAviso }}</div>
+
+         <table *ngIf="precioVigente" class="table table-sm enx-desglose mb-2">
+            <tbody>
+               <tr *ngFor="let d of precio.desglose">
+                  <td>{{ d.concepto }}</td>
+                  <td>{{ d.elemento }}</td>
+                  <td class="enx-nota">{{ d.detalle }}</td>
+                  <td class="text-right">{{ d.importe | number:'1.2-2' }} €</td>
+               </tr>
+               <tr *ngIf="cantidad > 1" class="enx-desglose-total">
+                  <td colspan="3">Por cortina x {{ cantidad }}</td>
+                  <td class="text-right">{{ precio.total | number:'1.2-2' }} €</td>
+               </tr>
+            </tbody>
+         </table>
+      </div>
+   </ng-container>
+</div>

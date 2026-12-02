@@ -608,17 +608,57 @@
                     <app-acc-pj-tarifa-riel></app-acc-pj-tarifa-riel>
                 </ng-container>
 
-                <!-- HONEYCOMB: la pantalla de datos de siempre, una pestaña por sección (sus tablas, su tarifa y su fabricación no cambian) -->
-                <!-- HONEYCOMB · VER COMO <perfil> (sql/sqlHoney/21): qué ve el perfil y con qué nombre -->
-                <ng-container *ngIf="producto === 'hc' && perfilVista && catalogoPerfilHc[seccion]">
-                    <app-acc-perfil-lista [perfilId]="perfilVista.id" [perfilCodigo]="perfilVista.codigo"
-                        [catalogo]="catalogoPerfilHc[seccion]" [titulo]="tituloPerfilHc[seccion]"></app-acc-perfil-lista>
-                </ng-container>
-                <ng-container *ngIf="producto === 'hc' && perfilVista && seccion === 'hc_colorestejido'">
-                    <app-acc-perfil-tejidos [perfilId]="perfilVista.id" [perfilCodigo]="perfilVista.codigo" producto="HC"></app-acc-perfil-tejidos>
+                <!-- HONEYCOMB NUEVA (sql/sqlHoney/31) · 1. COLOR DE PERFIL -->
+                <ng-container *ngIf="seccion === 'hcn_perfil'">
+                    <div class="acc-intro">
+                        Colores del perfil de la HoneyComb. Son una lista propia, aparte de la HoneyComb antigua (que sigue usando Leroy hasta su migración).
+                        La fabricación los distingue por el <strong>código</strong> (el texto de siempre, p. ej. BLANCO RAL 9016): el nombre se puede cambiar,
+                        y cada perfil de cliente puede tener el suyo.
+                    </div>
+                    <div class="row">
+                        <div class="col-xl-6 col-lg-8">
+                            <app-acc-tabla [catalogo]="listaHcPerfil.id" [titulo]="listaHcPerfil.label" [singular]="listaHcPerfil.singular"
+                                [ayuda]="listaHcPerfil.ayuda"></app-acc-tabla>
+                        </div>
+                    </div>
                 </ng-container>
 
-                <ng-container *ngIf="producto === 'hc' && pestanaHc[seccion] && !(perfilVista && (catalogoPerfilHc[seccion] || seccion === 'hc_colorestejido'))">
+                <!-- HONEYCOMB NUEVA · 2. ACCIONAMIENTO -->
+                <ng-container *ngIf="seccion === 'hcn_accionamiento'">
+                    <div class="acc-intro">
+                        Accionamientos de la HoneyComb. El precio de cada uno (p. ej. Con varilla) es su suplemento, por cliente.
+                    </div>
+                    <div class="row">
+                        <div class="col-xl-6 col-lg-8">
+                            <app-acc-tabla [catalogo]="listaHcAccionamiento.id" [titulo]="listaHcAccionamiento.label"
+                                [singular]="listaHcAccionamiento.singular" [ayuda]="listaHcAccionamiento.ayuda"></app-acc-tabla>
+                        </div>
+                    </div>
+                </ng-container>
+
+                <!-- HONEYCOMB NUEVA · 3. TEJIDO -->
+                <ng-container *ngIf="seccion === 'hcn_tejidos'">
+                    <div class="acc-intro">
+                        Tejidos del <strong>Maestro de tejidos</strong> que ofrece la HoneyComb en el configurador. Una sola lista, la misma para todos los
+                        clientes; lo que ve cada uno se decide en su perfil. El tipo (opaco...) va en el nombre del tejido del maestro.
+                    </div>
+                    <app-acc-tejidos producto="hc"></app-acc-tejidos>
+                </ng-container>
+
+                <!-- HONEYCOMB NUEVA · SUPLEMENTOS -->
+                <ng-container *ngIf="seccion === 'hcn_suplementos'">
+                    <div class="acc-intro">
+                        Todos los suplementos de precio de la HoneyComb. Se ponen en la columna <strong>Suplemento</strong> de cada lista;
+                        aquí se revisan y, pulsando una línea, se cambian. La HoneyComb no tiene sistemas: los precios van por cliente y medida.
+                        El precio base sale de la tarifa del generador.
+                    </div>
+                    <app-acc-suplementos-resumen producto="hc" [nombresListas]="nombresListas"></app-acc-suplementos-resumen>
+                </ng-container>
+
+                <!-- HONEYCOMB ANTIGUA: la pantalla de datos de siempre, una pestaña por sección (sus tablas, su tarifa y su fabricación no cambian) -->
+                <!-- sql/sqlHoney/36: la HoneyComb antigua no tiene "Ver como" (su configurador no usa perfiles; lo que ve cada
+                     perfil es de la HoneyComb nueva) -->
+                <ng-container *ngIf="producto === 'hca' && pestanaHc[seccion]">
                     <div class="acc-intro">
                         La HoneyComb tiene sus propias tablas y su propia tarifa (no usa las listas ni los suplementos del resto de productos).
                         Lo que se cambia aquí lo ve el configurador al momento, también Leroy. Un nombre que usen las reglas de fabricación
@@ -633,7 +673,7 @@
                 </ng-container>
 
                 <!-- HONEYCOMB · IMÁGENES -->
-                <ng-container *ngIf="producto === 'hc' && seccion === 'hc_imagenes'">
+                <ng-container *ngIf="producto === 'hca' && seccion === 'hc_imagenes'">
                     <app-honeycomb-admin-images [incrustado]="true"></app-honeycomb-admin-images>
                 </ng-container>
 
