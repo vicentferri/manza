@@ -55,6 +55,7 @@ export class AccPerfilesComponent implements OnInit {
         { id: 'soportes', label: 'Enrollable · Soportes' }, { id: 'tapas', label: 'Enrollable · Tapas' },
         { id: 'contrapesos', label: 'Enrollable · Contrapesos' },
         { id: 'mini_junquillos', label: 'Solar Mini · Junquillos' }, { id: 'mini_colores_perfil', label: 'Solar Mini · Colores de perfilería' },
+        { id: 'mini_guias', label: 'Solar Mini · Guías' },
         { id: 'zip_modelos_cajon', label: 'Cajón ZIP · Modelos de cajón' }, { id: 'zip_guias', label: 'Cajón ZIP · Guías' },
         { id: 'zip_modelos_motor', label: 'Cajón ZIP · Modelos de motor' }, { id: 'zip_mandos', label: 'Cajón ZIP · Mandos' },
         { id: 'ver_accionamientos', label: 'Vertical · Accionamientos' }, { id: 'ver_soportes', label: 'Vertical · Soportes' },

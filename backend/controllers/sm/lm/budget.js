@@ -950,7 +950,10 @@ function budget_herunterladen_T4(req,res)
  	var idrow = req.params.idrow;
 
  	var query = "select t.*, ";
- 	query += "case when isnumeric(t.tej_tipo_id) = 1 and isnumeric(t.tej_color_id) = 1 then isnull(dbo.AT_Tejido_color_codigoprov_Cliente(cast(t.tej_tipo_id as int), p.cliente, cast(t.tej_color_id as int)), '') else '' end as codigoprov ";
+ 	query += "case when isnumeric(t.tej_tipo_id) = 1 and isnumeric(t.tej_color_id) = 1 then isnull(dbo.AT_Tejido_color_codigoprov_Cliente(cast(t.tej_tipo_id as int), p.cliente, cast(t.tej_color_id as int)), '') else '' end as codigoprov, ";
+ 	/* sqlSolarMini/14: nombres de la guía y de su color, para la cesta (vacíos en las líneas sin guía) */
+ 	query += "(select g.nombre from [solarmanes_dev].[dbo].[SOL_ACC_MINI_GUIA] g where g.id = t.nmini_guia_id) as mini_guia, ";
+ 	query += "(select c.nombre from [solarmanes_dev].[dbo].[SOL_ACC_MINI_COLOR_GUIA] c where c.id = t.nmini_color_guia_id) as mini_color_guia ";
  	query += "from [solarmanes_dev].[dbo].[SOL_PRESUPUESTOS_COLA_TIPO_4] t ";
  	query += "inner join [solarmanes_dev].[dbo].[sol_presupuestos_cola_lineas] l on l.id = t.idrow ";
  	query += "inner join [solarmanes_dev].[dbo].[sol_presupuestos_cola] p on p.idrow = l.idrow ";

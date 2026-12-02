@@ -82,7 +82,9 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
     readonly seccionesMini = [
         { id: 'mini_perfileria', paso: '1', label: 'Perfilería', ayuda: 'Tipos de junquillo, colores y colores RAL', icono: '' },
         { id: 'mini_accionamiento', paso: '2', label: 'Accionamiento', ayuda: 'Colores de cadena y de tapas', icono: '' },
-        { id: 'mini_tejidos', paso: '3', label: 'Tejido', ayuda: 'Los que ofrece el Solar Mini', icono: '' },
+        /* sqlSolarMini/14: guías (para cualquier junquillo) y los colores de cada una */
+        { id: 'mini_guias', paso: '3', label: 'Guía', ayuda: 'Guías y los colores de cada una', icono: '' },
+        { id: 'mini_tejidos', paso: '4', label: 'Tejido', ayuda: 'Los que ofrece el Solar Mini', icono: '' },
         { id: 'impresion', paso: '', label: 'Impresión digital', ayuda: 'Importe fijo por cortina y tejidos aptos', icono: 'fa-picture-o' },
         { id: 'mini_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
@@ -173,6 +175,10 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
     ];
     pestanaPerfileria: any = this.perfileria[0];
     pestanaAccMini: any = this.accionamientoMini[0];
+    /* Solar Mini · Guía (sqlSolarMini/14): pestaña 'guias' (guía → sus colores) o 'colores' (la lista de colores de guía) */
+    pestanaGuiaMini = 'guias';
+    guiaMiniSel: any = null;
+    recargaMiniGuia = 0;
 
     /* Cajón ZIP: el color lleva RAL y hex (columnas propias de SOL_ACC_ZIP_COLOR) */
     readonly extrasColorZip = [
@@ -268,6 +274,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         alturas: 'Alturas', tipos_motor: 'Tipos de motor', modelos_motor: 'Motores',
         zip_modelos_cajon: 'Modelos de cajón', zip_tipos_motor: 'Tipos de motor', zip_modelos_motor: 'Motores',
         zip_guias: 'Guías', zip_contrapesos: 'Contrapesos', zip_lacados: 'Colores RAL del cajón',
+        mini_guias: 'Guías', mini_colores_guia: 'Colores de guía',
         ver_tipos: 'Tipos de vertical', ver_modalidades: 'Modalidades', pj_modalidades: 'Tipos de pedido'
     }, ...this.listas.concat(<any[]>this.perfileria, <any[]>this.accionamientoMini, <any[]>this.listasZip, <any[]>this.listasVer,
         <any[]>this.listasPj, <any[]>[this.listaHcPerfil, this.listaHcAccionamiento])
@@ -381,6 +388,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         this.tipoMotorZipSel = null;
         this.modeloMotorZipSel = null;
         this.guiaSel = null;
+        this.guiaMiniSel = null;
         this.contrapesoSel = null;
         this.tipoVerFila = null;
         if (id === 'cadena' || id === 'motor') { this.cargarAccionamientos(); }

@@ -38,6 +38,12 @@ export class Preview4Component implements OnInit {
     return n && n.ancho_cristal > 0 ? n : null;
   }
 
+  /* Solar Mini del configurador nuevo: guía y su color (sqlSolarMini/14), o null si la línea no lleva guía */
+  get guiaMini(): any {
+    const n = this.item && (this.item as any).nmini;
+    return n && n.guia ? n : null;
+  }
+
   DeleteLine(item) {
     this.onDelete.emit(item);
   }

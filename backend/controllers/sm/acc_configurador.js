@@ -121,7 +121,10 @@ const ERRORES_MINI = {
   '-42': 'Entre el ancho exterior y el de cristal no puede haber más de 2 cm de diferencia',
   /* sqlSolarMini/11 */
   '-43': 'El alto exterior es obligatorio con el junquillo Redondeado / Biselado, y solo con él',
-  '-44': 'Entre el alto exterior y el de cristal no puede haber más de 2 cm de diferencia'
+  '-44': 'Entre el alto exterior y el de cristal no puede haber más de 2 cm de diferencia',
+  /* sqlSolarMini/14 */
+  '-45': 'Elija una guía válida',
+  '-46': 'Elija un color de guía que admita la guía elegida'
 };
 
 function entero(value) {
@@ -618,7 +621,7 @@ async function precio(req, res) {
    (SOL_ACC_MINI_CLIENTE) y su tarifa (producto Solar Mini en el generador). Una línea de Solar Mini:
    { TipoCortina: 4, cantidad, codeCentro, tipo_tarifa ('T1' o 'T2'),
      nmini: { ancho_cristal, alto_cristal, ancho_exterior y alto_exterior (solo con JR), junquillo, color_perfil | color_ral, color_cadena, color_tapa, tejido (SOL_TEJIDOS_MAESTRO.idrow),
-              altura_cadena (cm), posicion ('DER' o 'IZQ') },
+              altura_cadena (cm), posicion ('DER' o 'IZQ'), guia, color_guia (sqlSolarMini/14) },
      instrucciones, estancia_id, estancia_obs } */
 
 /* GET /acc_cfg/mini/activo/:cliente — ante cualquier duda, false: el cliente sigue con el configurador de siempre */
@@ -647,7 +650,7 @@ async function mini_opciones(req, res) {
     const s = await surtido.surtidoDeCliente(pool, cliente, surtido.idiomaDe(req));
     const q = async (consulta) => (await pool.request().query(consulta)).recordset;
     const lista = (tabla, extra = '') => q(`select id, codigo, nombre${extra} from dbo.${tabla} where activo = 1 order by orden, nombre`);
-    const [junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos] = await Promise.all([
+    const [junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos, guias, coloresGuia, guiaColor] = await Promise.all([
       lista('SOL_ACC_MINI_JUNQUILLO').then(conPerfil(s, 'mini_junquillos')),
       lista('SOL_ACC_MINI_COLOR_PERFIL').then(conPerfil(s, 'mini_colores_perfil')),
       /* hex y tipo: muestra del color en el configurador (sqlColoresRal/01) */
@@ -659,9 +662,20 @@ async function mini_opciones(req, res) {
          from dbo.SOL_ACC_MINI_TEJIDO mt
          join dbo.SOL_TEJIDOS_MAESTRO m on m.idrow = mt.tejido and m.activo = 1
          left join dbo.SOL_TEJIDOS_TIPOS t on t.idrow = m.tipo_tejido
-         order by t.descripcion, m.nombre, m.color, m.criterio`)
+         order by t.descripcion, m.nombre, m.color, m.criterio`),
+      /* sqlSolarMini/14: guías (para cualquier junquillo) y los colores que admite cada una */
+      lista('SOL_ACC_MINI_GUIA').then(conPerfil(s, 'mini_guias')),
+      lista('SOL_ACC_MINI_COLOR_GUIA').then(conPerfil(s, 'mini_colores_guia')),
+      q('select guia_id, color_id from dbo.SOL_ACC_MINI_GUIA_COLOR')
     ]);
-    res.status(200).send({ junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos: s.filtrarTejidos('MINI', tejidos) });
+    /* cada guía con los ids de sus colores activos (y visibles para el perfil) */
+    const colGuiaA = new Set(coloresGuia.map(c => c.id));
+    const colPorGuia = agrupar(guiaColor, 'guia_id', 'color_id');
+    res.status(200).send({
+      junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos: s.filtrarTejidos('MINI', tejidos),
+      guias: guias.map(g => Object.assign(g, { colores: (colPorGuia[g.id] || []).filter(id => colGuiaA.has(id)) })),
+      coloresGuia
+    });
   } catch (err) {
     console.error(err);
     res.status(500).send({ message: 'KO' });
@@ -686,6 +700,9 @@ async function precioLineaMini(pool, cliente, l) {
     .input('color_ral', sql.Int, entero(n.color_ral))
     .input('color_cadena', sql.Int, entero(n.color_cadena))
     .input('color_tapa', sql.Int, entero(n.color_tapa))
+    /* sqlSolarMini/14: guía y su color (suplementos) */
+    .input('guia', sql.Int, entero(n.guia))
+    .input('color_guia', sql.Int, entero(n.color_guia))
     .input('desglose', sql.Bit, 1)
     /* impresión digital: importe fijo, como el enrollable */
     .input('impresion', sql.Int, l.impresion === true || l.impresion === 1 ? 1 : 0)
@@ -1927,6 +1944,9 @@ async function altaLineaMini(transaction, doc, idDocumento, l, p) {
     .input('posicion', sql.VarChar(3), posicion.substring(0, 3))
     .input('color_tapa', sql.Int, entero(n.color_tapa))
     .input('tejido', sql.Int, entero(n.tejido))
+    /* sqlSolarMini/14: guía y su color */
+    .input('guia', sql.Int, entero(n.guia))
+    .input('color_guia', sql.Int, entero(n.color_guia))
     .input('instrucciones', sql.VarChar(250), texto(l.instrucciones, 250))
     .input('estancia_id', sql.Int, enteroAntiguo(l.estancia_id))
     .input('estancia', sql.VarChar(2500), texto(l.estancia_obs, 2500))

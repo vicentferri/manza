@@ -309,7 +309,42 @@
                     </div>
                 </ng-container>
 
-                <!-- SOLAR MINI · 3. TEJIDO -->
+                <!-- SOLAR MINI · 3. GUÍA (sqlSolarMini/14): las guías valen para cualquier junquillo; cada una marca sus colores -->
+                <ng-container *ngIf="seccion === 'mini_guias'">
+                    <div class="acc-intro">
+                        Guías del Solar Mini, para cualquier tipo de junquillo. Elija una guía y marque qué colores se ofrecen con ella.
+                        Los colores son una lista propia de las guías del Solar Mini (pestaña <strong>Colores de guía</strong>).
+                        Si hay alguna guía visible, en el configurador hay que elegir una, y su color si tiene colores marcados.
+                    </div>
+                    <ul class="nav nav-tabs acc-tabs">
+                        <li class="nav-item"><a class="nav-link" href="javascript:void(0)" [class.active]="pestanaGuiaMini === 'guias'" (click)="pestanaGuiaMini = 'guias'">Guías</a></li>
+                        <li class="nav-item"><a class="nav-link" href="javascript:void(0)" [class.active]="pestanaGuiaMini === 'colores'" (click)="pestanaGuiaMini = 'colores'; guiaMiniSel = null">Colores de guía</a></li>
+                    </ul>
+                    <div class="row" *ngIf="pestanaGuiaMini === 'guias'">
+                        <div class="col-lg-5">
+                            <app-acc-tabla catalogo="mini_guias" titulo="Guías" singular="guía"
+                                [recarga]="recargaMiniGuia" (seleccion)="guiaMiniSel = $event"></app-acc-tabla>
+                        </div>
+                        <div class="col-lg-7">
+                            <ng-container *ngIf="guiaMiniSel; else elijaGuiaMini">
+                                <app-acc-relacion relacion="mini_guia_color" [id]="guiaMiniSel.id"
+                                    [titulo]="'Colores de ' + guiaMiniSel.nombre" vacio="No hay colores. Añádalos en la pestaña Colores de guía."
+                                    (cambio)="recargaMiniGuia = recargaMiniGuia + 1"></app-acc-relacion>
+                            </ng-container>
+                            <ng-template #elijaGuiaMini>
+                                <div class="acc-aviso"><i class="fa fa-hand-o-left"></i> Elija una guía para marcar sus colores.</div>
+                            </ng-template>
+                        </div>
+                    </div>
+                    <div class="row" *ngIf="pestanaGuiaMini === 'colores'">
+                        <div class="col-xl-6 col-lg-8">
+                            <app-acc-tabla catalogo="mini_colores_guia" titulo="Colores de guía" singular="color de guía"
+                                ayuda="Colores de las guías del Solar Mini (no son los de la perfilería). Cada guía marca los suyos en la pestaña Guías."></app-acc-tabla>
+                        </div>
+                    </div>
+                </ng-container>
+
+                <!-- SOLAR MINI · 4. TEJIDO -->
                 <ng-container *ngIf="seccion === 'mini_tejidos'">
                     <div class="acc-intro">
                         Tejidos del <strong>Maestro de tejidos</strong> que ofrece el Solar Mini en el configurador. Una sola lista, la misma para todos los clientes.

@@ -58,6 +58,9 @@ const CATALOGOS = {
   mini_colores_ral:    { tabla: 'SOL_ACC_MINI_COLOR_RAL', sinSistema: true, extras: EXTRAS_RAL, ral: true },
   mini_colores_cadena: { tabla: 'SOL_ACC_MINI_COLOR_CADENA', sinSistema: true },
   mini_colores_tapa:   { tabla: 'SOL_ACC_MINI_COLOR_TAPA', sinSistema: true },
+  /* sqlSolarMini/14: guías (para cualquier junquillo) y su lista propia de colores; cada guía marca los suyos (mini_guia_color) */
+  mini_guias:          { tabla: 'SOL_ACC_MINI_GUIA', sinSistema: true },
+  mini_colores_guia:   { tabla: 'SOL_ACC_MINI_COLOR_GUIA', sinSistema: true },
   /* Cajón ZIP (sqlCajonZip/01): producto propio, sin sistemas. La raíz es el modelo de cajón; sus soportes,
      salidas, tipos de motor, guías y colores se marcan en él (RELACIONES zip_*). Todo es propio del ZIP.
      El color lleva RAL y hex (extras); el lacado es una lista aislada, siempre disponible */
@@ -159,6 +162,9 @@ const RELACIONES = {
                                  catOrigen: 'zip_guias', catDestino: 'zip_colores' },
   zip_contrapeso_color:        { tabla: 'SOL_ACC_ZIP_CONTRAPESO_COLOR', origen: 'contrapeso_id', destino: 'color_id',
                                  catOrigen: 'zip_contrapesos', catDestino: 'zip_colores' },
+  /* Solar Mini (sqlSolarMini/14): colores que admite cada guía */
+  mini_guia_color:             { tabla: 'SOL_ACC_MINI_GUIA_COLOR', origen: 'guia_id', destino: 'color_id',
+                                 catOrigen: 'mini_guias', catDestino: 'mini_colores_guia' },
   /* Vertical (sqlVertical/01): modalidades de cada tipo (la Inclinada, solo la completa) */
   ver_tipo_modalidad:          { tabla: 'SOL_ACC_VER_TIPO_MODALIDAD', origen: 'tipo_id', destino: 'modalidad_id',
                                  catOrigen: 'ver_tipos', catDestino: 'ver_modalidades' }

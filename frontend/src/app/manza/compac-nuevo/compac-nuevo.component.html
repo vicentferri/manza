@@ -112,9 +112,30 @@
          </div>
       </div>
 
+      <!-- GUÍA (sqlSolarMini/14): solo si hay guías visibles; entonces es obligatoria, y su color si la guía tiene colores -->
+      <div class="enx-seccion" *ngIf="guias.length > 0">
+         <div class="enx-titulo">4. Guía</div>
+         <div class="row">
+            <div class="col-md-3 col-6 form-group">
+               <label>Guía</label>
+               <select class="form-control form-control-sm" [(ngModel)]="guia" [ngModelOptions]="{ standalone: true }" (change)="cambiarGuia()">
+                  <option value="">Seleccionar</option>
+                  <option *ngFor="let g of guias" [value]="g.id">{{ g.nombre }}</option>
+               </select>
+            </div>
+            <div class="col-md-3 col-6 form-group" *ngIf="guia">
+               <label>Color de la guía</label>
+               <select class="form-control form-control-sm" [(ngModel)]="colorGuia" [ngModelOptions]="{ standalone: true }" [disabled]="coloresGuia.length === 0">
+                  <option value="">{{ coloresGuia.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
+                  <option *ngFor="let c of coloresGuia" [value]="c.id">{{ c.nombre }}</option>
+               </select>
+            </div>
+         </div>
+      </div>
+
       <!-- TEJIDO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">4. Tejido</div>
+         <div class="enx-titulo">{{ guias.length > 0 ? 5 : 4 }}. Tejido</div>
          <div *ngIf="tejidosDisponibles.length === 0" class="enx-error mb-2">
             No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para el Solar Mini. Márquelos en Configuración → Productos → Solar Mini → Tejido.
          </div>

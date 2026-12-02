@@ -306,6 +306,11 @@
             <td>Exterior:</td>
             <td colspan="3"><span *ngIf="item.ancho_exterior">{{ item.ancho_exterior }} x {{ item.alto_exterior }}</span></td>
           </tr>
+          <!-- Solar Mini del configurador nuevo: guía y su color (sqlSolarMini/14) -->
+          <tr *ngIf="item.guia">
+            <td>Guía:</td>
+            <td colspan="7">{{ item.guia }}<span *ngIf="item.color_guia">&nbsp;{{ item.color_guia }}</span></td>
+          </tr>
           <tr>
             <td>Accionamiento</td>
             <td colspan="7">
