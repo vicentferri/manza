@@ -33,7 +33,9 @@ const LINEAS = {
     campo: 'nmini',
     opciones: {
       junquillo: 'mini_junquillos', color_perfil: 'mini_colores_perfil', color_ral: 'mini_colores_ral',
-      color_cadena: 'mini_colores_cadena', color_tapa: 'mini_colores_tapa'
+      color_cadena: 'mini_colores_cadena', color_tapa: 'mini_colores_tapa',
+      /* sqlSolarMini/14 */
+      guia: 'mini_guias', color_guia: 'mini_colores_guia'
     },
     tejidos: ['tejido']
   },

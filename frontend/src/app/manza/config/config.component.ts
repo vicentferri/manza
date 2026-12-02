@@ -1234,6 +1234,9 @@ export class ConfigComponent implements OnInit {
                 color_perfil: item.nmini_color_perfil_id, color_ral: item.nmini_color_ral_id,
                 color_cadena: item.nmini_color_cadena_id, color_tapa: item.nmini_color_tapa_id,
                 tejido: item.nmini_tejido_id,
+                /* guía y su color (sqlSolarMini/14), con sus nombres para la cesta */
+                guia: item.nmini_guia_id, color_guia: item.nmini_color_guia_id,
+                guia_nombre: item.mini_guia || '', color_guia_nombre: item.mini_color_guia || '',
                 altura_cadena: parseFloat(item.cad_Altura) > 0 ? parseFloat(item.cad_Altura) : null,
                 posicion: item.acc_posicion_id
               };

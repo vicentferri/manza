@@ -13,7 +13,7 @@ import { errorPasoMedidas, PASO_MEDIDA_SOLAR_MINI } from '../config/medidas';
  * Pasos: junquillo y medidas (ancho y alto del cristal; con JR, Redondeado / Biselado, también los exteriores; los
  * mismos nombres que el contrato B2B: ancho_cristal, alto_cristal, ancho_exterior, alto_exterior) → perfilería (un color
  * de la lista o un color RAL) → accionamiento (color de cadena, altura de cadena en cm, posición del mando,
- * color de tapas) → tejido (los del maestro marcados para el Solar Mini; el criterio lo elige el configurador
+ * color de tapas) → guía y su color (sqlSolarMini/14; solo si hay guías visibles, y entonces obligatoria) → tejido (los del maestro marcados para el Solar Mini; el criterio lo elige el configurador
  * según el ancho; con impresión digital, solo los que la admiten) → estancia y observaciones → precio.
  * Medidas en pasos de 0,1 cm. El precio y el ancho máximo del tejido salen de las de cristal. Impresión digital: sí/no y el texto de la imagen;
  * importe fijo, como el enrollable nuevo.
@@ -65,6 +65,10 @@ export class CompacNuevoComponent implements OnChanges {
    readonly posiciones = [{ id: 'DER', nombre: 'Derecha' }, { id: 'IZQ', nombre: 'Izquierda' }];
    posicion = '';
    colorTapa = '';
+
+   /* guía y su color (sqlSolarMini/14): la guía vale para cualquier junquillo; el color, de los que admite la guía */
+   guia = '';
+   colorGuia = '';
 
    /* tejido del maestro: tipo -> tejido -> color; el criterio (ancho del rollo), el menor que cubra el ancho */
    tipoTejido = '';
@@ -139,6 +143,14 @@ export class CompacNuevoComponent implements OnChanges {
    get coloresRal(): any[] { return this.opc ? this.opc.coloresRal : []; }
    get coloresCadena(): any[] { return this.opc ? this.opc.coloresCadena : []; }
    get coloresTapa(): any[] { return this.opc ? this.opc.coloresTapa : []; }
+   get guias(): any[] { return this.opc && this.opc.guias ? this.opc.guias : []; }
+   get guiaSel(): any { return this.porId(this.guias, this.guia); }
+   /* colores de la guía elegida (los que tiene marcados en Productos y están visibles) */
+   get coloresGuia(): any[] {
+      const g = this.guiaSel;
+      if (!g || !this.opc || !this.opc.coloresGuia) { return []; }
+      return this.opc.coloresGuia.filter(c => (g.colores || []).indexOf(c.id) >= 0);
+   }
 
    get junquilloSel(): any { return this.porId(this.junquillos, this.junquillo); }
    /* JR (Redondeado / Biselado) lleva también el ancho y el alto exteriores */
@@ -168,6 +180,12 @@ export class CompacNuevoComponent implements OnChanges {
       if (!this.esJR) { this.anchoExterior = null; this.altoExterior = null; }
    }
 
+   /* Al cambiar de guía, su color se conserva solo si la nueva también lo admite */
+   cambiarGuia(): void {
+      if (this.colorGuia && !this.porId(this.coloresGuia, this.colorGuia)) { this.colorGuia = ''; }
+      if (!this.colorGuia && this.coloresGuia.length === 1) { this.colorGuia = String(this.coloresGuia[0].id); }
+   }
+
    cambiarModoPerfil(): void {
       this.colorPerfil = '';
       this.colorRal = '';
@@ -184,6 +202,8 @@ export class CompacNuevoComponent implements OnChanges {
       if (this.modoPerfil === 'ral') { this.colorRal = unica(this.coloresRal, this.colorRal); }
       this.colorCadena = unica(this.coloresCadena, this.colorCadena);
       this.colorTapa = unica(this.coloresTapa, this.colorTapa);
+      this.guia = unica(this.guias, this.guia);
+      this.colorGuia = unica(this.coloresGuia, this.colorGuia);
       this.autoElegirTejido();
    }
 
@@ -282,6 +302,8 @@ export class CompacNuevoComponent implements OnChanges {
       }
       if (!this.posicion) { return 'Seleccione la posición del mando'; }
       if (this.coloresTapa.length > 0 && !this.colorTapa) { return 'Seleccione el color de las tapas'; }
+      if (this.guias.length > 0 && !this.guiaSel) { return 'Seleccione la guía'; }
+      if (this.coloresGuia.length > 0 && !this.porId(this.coloresGuia, this.colorGuia)) { return 'Seleccione el color de la guía'; }
       if (!this.tipoTejido || !this.nombreTejido || !this.colorTejido) { return 'Seleccione el tejido y su color'; }
       if (!this.anchoMaximo) { return 'Este tejido no tiene criterio (ancho del rollo): complételo en el Maestro de tejidos'; }
       if (!this.tejidoFila) { return 'El ancho del cristal (' + this.anchoCristal + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
@@ -294,6 +316,7 @@ export class CompacNuevoComponent implements OnChanges {
       const fila = this.tejidoFila;
       return JSON.stringify({ a: this.anchoCristal, h: this.altoCristal, a2: this.anchoExterior, h2: this.altoExterior, c: this.cantidad, j: this.junquillo, tj: fila ? fila.id : null,
                               mp: this.modoPerfil, p: this.colorPerfil, r: this.colorRal, cc: this.colorCadena, ct: this.colorTapa, i: this.impresion,
+                              g: this.guia, cg: this.colorGuia,
                               t: this.tipoTarifa });
    }
 
@@ -356,6 +379,8 @@ export class CompacNuevoComponent implements OnChanges {
       const ral = this.modoPerfil === 'ral' ? this.porId(this.coloresRal, this.colorRal) : null;
       const cadena = this.porId(this.coloresCadena, this.colorCadena);
       const tapa = this.porId(this.coloresTapa, this.colorTapa);
+      const guia = this.guiaSel;
+      const colorGuia = guia ? this.porId(this.coloresGuia, this.colorGuia) : null;
       const altura = this.alturaCadena > 0 ? String(Number(this.alturaCadena)) : '';
 
       const t = new CortinaTipo(this.codeCentro);
@@ -408,7 +433,12 @@ export class CompacNuevoComponent implements OnChanges {
          color_tapa: id(this.colorTapa),
          tejido: fila ? fila.id : null,
          altura_cadena: this.alturaCadena > 0 ? Number(this.alturaCadena) : null,
-         posicion: this.posicion
+         posicion: this.posicion,
+         /* guía y su color (sqlSolarMini/14); los nombres, para la cesta */
+         guia: guia ? guia.id : null,
+         color_guia: colorGuia ? colorGuia.id : null,
+         guia_nombre: guia ? guia.nombre : '',
+         color_guia_nombre: colorGuia ? colorGuia.nombre : ''
       };
       (t as any).tipo_tarifa = this.tipoTarifa;
       return t;
@@ -434,6 +464,8 @@ export class CompacNuevoComponent implements OnChanges {
       this.colorRal = txt(n.color_ral);
       this.colorCadena = txt(n.color_cadena);
       this.colorTapa = txt(n.color_tapa);
+      this.guia = txt(n.guia);
+      this.colorGuia = txt(n.color_guia);
       this.alturaCadena = n.altura_cadena > 0 ? Number(n.altura_cadena) : null;
       this.posicion = txt(n.posicion);
       this.estancia = item.estancia_id ? String(item.estancia_id) : '-1';
@@ -448,7 +480,8 @@ export class CompacNuevoComponent implements OnChanges {
       if (!tejido) { this.toaster.warning('El tejido de esta línea ya no está disponible: elija otro', 'Configurador'); }
       /* opciones que ya no existen o están ocultas: se avisa y hay que elegir otra */
       const falta = [[this.junquillos, this.junquillo], [this.coloresPerfil, this.colorPerfil], [this.coloresRal, this.colorRal],
-                     [this.coloresCadena, this.colorCadena], [this.coloresTapa, this.colorTapa]]
+                     [this.coloresCadena, this.colorCadena], [this.coloresTapa, this.colorTapa],
+                     [this.guias, this.guia], [this.coloresGuia, this.colorGuia]]
          .some(([lista, valor]: any[]) => valor && !this.porId(lista, valor));
       if (falta) { this.toaster.warning('Alguna opción de esta línea ya no está disponible: revísela', 'Configurador'); }
       /* la tarifa elegida; el precio hay que volver a calcularlo */
