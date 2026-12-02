@@ -84,7 +84,7 @@ export class ConfigComponent implements OnInit {
   zipNuevo: boolean = false;   // Cajón ZIP, producto propio (tipo 6)
   verNuevo: boolean = false;   // vertical (tipo 3)
   pjNuevo: boolean = false;    // panel japonés (tipo 2)
-  hcNuevo: boolean = false;    // HoneyComb (tipo 7, sql/sqlHoney/21)
+  hcNuevo: boolean = false;    // HoneyComb nueva (tipo 7, sql/sqlHoney/31-36)
 
   editingItem: CortinaTipo | null = null;
 
@@ -1279,6 +1279,12 @@ export class ConfigComponent implements OnInit {
         if (len > 0) {
           for (let pos = 0; pos < len; pos++) {
             const item = data[pos];
+            /* sql/sqlHoney/32-36: HoneyComb nueva (nhc_*): solo con su motor NUEVO; sin él no se puede volver a grabar */
+            if (item.nhc_color_perfil_id) {
+              if (this.hcNuevo) { this.Cesta.push(this.lineaHcDesdePresupuesto(item)); }
+              else { this.toaster.warning('Una HoneyComb del configurador nuevo no se ha cargado: este cliente no lo tiene activado', 'Cesta'); }
+              continue;
+            }
             const tipo: CortinaTipo = new CortinaTipo(this.codeCentro);
 
             const precios = {
@@ -1392,6 +1398,21 @@ export class ConfigComponent implements OnInit {
   /* Línea de panel japonés nuevo de un presupuesto (fila de SOL_PRESUPUESTOS_COLA_TIPO_2 con las medidas de la línea, los
      nombres de sus opciones y los colores de las lamas) como la deja manza-japones-nuevo en la cesta: selección en npj,
      textos en pj e importes en precios.T2_* */
+  /* HoneyComb nueva de un presupuesto (sql/sqlHoney/32-36): textos con los nombres de Productos y del maestro, importes de
+     siempre (T7_PVP = total) y la selección en nhc. El desglose no se carga: el precio se vuelve a calcular al modificar o
+     al grabar */
+  private lineaHcDesdePresupuesto(item: any): CortinaTipo {
+    const tipo: CortinaTipo = new CortinaTipo(this.codeCentro);
+    tipo.HoneyComb_Add(Number(item.ancho), Number(item.alto), item.cantidad,
+      -1, item.hc_n_tejido || item.tej_tipo_text, -1, item.hc_n_color || item.tej_color_text,
+      -1, item.hc_n_color_perfil || item.color_perfil_text, -1, item.hc_n_accionamiento || item.hc_accionamiento_text,
+      { T7_PVP: Number(item.T7_PVP), T7_PVP_C1: item.T7_PVP_C1 || '', T7_Fecha_Entrega: item.T7_Fecha_Entrega || '', T7_Transporte: item.T7_Transporte });
+    (tipo as any).nhc = { color_perfil: item.nhc_color_perfil_id, accionamiento: item.nhc_accionamiento_id, tejido: item.nhc_tejido_id };
+    /* el código del tejido del cliente lo vuelve a poner el configurador al modificar; aquí no se conoce */
+    tipo.codigoprov = '';
+    return tipo;
+  }
+
   private lineaPjDesdePresupuesto(item: any): CortinaTipo {
     const tipo: CortinaTipo = new CortinaTipo(this.codeCentro);
     const cod = item.pj_modalidad_codigo || '';

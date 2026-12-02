@@ -22,12 +22,12 @@ const routes: Routes = [
          llevan allí, con la sección correspondiente abierta */
       {
         path: 'admin-images',
-        redirectTo: '/routes/master/productos?producto=hc&seccion=hc_imagenes',
+        redirectTo: '/routes/master/productos?producto=hca&seccion=hc_imagenes',
         pathMatch: 'full'
       },
       {
         path: 'admin-data',
-        redirectTo: '/routes/master/productos?producto=hc&seccion=hc_tipostejido',
+        redirectTo: '/routes/master/productos?producto=hca&seccion=hc_tipostejido',
         pathMatch: 'full'
       },
       {

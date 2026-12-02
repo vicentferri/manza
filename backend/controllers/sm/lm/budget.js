@@ -968,7 +968,14 @@ function budget_herunterladen_T7(req,res)
 
  	new sql.Request()
  		.input('idrow', sql.Int, idrow)
- 		.query("select * from SOL_PRESUPUESTOS_COLA_TIPO_7 where idrow in (select id from SOL_PRESUPUESTOS_COLA_LINEAS where idrow = @idrow) order by id",
+ 		/* sql/sqlHoney/32-35: la HoneyComb nueva lleva su selección en nhc_*; se añaden sus nombres (Productos y maestro) para
+ 		   la cesta. Las de siempre salen igual (columnas nuevas a NULL) */
+ 		.query("select t.*, cp.nombre as hc_n_color_perfil, ac.nombre as hc_n_accionamiento, tj.nombre as hc_n_tejido, tj.color as hc_n_color " +
+ 		       "from SOL_PRESUPUESTOS_COLA_TIPO_7 t " +
+ 		       "left join SOL_ACC_HC_COLOR_PERFIL cp on cp.id = t.nhc_color_perfil_id " +
+ 		       "left join SOL_ACC_HC_ACCIONAMIENTO ac on ac.id = t.nhc_accionamiento_id " +
+ 		       "left join SOL_TEJIDOS_MAESTRO tj on tj.idrow = t.nhc_tejido_id " +
+ 		       "where t.idrow in (select id from SOL_PRESUPUESTOS_COLA_LINEAS where idrow = @idrow) order by t.id",
  		(err, result) => {
  			if (err == null) {
  				res.status(200).send(result.recordset);

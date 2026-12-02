@@ -7,10 +7,11 @@
         <strong>{{ "HONEYCOMB" | translate }}</strong>
         <span class="cfg-mono">{{ item.ancho }} × {{ item.alto }} cm</span>
         <span>· {{ item.tej_tipo_text | frase }} · {{ item.tej_color_text | frase }}</span>
-        <span class="cfg-chip cfg-mono" *ngIf="esLeroy">{{ item.codigoprov || CODIGO_48 }}</span>
+        <span class="cfg-chip cfg-mono" *ngIf="esLeroy && codigo">{{ codigo }}</span>
       </div>
       <div class="cfg-linea-sub">
         <span>{{ "COLOR_PERFIL" | translate }}: {{ item.color_perfil_text | frase }}</span>
+        <span *ngIf="nueva && item.hc_accionamiento_text"> · {{ item.hc_accionamiento_text | frase }}</span>
       </div>
       <button type="button" class="cfg-linea-toggle" (click)="verDetalle = !verDetalle">
         <i class="fas" [class.fa-chevron-right]="!verDetalle" [class.fa-chevron-down]="verDetalle"></i>
@@ -47,24 +48,33 @@
         <span>{{ "TEJIDO" | translate }}</span>
         <strong>
           {{ item.tej_tipo_text | frase }} · {{ item.tej_color_text | frase }}
-          <span class="cfg-mono" *ngIf="esLeroy">({{ item.codigoprov || CODIGO_48 }})</span>
+          <span class="cfg-mono" *ngIf="esLeroy && codigo">({{ codigo }})</span>
         </strong>
       </div>
       <div class="cfg-dato">
         <span>{{ "COLOR_PERFIL" | translate }}</span>
         <strong>{{ item.color_perfil_text | frase }}</strong>
       </div>
+      <div class="cfg-dato" *ngIf="nueva">
+        <span>{{ "ACCIONAMIENTO" | translate }}</span>
+        <strong>{{ item.hc_accionamiento_text | frase }}</strong>
+      </div>
     </div>
 
     <div class="cfg-linea-precio">
       <div>
         <h5>{{ "Resumen de precio" | translate }}</h5>
+        <!-- HoneyComb nueva: el desglose por cortina -->
+        <div class="cfg-precio-fila" *ngFor="let d of desglose">
+          <span>{{ d.concepto }}<small *ngIf="d.elemento"> · {{ d.elemento }}</small></span>
+          <div>{{ d.importe | number:'1.2-2' }} €</div>
+        </div>
         <div class="cfg-precio-fila">
-          <span>{{ "Según tarifa" | translate }}</span>
+          <span>{{ (desglose.length ? (item.cantidad > 1 ? 'Total (' + item.cantidad + ' uds.)' : 'Total') : "Según tarifa") | translate }}</span>
           <div>
             {{ item.precios.T7_PVP | number:'1.2-2' }} €
             <small>{{ item.precios.T7_PVP_C1 }}</small>
-            <small *ngIf="esLeroy">{{ item.codigoprov || CODIGO_48 }}</small>
+            <small *ngIf="esLeroy && codigo">{{ codigo }}</small>
           </div>
         </div>
       </div>

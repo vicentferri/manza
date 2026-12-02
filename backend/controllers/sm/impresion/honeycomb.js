@@ -6,13 +6,18 @@
 const sql = require('mssql');
 const c = require('./comun');
 
-// Código del tejido HoneyComb: el mismo para todas las líneas
+// Código del tejido HoneyComb de siempre (el de Leroy): el mismo para todas las líneas de siempre
 const CODIGO_TEJIDO = '48007280';
+
+/* Código de una línea: la HoneyComb nueva, el del cliente para su tejido (o nada); la de siempre, el de siempre */
+function codigoLinea(l) {
+  return l.nhc_tejido_id !== null && l.nhc_tejido_id !== undefined ? (l.codigo_cliente || '') : CODIGO_TEJIDO;
+}
 
 // Vista con las líneas HoneyComb ya resueltas (textos de tejido, color y accionamiento) y su orden
 const LINEAS = {
-  pedido: { vista: 'dbo.vw_report_bestellung_lines_7', orden: 'linea, id' },
-  presupuesto: { vista: 'dbo.vw_reports_budget_lines_7', orden: 'id' }
+  pedido: { vista: 'dbo.vw_report_bestellung_lines_7', orden: 'v.linea, v.id', tabla: 'dbo.SOL_PEDIDOS_COLA_TIPO_7', cabecera: 'dbo.SOL_PEDIDOS_COLA' },
+  presupuesto: { vista: 'dbo.vw_reports_budget_lines_7', orden: 'v.id', tabla: 'dbo.SOL_PRESUPUESTOS_COLA_TIPO_7', cabecera: 'dbo.SOL_PRESUPUESTOS_COLA' }
 };
 
 const COLUMNAS = ['Producto', 'Color tejido', 'Código', 'Color mecanismo', 'Accionamiento', 'Ancho cm', 'Alto cm',
@@ -23,9 +28,16 @@ async function leerLineas(pool, doc, id) {
   const r = await pool.request()
     .input('id', sql.Int, id)
     .query(
-      'select ancho, alto, cantidad, tej_tipo_text, tej_color_text, color_perfil_text, ' +
-      '  hc_accionamiento_text, T7_PVP, T7_PVP_C1 ' +
-      'from ' + lineas.vista + ' where IDROW = @id order by ' + lineas.orden
+      /* sql/sqlHoney/32-35: la HoneyComb nueva (nhc_tejido_id) lleva el código del tejido del cliente (CFG_CLIENTE_CODIGO,
+         Productos → Perfiles de cliente → Códigos); la de siempre, el 48007280 de siempre */
+      'select v.ancho, v.alto, v.cantidad, v.tej_tipo_text, v.tej_color_text, v.color_perfil_text, ' +
+      '  v.hc_accionamiento_text, v.T7_PVP, v.T7_PVP_C1, t.nhc_tejido_id, cc.codigo as codigo_cliente ' +
+      'from ' + lineas.vista + ' v ' +
+      'left join ' + lineas.tabla + ' t on t.id = v.id ' +
+      'left join dbo.CFG_CLIENTE_CODIGO cc on cc.ambito = \'TEJIDO\' and cc.catalogo = \'HC\' ' +
+      '  and cc.clave = cast(t.nhc_tejido_id as varchar(20)) ' +
+      '  and cc.cliente = (select CLIENTE from ' + lineas.cabecera + ' where IDROW = @id) ' +
+      'where v.IDROW = @id order by ' + lineas.orden
     );
   return r.recordset;
 }
@@ -46,7 +58,7 @@ async function leer(pool, doc, id) {
     return [
       { valor: 'HoneyComb' + (c.texto(l.tej_tipo_text) ? ' - ' + c.texto(l.tej_tipo_text) : ''), clase: 'producto' },
       { valor: c.texto(l.tej_color_text) },
-      { valor: CODIGO_TEJIDO },
+      { valor: codigoLinea(l) },
       { valor: c.texto(l.color_perfil_text) },
       { valor: c.texto(l.hc_accionamiento_text) },
       { valor: c.formatMedida(l.ancho) },

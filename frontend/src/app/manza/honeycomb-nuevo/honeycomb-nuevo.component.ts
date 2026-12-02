@@ -1,190 +1,251 @@
-import { Component, OnChanges, SimpleChanges } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
-import { takeUntil } from 'rxjs/operators';
-import { ImageCacheService } from 'src/app/services/image-cache.service';
-import { TranslationService } from 'src/app/services/translation.service';
 import { CortinaTipo } from '../config/CortinaTipo';
+import { errorPasoMedidas, PASO_MEDIDA_HONEYCOMB } from '../config/medidas';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
-import { HoneycombComponent } from '../honeycomb/honeycomb.component';
-import { HoneycombService } from '../honeycomb/honeycomb.service';
 
 /*
- * HoneyComb con el motor NUEVO (sql/sqlHoney/21; perfil con la HoneyComb en motor NUEVO).
- * Es el configurador de siempre (misma plantilla, mismas imágenes, mismas medidas) con tres cambios:
- *   - las listas salen de GET /acc_cfg/hc/opciones: lo que ve el perfil del cliente, con sus nombres (los colores de
- *     tejido con el nombre del tejido del maestro enlazado, o el del perfil);
- *   - el precio lo calcula POST /acc_cfg/hc/precio (la misma tarifa e incrementos que el de siempre, validando el perfil);
- *   - la línea lleva nhc (ids de las listas de la HoneyComb); el alta va por /acc_cfg/pedido, que graba la línea con el SP
- *     y los nombres de siempre, así que la fabricación no cambia.
+ * HoneyComb NUEVA (sql/sqlHoney/31-36, 2026-12-02): las listas de Configuración → Productos → HoneyComb (colores de perfil,
+ * accionamientos y tejidos del maestro), el precio del generador de tarifas más los suplementos y el alta en el servidor.
+ * No hereda de la HoneyComb de siempre (manza-honeycomb), que sigue intacta para los clientes con la HoneyComb en motor
+ * ANTIGUO (hoy, todos; Leroy hasta su migración). Solo lo pinta config.component con el perfil del cliente en motor NUEVO.
+ *
+ * Pasos: medidas (ancho 40-120 y alto 40-280, de 0,1 en 0,1; los límites del tejido en el perfil los recortan) → tejido
+ * (nombre y color del maestro) → color de perfil → accionamiento → precio (POST /acc_cfg/hc/precio, con desglose).
+ * Solo se añade a la cesta con el precio calculado para la configuración actual; al grabar, el servidor lo vuelve a calcular.
+ *
+ * La línea viaja en la cesta como un CortinaTipo de tipo 7 con los textos para la cesta y el resumen (tejido, color, color de
+ * perfil y accionamiento con los nombres del perfil), los importes de siempre (T7_PVP = total, T7_PVP_C1) y la selección
+ * nueva en `nhc`, que es lo que graba el backend (sp_acc_hc_*_tipo_7_add).
  */
 @Component({
-  selector: 'manza-honeycomb-nuevo',
-  templateUrl: '../honeycomb/honeycomb.component.html',
-  styleUrls: ['../honeycomb/honeycomb.component.scss'],
-  providers: [HoneycombService],
+   selector: 'manza-honeycomb-nuevo',
+   templateUrl: './honeycomb-nuevo.component.html',
+   styleUrls: ['../enrollable-nuevo/enrollable-nuevo.component.css']
 })
-export class HoneycombNuevoComponent extends HoneycombComponent implements OnChanges {
+export class HoneycombNuevoComponent implements OnChanges {
 
-  /* respuesta de /acc_cfg/hc/opciones */
-  private opcionesHc: any = null;
-  /* línea en edición que llega antes que las opciones */
-  private edicionPendiente: any = null;
-  private readonly MEDIDAS_BASE = { ANCHO_MIN: 40, ANCHO_MAX: 120, ALTO_MIN: 40, ALTO_MAX: 280 };
+   @Input() Cliente: string = '-1';
+   @Input() codeCentro: string = '-1';
+   @Input() SubCliente: string = '2';
+   @Input() ReferenciaTienda: string = '';
+   @Output() onAdd = new EventEmitter<CortinaTipo>();
 
-  constructor(
-    service: HoneycombService,
-    imageCacheService: ImageCacheService,
-    toaster: ToastrService,
-    translation: TranslationService,
-    sanitizer: DomSanitizer,
-    private acc: AccConfiguradorService
-  ) {
-    super(service, imageCacheService, toaster, translation, sanitizer);
-  }
+   readonly pasoMedida = PASO_MEDIDA_HONEYCOMB;
 
-  /* El cliente puede llegar después de crear el componente (pedir como cliente): se recargan las listas */
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['Cliente'] && !changes['Cliente'].firstChange) { this.loadData(); }
-  }
+   /* respuesta de GET /acc_cfg/hc/opciones */
+   opc: any = null;
+   cargando = false;
 
-  /* Los límites de medida del motor nuevo los manda el servidor (aplicarOpciones), no los del configurador antiguo */
-  protected limitesPorCliente() { }
+   ancho: number = null;
+   alto: number = null;
+   cantidad = 1;
 
-  loadData() {
-    if (!(parseInt(this.Cliente, 10) > 0)) { return; }
-    this.acc.hcOpciones(this.Cliente).pipe(takeUntil(this.destroy$)).subscribe(
-      o => this.aplicarOpciones(o),
-      err => this.toaster.error((err && err.error && err.error.message) || 'No se pudieron cargar las opciones de la HoneyComb', 'HoneyComb')
-    );
-  }
+   /* tejido del maestro: nombre (HONEYCOMB OPACO...) y color; tejido = id de la fila del maestro */
+   nombreTejido = '';
+   tejido = '';
+   colorPerfil = '';
+   accionamiento = '';
 
-  private aplicarOpciones(o: any) {
-    this.opcionesHc = o;
-    const m = o.medidas || {};
-    this.MEDIDAS_BASE.ANCHO_MIN = m.ancho_min || 40;
-    this.MEDIDAS_BASE.ANCHO_MAX = m.ancho_max || 120;
-    this.MEDIDAS_BASE.ALTO_MIN = m.alto_min || 40;
-    this.MEDIDAS_BASE.ALTO_MAX = m.alto_max || 280;
+   /* precio: resultado del cálculo y la configuración para la que se calculó */
+   precio: any = null;
+   precioError = '';
+   precioAviso = '';
+   calculando = false;
+   private precioFirma = '';
 
-    this.TiposTejido = (o.tiposTejido || []).map((t: any) => ({ idTipoTejido: t.id, TipoTejido: t.nombre, imagenCargada: false }));
-    if (!this.TiposTejido.some(t => t.idTipoTejido == this.model.TipoTejido)) {
-      this.model.TipoTejido = this.TiposTejido.length ? this.TiposTejido[0].idTipoTejido : 0;
-    }
-    this.ColoresPerfil = (o.coloresPerfil || []).map((p: any) => ({ idColorPerfil: p.id, ColorPerfil: p.nombre, imagenCargada: false }));
-    if (!this.ColoresPerfil.some(p => p.idColorPerfil == Number(this.model.ColorPerfil))) {
-      this.model.ColorPerfil = this.ColoresPerfil.length ? String(this.ColoresPerfil[0].idColorPerfil) : '';
-    }
-    this.TiposAccionamiento = (o.accionamientos || []).map((a: any) => ({
-      idTipoAccionamiento: a.id, TipoAccionamiento: a.nombre, Incremento: a.incremento
-    }));
-    if (!this.TiposAccionamiento.some(a => a.idTipoAccionamiento == Number(this.model.TipoAccionamiento))) {
-      this.model.TipoAccionamiento = this.TiposAccionamiento.length ? this.TiposAccionamiento[0].idTipoAccionamiento : 0;
-    }
-    this.loadTiposTejidoImages();
-    this.loadPerfilesImages();
+   /* línea de la cesta que llega antes que las opciones (el componente se crea al pulsar Modificar) */
+   private edicionPendiente: any = null;
 
-    if (this.edicionPendiente) {
-      const item = this.edicionPendiente;
-      this.edicionPendiente = null;
-      this.cargarEdicion(item);
-    } else {
-      this.filtrarColores();
-    }
-  }
+   constructor(private acc: AccConfiguradorService, private toaster: ToastrService) { }
 
-  /* Colores del tipo de tejido elegido (id = color de la HoneyComb) y los límites de medida de su tejido */
-  private filtrarColores(colorElegido?: any) {
-    const colores = (this.opcionesHc && this.opcionesHc.coloresTejido) || [];
-    this.ColoresTejidoFiltrados = colores.filter((c: any) => c.tipo_tejido == this.model.TipoTejido).map((c: any) => ({
-      idColorTejido: String(c.id), ColorTejido: c.nombre, codigoColor: c.codigo_color, imagenCargada: false
-    }));
-    if (colorElegido !== undefined && this.ColoresTejidoFiltrados.some(c => c.idColorTejido == colorElegido)) {
-      this.model.ColorTejido = String(colorElegido);
-    }
-    this.asegurarColorTejido();
-    this.aplicarLimites();
-    this.loadColoresTejidoImages();
-  }
+   ngOnChanges(changes: SimpleChanges): void {
+      if ((changes['Cliente'] || changes['SubCliente']) && parseInt(this.Cliente, 10) > 0) { this.cargarOpciones(); }
+   }
 
-  /* Medidas: las de la HoneyComb, recortadas por los límites del tejido en el perfil (si los tiene) */
-  private aplicarLimites() {
-    const b = this.MEDIDAS_BASE;
-    const colores = (this.opcionesHc && this.opcionesHc.coloresTejido) || [];
-    const color = colores.find((c: any) => c.id == this.model.ColorTejido);
-    const l = (color && color.limites) || {};
-    const mayor = (a: number, x: any) => (x === null || x === undefined ? a : Math.max(a, Number(x)));
-    const menor = (a: number, x: any) => (x === null || x === undefined ? a : Math.min(a, Number(x)));
-    this.ANCHO_MIN = mayor(b.ANCHO_MIN, l.ancho_min);
-    this.ANCHO_MAX = menor(b.ANCHO_MAX, l.ancho_max);
-    this.ALTO_MIN = mayor(b.ALTO_MIN, l.alto_min);
-    this.ALTO_MAX = menor(b.ALTO_MAX, l.alto_max);
-  }
+   // ─── CARGA ─────────────────────────────────────────────────────────────────────
 
-  ChangeTipoTejido() {
-    this.limpiarPrecio();
-    this.filtrarColores();
-  }
+   private cargarOpciones(): void {
+      this.cargando = true;
+      this.acc.hcOpciones(this.Cliente).subscribe(
+         data => {
+            this.opc = data;
+            this.cargando = false;
+            if (this.edicionPendiente) {
+               const item = this.edicionPendiente;
+               this.edicionPendiente = null;
+               this.cargarEdicion(item);
+            } else {
+               this.autoElegir();
+            }
+         },
+         err => {
+            this.opc = null;
+            this.cargando = false;
+            this.toaster.error((err && err.error && err.error.message) || 'No se pudieron cargar las opciones de la HoneyComb', 'Configurador');
+         }
+      );
+   }
 
-  ChangeColorTejido() {
-    this.limpiarPrecio();
-    this.aplicarLimites();
-  }
+   // ─── LISTAS ────────────────────────────────────────────────────────────────────
 
-  /* Línea que se manda al servidor: ids de las listas de la HoneyComb */
-  private lineaServidor(): any {
-    return {
-      TipoCortina: 7, codeCentro: this.codeCentro,
-      ancho: Number(this.model.Ancho), alto: Number(this.model.Alto), cantidad: Number(this.model.Cantidad),
-      nhc: {
-        tipo_tejido: Number(this.model.TipoTejido), color_tejido: Number(this.model.ColorTejido),
-        color_perfil: Number(this.model.ColorPerfil), accionamiento: Number(this.model.TipoAccionamiento)
+   private porId(lista: any[], id: any): any {
+      return (lista || []).find(x => String(x.id) === String(id)) || null;
+   }
+
+   get coloresPerfil(): any[] { return this.opc ? this.opc.coloresPerfil || [] : []; }
+   get accionamientos(): any[] { return this.opc ? this.opc.accionamientos || [] : []; }
+   get tejidos(): any[] { return this.opc ? this.opc.tejidos || [] : []; }
+
+   get nombresTejido(): string[] {
+      const n = this.tejidos.map(t => t.nombre);
+      return n.filter((v, i) => n.indexOf(v) === i).sort();
+   }
+   get coloresTejido(): any[] { return this.tejidos.filter(t => t.nombre === this.nombreTejido); }
+   get tejidoSel(): any { return this.porId(this.tejidos, this.tejido); }
+   get perfilSel(): any { return this.porId(this.coloresPerfil, this.colorPerfil); }
+   get accionamientoSel(): any { return this.porId(this.accionamientos, this.accionamiento); }
+
+   /* Medidas de la HoneyComb; los límites del tejido en el perfil del cliente, si los tiene, las SUSTITUYEN (también para
+      abrirlas: Leroy, ancho mínimo 30, como en su configurador de siempre). El servidor hace lo mismo */
+   private limite(clave: string): number {
+      const m = (this.opc && this.opc.medidas) || {};
+      const l = (this.tejidoSel && this.tejidoSel.limites) || {};
+      const t = l[clave];
+      return t === null || t === undefined ? Number(m[clave]) : Number(t);
+   }
+   get anchoMin(): number { return this.limite('ancho_min'); }
+   get anchoMax(): number { return this.limite('ancho_max'); }
+   get altoMin(): number { return this.limite('alto_min'); }
+   get altoMax(): number { return this.limite('alto_max'); }
+
+   /* Si una lista solo tiene una opción, se elige sola; el accionamiento empieza por el primero (Manual) */
+   private autoElegir(): void {
+      if (!this.nombreTejido && this.nombresTejido.length === 1) { this.nombreTejido = this.nombresTejido[0]; }
+      if (!this.tejido && this.coloresTejido.length === 1) { this.tejido = String(this.coloresTejido[0].id); }
+      if (!this.colorPerfil && this.coloresPerfil.length === 1) { this.colorPerfil = String(this.coloresPerfil[0].id); }
+      if (!this.accionamiento && this.accionamientos.length > 0) { this.accionamiento = String(this.accionamientos[0].id); }
+   }
+
+   cambiarNombreTejido(): void {
+      this.tejido = '';
+      this.autoElegir();
+   }
+
+   // ─── PRECIO Y CESTA ────────────────────────────────────────────────────────────
+
+   private validar(): string {
+      if (!(this.ancho > 0) || !(this.alto > 0)) { return 'Indique el ancho y el alto'; }
+      const errorMedida = errorPasoMedidas({ 'Ancho': this.ancho, 'Alto': this.alto }, this.pasoMedida);
+      if (errorMedida) { return errorMedida; }
+      if (this.ancho < this.anchoMin || this.ancho > this.anchoMax) { return 'El ancho debe estar entre ' + this.anchoMin + ' y ' + this.anchoMax + ' cm'; }
+      if (this.alto < this.altoMin || this.alto > this.altoMax) { return 'El alto debe estar entre ' + this.altoMin + ' y ' + this.altoMax + ' cm'; }
+      if (!(this.cantidad > 0) || Math.floor(this.cantidad) !== Number(this.cantidad)) { return 'Indique la cantidad'; }
+      if (!this.tejidoSel) { return 'Seleccione el tejido y su color'; }
+      if (!this.perfilSel) { return 'Seleccione el color de perfil'; }
+      if (!this.accionamientoSel) { return 'Seleccione el accionamiento'; }
+      return '';
+   }
+
+   /* Lo que determina el precio: si cambia algo, el precio calculado deja de valer */
+   private get firma(): string {
+      return JSON.stringify({ a: this.ancho, h: this.alto, c: this.cantidad, t: this.tejido, p: this.colorPerfil, ac: this.accionamiento });
+   }
+
+   get precioVigente(): boolean {
+      return !!this.precio && this.precioFirma === this.firma;
+   }
+
+   CalcularPrecio(): void {
+      const error = this.validar();
+      if (error) { this.toaster.error(error, 'ATENCIÓN'); return; }
+      const firma = this.firma;
+      this.calculando = true;
+      this.precio = null;
+      this.precioError = '';
+      this.precioAviso = '';
+      this.acc.hcPrecio(this.Cliente, this.construirLinea()).subscribe(
+         data => {
+            this.calculando = false;
+            this.precio = data;
+            this.precioFirma = firma;
+            this.precioAviso = data.aviso || '';
+         },
+         err => {
+            this.calculando = false;
+            const cuerpo = err && err.error ? err.error : {};
+            this.precioError = cuerpo.message && cuerpo.message !== 'KO' ? cuerpo.message : 'No se pudo calcular el precio';
+            this.precioAviso = cuerpo.aviso || '';
+         }
+      );
+   }
+
+   Agregar(): void {
+      const error = this.validar();
+      if (error) { this.toaster.error(error, 'ATENCIÓN'); return; }
+      if (!this.precioVigente) { this.toaster.error('Calcule el precio antes de añadir a la cesta', 'ATENCIÓN'); return; }
+      const t = this.construirLinea();
+      /* importes para la cesta (el servidor los vuelve a calcular al grabar): T7_PVP es el total de la línea, como siempre */
+      t.precios.T7_PVP = Number(this.precio.total);
+      t.precios.T7_PVP_C1 = this.precio.c1 || '';
+      (t as any).desglose = this.precio.desglose;
+      (t as any).pvp_unitario = Number(this.precio.unitario);
+      this.precio = null;
+      this.onAdd.emit(t);
+      this.toaster.success('Añadido a la cesta', 'Configurador');
+   }
+
+   /* La línea tal como viaja en la cesta y al backend: textos para la cesta (nombres del perfil) y la selección nueva (nhc) */
+   private construirLinea(): CortinaTipo {
+      const tj = this.tejidoSel;
+      const pf = this.perfilSel;
+      const ac = this.accionamientoSel;
+      const t = new CortinaTipo(this.codeCentro);
+      t.HoneyComb_Add(Number(this.ancho), Number(this.alto), Number(this.cantidad),
+         -1, tj ? tj.nombre : '', -1, tj ? tj.color : '',
+         -1, pf ? pf.nombre : '', -1, ac ? ac.nombre : '',
+         { T7_PVP: 0, T7_PVP_C1: '', T7_Fecha_Entrega: '', T7_Transporte: 0 });
+      /* código del tejido del cliente (Leroy: el de su perfil), no el 48007280 fijo de la HoneyComb de siempre */
+      t.codigoprov = tj && tj.ref ? tj.ref : '';
+      (t as any).nhc = {
+         color_perfil: pf ? pf.id : null,
+         accionamiento: ac ? ac.id : null,
+         tejido: tj ? tj.id : null
+      };
+      return t;
+   }
+
+   // ─── EDICIÓN DESDE LA CESTA ────────────────────────────────────────────────────
+
+   /* Línea de la cesta: la nueva (nhc) o una de las de siempre (sin nhc: sus colores de perfil y accionamientos tienen los
+      mismos ids que las listas nuevas; el tejido se busca por su color) */
+   cargarEdicion(item: any): void {
+      if (!item) { return; }
+      if (!this.opc) { this.edicionPendiente = item; return; }
+      const n = item.nhc || {};
+      const txt = (v: any) => (v === null || v === undefined || Number(v) < 0 ? '' : String(v));
+      this.ancho = Number(item.ancho);
+      this.alto = Number(item.alto);
+      this.cantidad = Number(item.cantidad) || 1;
+      this.colorPerfil = txt(item.nhc ? n.color_perfil : item.color_perfil_id);
+      this.accionamiento = txt(item.nhc ? n.accionamiento : item.hc_accionamiento_id);
+      let tj = item.nhc ? this.porId(this.tejidos, n.tejido) : null;
+      if (!item.nhc) {
+         /* de siempre: GRIS CLARO / GRIS OSCURO son CLARO / OSCURO en el maestro */
+         const color = String(item.tej_color_text || '').toUpperCase().replace(/^GRIS /, '');
+         tj = this.tejidos.find(t => String(t.color).toUpperCase() === color) || null;
       }
-    };
-  }
-
-  CalcularPrecio() {
-    const errMedidas = this.errorMedidas();
-    if (errMedidas) {
-      this.limpiarPrecio();
-      this.toaster.error(errMedidas, 'ERROR');
-      return;
-    }
-    this.calculando = true;
-    this.acc.hcPrecio(this.Cliente, this.lineaServidor()).pipe(takeUntil(this.destroy$)).subscribe(
-      (r: any) => {
-        this.model.precios.T7_PVP = Number(r.precios.T7_PVP);
-        this.model.precios.T7_PVP_C1 = r.precios.T7_PVP_C1;
-        this.model.precios.T7_Fecha_Entrega = r.precios.T7_Fecha_Entrega;
-        this.model.precios.T7_Transporte = r.precios.T7_Transporte;
-        this.calculando = false;
-      },
-      err => {
-        this.limpiarPrecio();
-        this.calculando = false;
-        this.toaster.error((err && err.error && err.error.message) || 'No se pudo calcular el precio', 'HoneyComb');
+      this.nombreTejido = tj ? tj.nombre : '';
+      this.tejido = tj ? String(tj.id) : '';
+      if (!tj) { this.toaster.warning('El tejido de esta línea no está disponible: elija otro', 'Configurador'); }
+      if ((this.colorPerfil && !this.perfilSel) || (this.accionamiento && !this.accionamientoSel)) {
+         this.toaster.warning('Alguna opción de esta línea ya no está disponible: revísela', 'Configurador');
       }
-    );
-  }
-
-  /* La de siempre más nhc: el alta del flujo nuevo graba los nombres de las tablas de la HoneyComb, no los del perfil */
-  protected construirLinea(): CortinaTipo {
-    const tipo = super.construirLinea();
-    (tipo as any).nhc = this.lineaServidor().nhc;
-    return tipo;
-  }
-
-  /* Edición de una línea de la cesta (también las de la HoneyComb de siempre, sin nhc) */
-  cargarEdicion(item: any): void {
-    if (!this.opcionesHc) { this.edicionPendiente = item; return; }
-    const n = item.nhc || {};
-    this.model.Ancho = item.ancho;
-    this.model.Alto = item.alto;
-    this.model.Cantidad = item.cantidad;
-    this.model.TipoTejido = n.tipo_tejido || item.tej_tipo_id;
-    const perfil = n.color_perfil || item.color_perfil_id;
-    if (perfil != null) { this.model.ColorPerfil = String(perfil); }
-    this.model.TipoAccionamiento = n.accionamiento || item.hc_accionamiento_id;
-    this.filtrarColores(n.color_tejido || item.tej_color_id);
-  }
+      if (!this.perfilSel) { this.colorPerfil = ''; }
+      if (!this.accionamientoSel) { this.accionamiento = ''; }
+      this.autoElegir();
+      this.precio = null;
+      this.precioError = '';
+      this.precioAviso = '';
+   }
 }

@@ -583,6 +583,10 @@ smapi.post('/acc/zip/tejidos/copiar', NuevoSistema, AccionamientosNuevoControlle
 smapi.get('/acc/pj/tejidos', NuevoSistema, AccionamientosNuevoController.pj_tejidos);
 smapi.post('/acc/pj/tejidos', NuevoSistema, AccionamientosNuevoController.pj_tejidos_guardar);
 smapi.post('/acc/pj/tejidos/copiar', NuevoSistema, AccionamientosNuevoController.pj_tejidos_copiar);
+/* HoneyComb nueva (sql/sqlHoney/31) */
+smapi.get('/acc/hc/tejidos', NuevoSistema, AccionamientosNuevoController.hc_tejidos);
+smapi.post('/acc/hc/tejidos', NuevoSistema, AccionamientosNuevoController.hc_tejidos_guardar);
+smapi.post('/acc/hc/tejidos/copiar', NuevoSistema, AccionamientosNuevoController.hc_tejidos_copiar);
 /* Tarifa del solo riel del panel japonés (sqlPanelJapones/03) */
 smapi.get('/acc/pj/tarifa_riel', NuevoSistema, AccionamientosNuevoController.pj_tarifa_riel);
 smapi.post('/acc/pj/tarifa_riel', NuevoSistema, AccionamientosNuevoController.pj_tarifa_riel_guardar);

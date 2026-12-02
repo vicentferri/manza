@@ -1571,6 +1571,9 @@ function Simulation(req,res){
                     res.status(400).send({message: accProducto === 2
                         /* sqlPanelJapones/03: el panel japonés va con tarifas de panel */
                         ? 'Para el panel japonés la tarifa tiene que ser de panel japonés (tipo de producto) y tener el grupo (T1) o el tejido (T2) elegido'
+                        /* sql/sqlHoney/33: la HoneyComb, con tarifas de HoneyComb y solo T2 */
+                        : accProducto === 7
+                        ? 'Para la HoneyComb la tarifa tiene que ser de HoneyComb (tipo de producto), por Tejido (T2) y con el tejido del maestro elegido'
                         : 'Para el configurador nuevo la tarifa tiene que ser de enrollable y tener el grupo (T1) o el tejido (T2) elegido'});
                 }
                 else if (recordsets.returnValue == -13)
@@ -1601,13 +1604,14 @@ function Simulation(req,res){
                                "or (@zip is null and @producto is null and acc_sistema_id = @sistema)) and tipoproducto = @tipoproducto " +
                                "and isnull(grupotejido,0) = isnull(@grupotejido,0) and ((isnull(@grupotejido,0) = 1 and grupo = @grupo) " +
                                "or (isnull(@grupotejido,0) = 0 and @n is null and acc_tejido_nombre is null and tejido = @tejido) " +
-                               "or (isnull(@grupotejido,0) = 0 and @n is not null and acc_tejido_nombre = @n and criterio = @criterio))",
+                               /* sql/sqlHoney/33: los tejidos HoneyComb del maestro no tienen criterio */
+                               "or (isnull(@grupotejido,0) = 0 and @n is not null and acc_tejido_nombre = @n and isnull(criterio,-1) = isnull(@criterio,-1)))",
                         (err2, result) => {
                             var duplicadas = err2 ? [] : result.recordset;
                             var tipo = parseInt(body.grupotejido, 10) === 1 ? 'T1' : 'T2';
                             res.status(409).send({
                                 message: 'Ya existe una tarifa ' + tipo + ' activa para ' +
-                                         (accZip !== null && accZip > 0 ? 'este modelo de cajón' : accProducto === 2 ? 'el panel japonés'
+                                         (accZip !== null && accZip > 0 ? 'este modelo de cajón' : accProducto === 2 ? 'el panel japonés' : accProducto === 7 ? 'la HoneyComb'
                                           : accProducto !== null && accProducto > 0 ? 'el Solar Mini' : 'este sistema') +
                                          ' y ' + (tipo === 'T1' ? 'grupo' : 'tejido') +
                                          (duplicadas.length ? ': ' + duplicadas.map(d => d.idrow + ' ' + d.nombre).join(', ') : '') +

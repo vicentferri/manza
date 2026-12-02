@@ -16,6 +16,7 @@ import { Subscription } from 'rxjs';
  * producto = 'mini' (Solar Mini, sqlSolarMini/01) o 'zip' (Cajón ZIP, sqlCajonZip/01): una sola lista sin
  * sistema (SOL_ACC_MINI_TEJIDO / SOL_ACC_ZIP_TEJIDO); "Copiar" la deja con los tejidos de un sistema del enrollable.
  * producto = 'pj' (Panel japonés, sqlPanelJapones/01): igual, con SOL_ACC_PJ_TEJIDO.
+ * producto = 'hc' (HoneyComb nueva, sql/sqlHoney/31): igual, con SOL_ACC_HC_TEJIDO.
  * producto = 'ver' (Vertical, sqlVertical/01): una lista por tipo de vertical (SOL_ACC_VER_TIPO_TEJIDO). El tipo lo
  * elige la pantalla ([grupo]), sin selector propio; "Copiar" la deja con los tejidos de otro tipo.
  */
@@ -31,7 +32,7 @@ export class AccTejidosComponent implements OnDestroy, OnInit, OnChanges {
     /* Vertical: id del tipo de vertical elegido en la pantalla */
     @Input() grupo: number = null;
 
-    private readonly NOMBRES = { mini: 'Solar Mini', zip: 'Cajón ZIP', pj: 'Panel japonés' };
+    private readonly NOMBRES = { mini: 'Solar Mini', zip: 'Cajón ZIP', pj: 'Panel japonés', hc: 'HoneyComb' };
 
     /* Sistemas del modelo nuevo (SOL_ACC_SISTEMA) y el elegido; origen de "Copiar de otro sistema" */
     sistemas: any[] = [];
@@ -61,7 +62,7 @@ export class AccTejidosComponent implements OnDestroy, OnInit, OnChanges {
 
     /* Producto para los tejidos del perfil (CFG_PERFIL_TEJIDO.producto) */
     get productoPerfil(): string {
-        return ({ enrollable: 'ENR', mini: 'MINI', zip: 'ZIP', ver: 'VER', pj: 'PJ' } as any)[this.producto] || 'ENR';
+        return ({ enrollable: 'ENR', mini: 'MINI', zip: 'ZIP', ver: 'VER', pj: 'PJ', hc: 'HC' } as any)[this.producto] || 'ENR';
     }
 
     constructor(private service: HaruService, private toaster: ToastrService, private perfilVistaService: PerfilVistaService) {

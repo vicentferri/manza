@@ -27,10 +27,13 @@ import { PerfilVistaService } from './perfil-vista.service';
  * El Panel japonés (sqlPanelJapones/01, pj_* en el backend) tampoco tiene sistemas ni tipos: modalidades fijas (completa,
  * solo riel, solo tejido), listas planas y propias del mecanismo (vías, color, mando, recogida, contrapeso, soporte) y
  * una lista de tejidos.
- * La HoneyComb (2026-11-13) NO usa el modelo nuevo: sus secciones son las pantallas de siempre (antes /manza/admin-data y
+ * La HoneyComb nueva (sql/sqlHoney/31, 2026-12-02, hc_* en el backend) es como el Panel japonés: listas planas y propias
+ * (colores de perfil y accionamiento), una lista de tejidos del maestro y sus suplementos. El código de los colores de perfil
+ * es el texto que comparan las reglas de fabricación (fijo); el nombre se cambia y se traduce por perfil.
+ * La HoneyComb ANTIGUA (producto 'hca'; 2026-11-13) NO usa el modelo nuevo: sus secciones son las pantallas de siempre (antes /manza/admin-data y
  * /manza/admin-images), sobre sus tablas SOL_ARTICULOS_HONEYCOMB_* y su tarifa. Así no cambian ni su configurador (lo usa
  * Leroy), ni su precio, ni su fabricación. No deja renombrar lo que usan las reglas de fabricación (backend honeycomb.js).
- * Se puede abrir directamente con ?producto=hc (y &seccion=...): es adonde llevan las rutas antiguas.
+ * Se puede abrir directamente con ?producto=hca (y &seccion=...): es adonde llevan las rutas antiguas.
  */
 @Component({
     selector: 'app-accionamientos-nuevo',
@@ -49,6 +52,8 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'ver', label: 'Vertical' },
         { id: 'pj', label: 'Panel japonés' },
         { id: 'hc', label: 'HoneyComb' },
+        /* La de siempre (sus tablas SOL_ARTICULOS_HONEYCOMB_*): la usa Leroy hasta su migración */
+        { id: 'hca', label: 'HoneyComb (antigua)' },
         /* No es un producto: qué ve el configurador de cada cliente (sqlPerfiles) */
         { id: 'pf', label: 'Perfiles de cliente' }
     ];
@@ -116,7 +121,21 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'pj_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
 
-    /* HoneyComb: cada sección es una pestaña de la pantalla de datos de siempre (app-honeycomb-admin-data), salvo Imágenes */
+    /* HoneyComb nueva (sql/sqlHoney/31), en el orden del configurador */
+    readonly seccionesHcNueva = [
+        { id: 'hcn_perfil', paso: '1', label: 'Color de perfil', ayuda: 'Los que deciden las reglas de fabricación', icono: '' },
+        { id: 'hcn_accionamiento', paso: '2', label: 'Accionamiento', ayuda: 'Manual, con varilla...', icono: '' },
+        { id: 'hcn_tejidos', paso: '3', label: 'Tejido', ayuda: 'Los que ofrece la HoneyComb', icono: '' },
+        { id: 'hcn_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
+    ];
+    /* Listas de la HoneyComb nueva (claves de CATALOGOS del backend) */
+    readonly listaHcPerfil = { id: 'hc_colores_perfil', label: 'Color de perfil', singular: 'color de perfil',
+        ayuda: 'El código es el texto que comparan las reglas de fabricación: los cuatro de siempre son fijos (se pueden renombrar u ocultar, pero no borrar). '
+            + 'Un color nuevo necesita sus reglas en Gestión de Fabricación con su código.' };
+    readonly listaHcAccionamiento = { id: 'hc_accionamientos', label: 'Accionamiento', singular: 'accionamiento',
+        ayuda: 'Manual y Con varilla son fijos (se pueden renombrar u ocultar, pero no borrar). Su precio va en la columna Suplemento.' };
+
+    /* HoneyComb ANTIGUA: cada sección es una pestaña de la pantalla de datos de siempre (app-honeycomb-admin-data), salvo Imágenes */
     readonly seccionesHc = [
         { id: 'hc_tipostejido', paso: '1', label: 'Tipos de tejido', ayuda: 'Opaco, traslúcido...', icono: '' },
         { id: 'hc_colorestejido', paso: '2', label: 'Colores de tejido', ayuda: 'Con su referencia Solupyme (el artículo de fabricación)', icono: '' },
@@ -126,14 +145,6 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'hc_imagenes', paso: '', label: 'Imágenes', ayuda: 'De tejidos, colores, perfiles y accionamientos', icono: 'fa-picture-o' }
     ];
     /* sección de Productos → pestaña de app-honeycomb-admin-data */
-    /* "Ver como" en la HoneyComb (sql/sqlHoney/21): sus listas, vistas para el perfil (vw_cfg_hc_*); los colores de tejido son
-       los tejidos del maestro enlazados (producto HC). La tarifa y las imágenes no dependen del perfil */
-    readonly catalogoPerfilHc: { [seccion: string]: string } = {
-        hc_tipostejido: 'hc_tipos_tejido', hc_coloresperfil: 'hc_colores_perfil', hc_tiposaccionamiento: 'hc_accionamientos'
-    };
-    readonly tituloPerfilHc: { [seccion: string]: string } = {
-        hc_tipostejido: 'Tipos de tejido', hc_coloresperfil: 'Colores de perfil', hc_tiposaccionamiento: 'Accionamientos'
-    };
 
     readonly pestanaHc: { [seccion: string]: any } = {
         hc_tipostejido: 'tipostejido', hc_colorestejido: 'colorestejido', hc_coloresperfil: 'coloresperfil',
@@ -259,7 +270,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         zip_guias: 'Guías', zip_contrapesos: 'Contrapesos', zip_lacados: 'Colores RAL del cajón',
         ver_tipos: 'Tipos de vertical', ver_modalidades: 'Modalidades', pj_modalidades: 'Tipos de pedido'
     }, ...this.listas.concat(<any[]>this.perfileria, <any[]>this.accionamientoMini, <any[]>this.listasZip, <any[]>this.listasVer,
-        <any[]>this.listasPj)
+        <any[]>this.listasPj, <any[]>[this.listaHcPerfil, this.listaHcAccionamiento])
         .map(l => ({ [l.id]: l.label })));
 
     /* Los tipos de cadena y de motor cuelgan de los accionamientos fijos CADENA y MOTOR */
@@ -300,6 +311,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
 
     /* Productos donde tiene sentido "Ver como" (los del configurador nuevo) */
     get conVerComo(): boolean {
+        /* sql/sqlHoney/36: la HoneyComb antigua (hca) no: su configurador no usa perfiles */
         return ['enrollable', 'mini', 'zip', 'ver', 'pj', 'hc'].includes(this.producto);
     }
 
@@ -331,7 +343,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
     ngOnInit() {
         this.cargarPerfilesVista();
         this.cargarAccionamientos();
-        /* ?producto=hc&seccion=hc_imagenes: abrir un producto (y una sección) directamente (rutas antiguas de la HoneyComb).
+        /* ?producto=hca&seccion=hc_imagenes: abrir un producto (y una sección) directamente (rutas antiguas de la HoneyComb).
            Suscrito y no con snapshot: si ya se está en Productos, Angular reutiliza la pantalla y solo cambian los parámetros.
            La suscripción a ActivatedRoute la cierra Angular al destruir la pantalla */
         this.route.queryParamMap.subscribe(q => {
@@ -349,7 +361,8 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         if (id === this.producto) { return; }
         this.producto = id;
         this.secciones = id === 'mini' ? this.seccionesMini : id === 'zip' ? this.seccionesZip
-            : id === 'ver' ? this.seccionesVer : id === 'pj' ? this.seccionesPj : id === 'hc' ? this.seccionesHc
+            : id === 'ver' ? this.seccionesVer : id === 'pj' ? this.seccionesPj : id === 'hc' ? this.seccionesHcNueva
+            : id === 'hca' ? this.seccionesHc
             : id === 'pf' ? this.seccionesPf : this.seccionesEnrollable;
         if (id === 'ver') { this.cargarTiposVer(); }
         this.cambiarSeccion(this.secciones[0].id);

@@ -210,7 +210,8 @@
 
         <!-- Configurador nuevo: sistema de la pantalla Productos (antes "Accionamientos nuevo") (no es el SP Sistema de la exportación) -->
         <!-- sqlPanelJapones/03: también en las tarifas de panel (tipoproducto 2), solo con el producto Panel japonés -->
-        <div class="row mt-1" *ngIf="model.tipoproducto == 1 || model.tipoproducto == 2">
+        <!-- sql/sqlHoney/33: y en las de HoneyComb (tipoproducto 7), solo con el producto HoneyComb -->
+        <div class="row mt-1" *ngIf="model.tipoproducto == 1 || model.tipoproducto == 2 || model.tipoproducto == 7">
           <div class="col col-3">
             <label>Sistema o producto (configurador nuevo)</label>
             <select class="form-control form-control-sm" [ngModelOptions]="{ standalone: true }"
@@ -225,6 +226,8 @@
               </ng-container>
               <!-- sqlPanelJapones/03: el panel japonés va por producto, con tarifas de panel -->
               <option *ngIf="model.tipoproducto == 2" value="P2">Panel japonés (producto)</option>
+              <!-- sql/sqlHoney/33: la HoneyComb va por producto, solo T2 (tejido del maestro, sin criterio) -->
+              <option *ngIf="model.tipoproducto == 7" value="P7">HoneyComb (producto)</option>
             </select>
           </div>
           <!-- T2 del configurador nuevo: tejido del maestro (tejido + criterio, vale para todos sus colores) -->
@@ -233,7 +236,7 @@
             <select class="form-control form-control-sm" [ngModelOptions]="{ standalone: true }"
               [disabled]="model.bloqueo === 1" [(ngModel)]="serie_maestro" (change)="ChangeSerieMaestro()">
               <option value="">— Ninguno (tejido de siempre) —</option>
-              <option *ngFor="let t of series_maestro" [value]="t.clave">{{ t.nombre }} · {{ t.criterio }} cm · {{ t.colores }} colores</option>
+              <option *ngFor="let t of seriesMaestroDestino" [value]="t.clave">{{ t.nombre }}{{ t.criterio !== null ? ' · ' + t.criterio + ' cm' : '' }} · {{ t.colores }} colores</option>
             </select>
             <small *ngIf="serieMaestroSel && serieMaestroSel.coste_min !== serieMaestroSel.coste_max" class="text-warning">
               Sus colores cuestan entre {{ serieMaestroSel.coste_min | number:'1.2-2' }} y {{ serieMaestroSel.coste_max | number:'1.2-2' }} €/m²

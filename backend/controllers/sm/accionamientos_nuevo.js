@@ -9,6 +9,7 @@ const sql = require('mssql');
  *           prod/sqlSolarMini/01 (Solar Mini, catálogos mini_* y tejidos sin sistema)
  *           y prod/sqlCajonZip/01 (Cajón ZIP, catálogos y relaciones zip_*, tejidos sin sistema)
  *           y prod/sqlPanelJapones/01 (Panel japonés, catálogos pj_*, tejidos sin sistema)
+ *           y prod/sql/sqlHoney/31 (HoneyComb nueva, catálogos hc_*, tejidos sin sistema)
  *
  * Las tablas y columnas salen solo de CATALOGOS y RELACIONES: el cliente manda la
  * clave del catálogo, nunca un nombre de tabla.
@@ -97,7 +98,14 @@ const CATALOGOS = {
   pj_posiciones_mando:       { tabla: 'SOL_ACC_PJ_POSICION_MANDO', sinSistema: true },
   pj_recogidas:              { tabla: 'SOL_ACC_PJ_RECOGIDA', sinSistema: true },
   pj_contrapesos:            { tabla: 'SOL_ACC_PJ_CONTRAPESO', sinSistema: true },
-  pj_soportes:               { tabla: 'SOL_ACC_PJ_SOPORTE', sinSistema: true }
+  pj_soportes:               { tabla: 'SOL_ACC_PJ_SOPORTE', sinSistema: true },
+  /* HoneyComb nueva (sql/sqlHoney/31): listas planas y propias, sin sistemas. Los ids son los de las tablas antiguas
+     (SOL_ARTICULOS_HONEYCOMB_*), así que las opciones de los perfiles (CFG_PERFIL_OPCION, mismas claves) siguen valiendo.
+     El código de los colores de perfil es el texto que comparan las reglas de fabricación (@COLOR_PERFIL): es fijo.
+     El nombre se puede cambiar (y traducir por perfil). El tipo de tejido no es lista: va en el nombre del maestro */
+  hc_colores_perfil:         { tabla: 'SOL_ACC_HC_COLOR_PERFIL', sinSistema: true,
+                               protegidos: ['BLANCO RAL 9016', 'MARFIL RAL 1013', 'GRIS RAL 7035', 'NEGRO RAL 9005'] },
+  hc_accionamientos:         { tabla: 'SOL_ACC_HC_ACCIONAMIENTO', sinSistema: true, protegidos: ['MANUAL', 'CON VARILLA'] }
 };
 
 /* Relaciones N:M: origen = registro que se edita, destino = opciones que se marcan */
@@ -328,7 +336,8 @@ async function guardar(req, res) {
   if (cat.positivo && valor <= 0) return res.status(400).send({ message: 'El valor tiene que ser mayor que 0' });
   if (cat.entero && valor !== Math.floor(valor)) return res.status(400).send({ message: 'El valor tiene que ser un número entero' });
   if (!cat.valor && !nombre) return res.status(400).send({ message: 'El nombre no puede estar vacío' });
-  if (codigo && !CODIGO.test(codigo)) return res.status(400).send({ message: 'Código no válido: use letras, números o _' });
+  /* Un código que no cambia no se valida: los colores de perfil de la HoneyComb llevan espacios (sqlHoney/31) */
+  if (codigo && id <= 0 && !CODIGO.test(codigo)) return res.status(400).send({ message: 'Código no válido: use letras, números o _' });
 
   /* Columnas propias del catálogo (el color del ZIP: RAL y hex), opcionales; vacías → NULL */
   const extras = [];
@@ -349,6 +358,9 @@ async function guardar(req, res) {
       if (!actual) return res.status(404).send({ message: 'El registro no existe' });
       if ((cat.protegidos || []).includes(actual.codigo) && codigo && codigo !== actual.codigo) {
         return res.status(400).send({ message: `El código ${actual.codigo} es fijo: lo usa la pantalla y no se puede cambiar` });
+      }
+      if (codigo && codigo !== actual.codigo && !CODIGO.test(codigo)) {
+        return res.status(400).send({ message: 'Código no válido: use letras, números o _' });
       }
     }
 
@@ -856,6 +868,8 @@ const DESTINO_MINI = { tabla: 'SOL_ACC_MINI_TEJIDO', clave: [] };
 const DESTINO_ZIP = { tabla: 'SOL_ACC_ZIP_TEJIDO', clave: [] };
 /* Panel japonés (sqlPanelJapones/01): una sola lista */
 const DESTINO_PJ = { tabla: 'SOL_ACC_PJ_TEJIDO', clave: [] };
+/* HoneyComb nueva (sql/sqlHoney/31): una sola lista */
+const DESTINO_HC = { tabla: 'SOL_ACC_HC_TEJIDO', clave: [] };
 
 function conClave(request, destino) {
   destino.clave.forEach(k => request.input(k.param, sql.Int, k.valor));
@@ -1049,6 +1063,7 @@ function tejidosSinSistema(destino) {
 const TEJIDOS_MINI = tejidosSinSistema(DESTINO_MINI);
 const TEJIDOS_ZIP = tejidosSinSistema(DESTINO_ZIP);
 const TEJIDOS_PJ = tejidosSinSistema(DESTINO_PJ);
+const TEJIDOS_HC = tejidosSinSistema(DESTINO_HC);
 
 /* ---------------- VERTICAL: TEJIDOS POR TIPO (sqlVertical/01) ---------------- */
 
@@ -1647,6 +1662,9 @@ module.exports = {
   pj_tejidos: TEJIDOS_PJ.leer,
   pj_tejidos_guardar: TEJIDOS_PJ.guardar,
   pj_tejidos_copiar: TEJIDOS_PJ.copiar,
+  hc_tejidos: TEJIDOS_HC.leer,
+  hc_tejidos_guardar: TEJIDOS_HC.guardar,
+  hc_tejidos_copiar: TEJIDOS_HC.copiar,
   tejidos,
   tejidos_guardar,
   tejidos_copiar,

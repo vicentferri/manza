@@ -322,7 +322,8 @@ async function tipo_guardar(req, res) {
 
 /* GET /tejidos_maestro/series — tejidos del maestro agrupados por nombre + criterio, para la tarifa
    T2 del generador (script 32: una T2 vale para todos los colores de un tejido + criterio).
-   coste_min / coste_max: si no coinciden, los colores tienen costes distintos y la tarifa usará uno */
+   coste_min / coste_max: si no coinciden, los colores tienen costes distintos y la tarifa usará uno.
+   sql/sqlHoney/33: también los que no tienen criterio (HoneyComb); la pantalla los ofrece solo con la HoneyComb */
 async function series(req, res) {
   try {
     const pool = await sql.connect();
@@ -331,7 +332,7 @@ async function series(req, res) {
              min(t.descripcion) as tipo
       from dbo.SOL_TEJIDOS_MAESTRO m
       left join dbo.SOL_TEJIDOS_TIPOS t on t.idrow = m.tipo_tejido
-      where m.activo = 1 and m.criterio is not null
+      where m.activo = 1
       group by m.nombre, m.criterio
       order by m.nombre, m.criterio`);
     res.status(200).send({ Table: result.recordset });

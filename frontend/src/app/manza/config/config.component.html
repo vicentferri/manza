@@ -207,14 +207,11 @@
       (onVerCesta)="VerPedido()">
     </manza-honeycomb>
 
-    <!-- HoneyComb con el motor nuevo (sql/sqlHoney/21): las listas del perfil, el precio y el alta en el servidor -->
+    <!-- HoneyComb nueva (sql/sqlHoney/31-36): listas de Productos, precio del generador y alta en el servidor -->
     <manza-honeycomb-nuevo *ngIf="TipoCortina == 7 && productos.prod_7 && hcNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      [NumeroCortinas]="NumeroCortinas" [TotalCesta]="TotalCesta"
-      (onAdd)="AgregarDesdeHijo($event)"
-      (onFinalizar)="ShowBtns($event); staticModal2.show()"
-      (onVerCesta)="VerPedido()">
+      (onAdd)="AgregarDesdeHijo($event)">
     </manza-honeycomb-nuevo>
     </ng-container>
 

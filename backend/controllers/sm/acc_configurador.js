@@ -1599,35 +1599,42 @@ async function altaLineaPj(transaction, doc, idDocumento, l, p) {
 }
 
 /*
- * HoneyComb (sql/sqlHoney/20-21; interruptor SOL_ACC_HC_CLIENTE = perfil con la HoneyComb y motor NUEVO; tipo 7).
- * A diferencia del resto, el catálogo padre son sus tablas de siempre (SOL_ARTICULOS_HONEYCOMB_*), su tarifa es la de
- * siempre y la línea se graba con los SPs de siempre (sol_pedidos_cola_tipo_7_add / sol_presupuestos_cola_tipo_7_add),
- * con los ids y los nombres de esas tablas: la fabricación no cambia. Lo nuevo es el perfil (qué ve el cliente, con qué
- * nombre y con qué medidas) y que el precio y el alta los hace el servidor.
+ * HoneyComb (tipo 7). Dos clases de línea:
+ *
+ * 1. HoneyComb NUEVA (sql/sqlHoney/31-35, 2026-12-02): l.nhc = { color_perfil, accionamiento, tejido } con los ids de las
+ *    listas de Productos (SOL_ACC_HC_COLOR_PERFIL / SOL_ACC_HC_ACCIONAMIENTO) y del maestro (SOL_ACC_HC_TEJIDO). Solo con el
+ *    interruptor SOL_ACC_HC_CLIENTE (perfil con la HoneyComb y motor NUEVO). Precio = tarifa del generador + suplementos
+ *    (sp_acc_hc_precio_linea, con desglose); alta con sp_acc_hc_pedido_tipo_7_add / sp_acc_hc_presupuesto_tipo_7_add.
+ *    La fabricación es la de siempre: la línea lleva el código del color de perfil en color_perfil_text.
+ * 2. HoneyComb de SIEMPRE (sin nhc: tej_tipo_id, tej_color_id, color_perfil_id, hc_accionamiento_id de las tablas
+ *    SOL_ARTICULOS_HONEYCOMB_*): un cliente con la HoneyComb en motor ANTIGUO y otro producto en NUEVO manda toda la cesta
+ *    a este flujo (problema P1, 2026-11-18). Se graba como el configurador de siempre, con su precio de siempre
+ *    (honeycomb.precioHoneycomb) y su SP (sol_pedidos_cola_tipo_7_add). Con el motor NUEVO no se admite.
+ *
  *   GET  /api/sm/acc_cfg/hc/activo/:cliente     ¿usa la HoneyComb nueva?
- *   GET  /api/sm/acc_cfg/hc/opciones/:cliente   tipos de tejido, colores de tejido (con su tejido del maestro), colores
- *                                               de perfil y accionamientos que ve el perfil, con sus nombres
- *   POST /api/sm/acc_cfg/hc/precio/:cliente     precio de una línea (no graba nada)
- *   Línea: { TipoCortina: 7, ancho, alto, cantidad, codeCentro,
- *            nhc: { tipo_tejido, color_tejido, color_perfil, accionamiento } }   (ids de las tablas de la HoneyComb)
- *   Las líneas de la HoneyComb de siempre (sin nhc: tej_tipo_id, tej_color_id, color_perfil_id, hc_accionamiento_id)
- *   también se admiten en el pedido y el presupuesto del flujo nuevo (antes se rechazaban: problema P1).
+ *   GET  /api/sm/acc_cfg/hc/opciones/:cliente   colores de perfil, accionamientos y tejidos que ve el perfil, con sus nombres
+ *   POST /api/sm/acc_cfg/hc/precio/:cliente     precio de una línea nueva (no graba nada)
+ *   Línea nueva: { TipoCortina: 7, ancho, alto, cantidad, codeCentro, nhc: { color_perfil, accionamiento, tejido } }
  */
 const HoneyComb = require('./honeycomb');
 
 const ERRORES_HC = {
+  '-1': 'El documento no existe',
   '-2': 'El cliente no tiene activado el configurador nuevo de la HoneyComb',
-  '-91': 'Tipo de tejido de la HoneyComb no válido',
-  '-92': 'Color de tejido no válido para ese tipo de tejido',
-  '-93': 'Color de perfil de la HoneyComb no válido',
-  '-94': 'Accionamiento de la HoneyComb no válido',
-  '-95': 'No hay tarifa de la HoneyComb para esas medidas'
+  '-21': 'Precio de la línea incoherente',
+  '-22': 'Desglose del precio no válido',
+  '-91': 'Color de perfil de la HoneyComb no válido',
+  '-92': 'Accionamiento de la HoneyComb no válido',
+  '-93': 'El tejido no está disponible para la HoneyComb',
+  '-94': 'Medidas no válidas',
+  '-95': 'La cantidad tiene que ser mayor que 0'
 };
 
-/* Medidas de la HoneyComb (las del configurador de siempre): ancho 40-120, alto 40-280, de 0,1 en 0,1 */
+/* Medidas de la HoneyComb: ancho 40-120, alto 40-280, de 0,1 en 0,1 (los límites de cada tejido los pone el perfil) */
 const MEDIDAS_HC = { ancho_min: 40, ancho_max: 120, alto_min: 40, alto_max: 280, paso: 0.1 };
 
 const esHoneyComb = (l) => entero(l.TipoCortina) === 7;
+const esHcNuevo = (l) => esHoneyComb(l) && !!l.nhc;
 
 async function hcActivo(pool, cliente) {
   const result = await pool.request().input('cliente', sql.Int, cliente)
@@ -1642,10 +1649,13 @@ function medidaHc(value) {
   return Math.abs(n * 10 - Math.round(n * 10)) < 1e-6 ? Math.round(n * 10) / 10 : null;
 }
 
-function errorMedidasHc(l) {
+/* lim: límites del tejido en el perfil del cliente (surtido.limitesTejido), o null. En la HoneyComb SUSTITUYEN a los de
+   siempre (también para abrirlos: Leroy, ancho mínimo 30 en su perfil, sqlLeroy/25, como su configurador de siempre) */
+function errorMedidasHc(l, lim) {
   const ancho = medidaHc(l.ancho);
   const alto = medidaHc(l.alto);
-  const m = MEDIDAS_HC;
+  const m = Object.assign({}, MEDIDAS_HC);
+  Object.keys(lim || {}).forEach(k => { if (lim[k] !== null && lim[k] !== undefined) m[k] = Number(lim[k]); });
   if (ancho === null) return 'El ancho tiene que ser mayor que 0 y en múltiplos de 0,1 cm';
   if (alto === null) return 'El alto tiene que ser mayor que 0 y en múltiplos de 0,1 cm';
   if (ancho < m.ancho_min || ancho > m.ancho_max) return `El ancho debe estar entre ${m.ancho_min} y ${m.ancho_max} cm`;
@@ -1653,69 +1663,6 @@ function errorMedidasHc(l) {
   const cantidad = Number(l.cantidad);
   if (!Number.isInteger(cantidad) || cantidad <= 0) return 'La cantidad tiene que ser un número entero mayor que 0';
   return '';
-}
-
-/* Ids de la línea (nhc, o los campos de la HoneyComb de siempre) con los nombres de sus tablas y el tejido del maestro */
-async function datosLineaHc(pool, l) {
-  const n = l.nhc || {};
-  const elegir = (nuevo, antiguo) => entero(nuevo !== undefined && nuevo !== null && nuevo !== '' ? nuevo : antiguo);
-  const ids = {
-    tipo_tejido: elegir(n.tipo_tejido, l.tej_tipo_id),
-    color_tejido: elegir(n.color_tejido, l.tej_color_id),
-    color_perfil: elegir(n.color_perfil, l.color_perfil_id),
-    accionamiento: elegir(n.accionamiento, l.hc_accionamiento_id)
-  };
-  const r = (await pool.request()
-    .input('tipo', sql.Int, ids.tipo_tejido).input('color', sql.Int, ids.color_tejido)
-    .input('perfil', sql.Int, ids.color_perfil).input('acc', sql.Int, ids.accionamiento)
-    .query(`select
-        (select TipoTejido from dbo.SOL_ARTICULOS_HONEYCOMB_TIPOSTEJIDO where idTipoTejido = @tipo) as tipo_text,
-        (select ColorTejido from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESTEJIDO where idColorTejido = @color and idTipoTejido = @tipo) as color_text,
-        (select tejido_maestro from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESTEJIDO where idColorTejido = @color) as tejido,
-        (select ColorPerfil from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESPERFIL where idColorPerfil = @perfil) as perfil_text,
-        (select TipoAccionamiento from dbo.SOL_ARTICULOS_HONEYCOMB_TIPOSACCIONAMIENTO where idTipoAccionamiento = @acc) as acc_text`))
-    .recordset[0];
-  if (!r.tipo_text) return { codigo: -91 };
-  if (!r.color_text) return { codigo: -92 };
-  if (!r.perfil_text) return { codigo: -93 };
-  if (!r.acc_text) return { codigo: -94 };
-  return {
-    codigo: 0, ids, tejido: r.tejido,
-    textos: { tipo: r.tipo_text, color: r.color_text, perfil: r.perfil_text, accionamiento: r.acc_text }
-  };
-}
-
-/* La línea como la ve el surtido del perfil (nhc con el tejido del maestro del color) */
-function lineaPerfilHc(l, d) {
-  return { ancho: l.ancho, alto: l.alto, nhc: Object.assign({}, d.ids, { tejido: d.tejido }) };
-}
-
-/* Precio de una línea de HoneyComb: la misma función que el configurador de siempre (honeycomb.precioHoneycomb).
-   pvp/c1 son de la línea entera (cantidad incluida), como T7_PVP y T7_PVP_C1 */
-async function precioLineaHc(pool, l) {
-  const d = await datosLineaHc(pool, l);
-  if (d.codigo !== 0) return { codigo: d.codigo, mensaje: ERRORES_HC[String(d.codigo)] };
-  const cantidad = entero(l.cantidad) || 1;
-  const p = await HoneyComb.precioHoneycomb(pool, {
-    ancho: medidaHc(l.ancho), alto: medidaHc(l.alto), cantidad, tipoTejido: d.ids.tipo_tejido,
-    colorTejido: d.ids.color_tejido, colorPerfil: d.ids.color_perfil, accionamiento: d.ids.accionamiento
-  });
-  if (p.codigo !== 0) return { codigo: -95, mensaje: ERRORES_HC['-95'] };
-  const pvp = Number(p.pvp.toFixed(2));
-  const importe = (coste) => Math.round(cantidad * coste * 1.9 * 100) / 100;
-  const inc = p.incrementos;
-  const desglose = [{ concepto: 'Tarifa', elemento: d.textos.tipo, detalle: `${p.ancho_m.toFixed(2)} x ${p.alto_m.toFixed(2)} m`, importe: importe(p.casilla) }]
-    .concat([['Tipo de tejido', d.textos.tipo, inc.tipo_tejido], ['Color de tejido', d.textos.color, inc.color_tejido],
-      ['Color de perfil', d.textos.perfil, inc.color_perfil], ['Accionamiento', d.textos.accionamiento, inc.accionamiento]]
-      .filter(x => x[2]).map(x => ({ concepto: x[0], elemento: x[1], detalle: 'incremento', importe: importe(x[2]) })));
-  return {
-    codigo: 0, datos: d, cantidad,
-    total: pvp, unitario: Math.round(pvp / cantidad * 100) / 100,
-    c1: p.c1, c1_total: Math.round(p.coste * 100) / 100,
-    casilla: p.casilla, incrementos: inc, desglose,
-    /* lo que guarda la línea, como el configurador de siempre */
-    precios: { T7_PVP: pvp, T7_PVP_C1: p.c1, T7_Fecha_Entrega: '', T7_Transporte: 0 }
-  };
 }
 
 /* GET /acc_cfg/hc/activo/:cliente — ante cualquier duda, false */
@@ -1731,9 +1678,9 @@ async function hc_activo(req, res) {
   }
 }
 
-/* GET /acc_cfg/hc/opciones/:cliente — listas de la HoneyComb que ve el perfil, con sus nombres y en el orden de siempre.
-   Colores de tejido: solo los enlazados a un tejido activo del maestro; id = el color de la HoneyComb (lo que se graba),
-   tejido = el del maestro (perfil: visible, nombre, límites de medida) */
+/* GET /acc_cfg/hc/opciones/:cliente — listas de la HoneyComb nueva que ve el perfil, con sus nombres (Productos → HoneyComb).
+   Tejidos: los de SOL_ACC_HC_TEJIDO activos en el maestro, una fila por tejido + color, con el nombre, los límites y el
+   código del perfil */
 async function hc_opciones(req, res) {
   const cliente = entero(req.params.cliente);
   if (cliente === null) return res.status(400).send({ message: 'Cliente no válido' });
@@ -1742,48 +1689,105 @@ async function hc_opciones(req, res) {
     if (!await hcActivo(pool, cliente)) return res.status(403).send({ message: ERRORES_HC['-2'] });
     const s = await surtido.surtidoDeCliente(pool, cliente, surtido.idiomaDe(req));
     const q = async (consulta) => (await pool.request().query(consulta)).recordset;
-    const [tipos, perfiles, accionamientos, colores] = await Promise.all([
-      q('select id, nombre from dbo.vw_cfg_hc_tipos_tejido order by orden').then(conPerfil(s, 'hc_tipos_tejido')),
-      q('select id, nombre from dbo.vw_cfg_hc_colores_perfil order by orden').then(conPerfil(s, 'hc_colores_perfil')),
-      q(`select v.id, v.nombre, a.Incremento as incremento from dbo.vw_cfg_hc_accionamientos v
-         join dbo.SOL_ARTICULOS_HONEYCOMB_TIPOSACCIONAMIENTO a on a.idTipoAccionamiento = v.id order by v.orden`)
-        .then(conPerfil(s, 'hc_accionamientos')),
-      q(`select m.idrow as id, m.nombre, m.color, c.idColorTejido as color_id, c.idTipoTejido as tipo_tejido,
-                c.CodigoColor as codigo_color, c.Incremento as incremento
-         from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESTEJIDO c
-         join dbo.SOL_TEJIDOS_MAESTRO m on m.idrow = c.tejido_maestro and m.activo = 1
-         order by c.ColorTejido, c.idColorTejido`)
+    const lista = (tabla) => q(`select id, codigo, nombre from dbo.${tabla} where activo = 1 order by orden, nombre`);
+    const [perfiles, accionamientos, tejidos] = await Promise.all([
+      lista('SOL_ACC_HC_COLOR_PERFIL').then(conPerfil(s, 'hc_colores_perfil')),
+      lista('SOL_ACC_HC_ACCIONAMIENTO').then(conPerfil(s, 'hc_accionamientos')),
+      q(`select m.idrow as id, m.nombre, m.color, m.cod_solupyme, t.descripcion as tipo
+         from dbo.SOL_ACC_HC_TEJIDO x
+         join dbo.SOL_TEJIDOS_MAESTRO m on m.idrow = x.tejido and m.activo = 1
+         left join dbo.SOL_TEJIDOS_TIPOS t on t.idrow = m.tipo_tejido
+         order by m.nombre, m.color`)
     ]);
-    /* filtrarTejidos trabaja con el id del maestro: un color por fila, con el nombre del perfil (o el del maestro) */
-    const visibles = s.filtrarTejidos('HC', colores.map(c => Object.assign({}, c)));
-    const coloresTejido = visibles.map(t => ({
-      id: t.color_id, tipo_tejido: t.tipo_tejido, tejido: t.id, nombre: t.color || t.nombre,
-      nombre_tejido: t.nombre, codigo_color: t.codigo_color, incremento: Number(t.incremento) || 0,
-      limites: t.limites, ref: t.ref
-    }));
-    res.status(200).send({ tiposTejido: tipos, coloresTejido, coloresPerfil: perfiles, accionamientos, medidas: MEDIDAS_HC });
+    res.status(200).send({ coloresPerfil: perfiles, accionamientos, tejidos: s.filtrarTejidos('HC', tejidos), medidas: MEDIDAS_HC });
   } catch (err) {
     console.error(err);
     res.status(500).send({ message: 'KO' });
   }
 }
 
-/* POST /acc_cfg/hc/precio/:cliente   body: una línea de HoneyComb. No graba nada */
+/* Precio de una línea nueva con sp_acc_hc_precio_linea (sqlHoney/34): tarifa del generador + suplementos. Misma respuesta
+   que el resto de productos (unitario, total, desglose, C1) y, además, lo que guarda la línea de siempre (precios) */
+async function precioLineaHc(pool, cliente, l) {
+  const n = l.nhc || {};
+  const d = (nombre) => [nombre, sql.Decimal(12, 2)];
+  const request = pool.request()
+    .input('cliente', sql.Int, cliente)
+    .input('ancho', sql.Decimal(12, 2), medidaHc(l.ancho))
+    .input('alto', sql.Decimal(12, 2), medidaHc(l.alto))
+    .input('cantidad', sql.Int, entero(l.cantidad) || 1)
+    .input('color_perfil', sql.Int, entero(n.color_perfil))
+    .input('accionamiento', sql.Int, entero(n.accionamiento))
+    .input('tejido', sql.Int, entero(n.tejido))
+    .input('desglose', sql.Bit, 1)
+    .output('tarifa', sql.Int)
+    .output('mensaje', sql.VarChar(250))
+    .output('aviso', sql.VarChar(250))
+    .output('c1', sql.VarChar(25));
+  [d('base'), d('suplementos'), d('unitario'), d('total'), d('c1_unitario'), d('c1_total')]
+    .forEach(([nombre, tipo]) => request.output(nombre, tipo));
+  const r = await request.execute('sp_acc_hc_precio_linea');
+  const o = r.output;
+  if (r.returnValue !== 0) {
+    return { codigo: r.returnValue, mensaje: o.mensaje || 'No se puede calcular el precio', aviso: o.aviso || null };
+  }
+  return {
+    codigo: 0,
+    aviso: o.aviso || null,
+    tarifa: o.tarifa,
+    base: o.base, suplementos: o.suplementos, unitario: o.unitario, total: o.total,
+    c1: o.c1 || null, c1_unitario: o.c1_unitario, c1_total: o.c1_total,
+    desglose: await nombresPerfilDesgloseHc(pool, cliente, n, (r.recordset || []).map(f => ({
+      concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe,
+      c1: f.c1 === undefined ? null : f.c1
+    })))
+  };
+}
+
+/* El desglose sale del SP con los nombres de Productos y del maestro: se pasan a los del perfil del cliente (en pantalla y
+   en lo que se graba). Sin nombre propio en el perfil, el de Productos */
+async function nombresPerfilDesgloseHc(pool, cliente, n, desglose) {
+  try {
+    const s = await surtido.surtidoDeCliente(pool, cliente);
+    const opcion = (catalogo, id, nombre) => {
+      if (!id || !nombre) return nombre;
+      const r = s.filtrarOpciones(catalogo, [{ id, nombre }]);
+      return r.length ? r[0].nombre : nombre;
+    };
+    const tejido = entero(n.tejido);
+    return desglose.map(f => {
+      if (f.concepto === 'Color de perfil') return Object.assign({}, f, { elemento: opcion('hc_colores_perfil', entero(n.color_perfil), f.elemento) });
+      if (f.concepto === 'Accionamiento') return Object.assign({}, f, { elemento: opcion('hc_accionamientos', entero(n.accionamiento), f.elemento) });
+      if (f.concepto === 'Base' && tejido && f.elemento) {
+        const t = s.filtrarTejidos('HC', [{ id: tejido, nombre: f.elemento, color: '' }]);
+        return t.length ? Object.assign({}, f, { elemento: t[0].nombre }) : f;
+      }
+      return f;
+    });
+  } catch (err) {
+    console.error('desglose de la HoneyComb: no se pudieron aplicar los nombres del perfil', err.message);
+    return desglose;
+  }
+}
+
+/* POST /acc_cfg/hc/precio/:cliente   body: una línea de la HoneyComb nueva. No graba nada */
 async function hc_precio(req, res) {
   const cliente = entero(req.params.cliente);
   if (cliente === null) return res.status(400).send({ message: 'Cliente no válido' });
   const l = req.body || {};
-  const errorM = errorMedidasHc(l);
-  if (errorM) return res.status(400).send({ message: errorM });
+  if (!l.nhc) return res.status(400).send({ message: 'Falta la selección de la HoneyComb' });
   try {
     const pool = await sql.connect();
     if (!await hcActivo(pool, cliente)) return res.status(403).send({ message: ERRORES_HC['-2'] });
-    const d = await datosLineaHc(pool, l);
-    if (d.codigo !== 0) return res.status(400).send({ message: ERRORES_HC[String(d.codigo)], codigo: d.codigo });
-    const errorPerfil = (await surtido.surtidoDeCliente(pool, cliente)).validarLinea('HC', lineaPerfilHc(l, d));
+    const s = await surtido.surtidoDeCliente(pool, cliente);
+    /* medidas: las de la HoneyComb o las del tejido en el perfil del cliente */
+    const errorM = errorMedidasHc(l, s.limitesTejido('HC', entero(l.nhc.tejido)));
+    if (errorM) return res.status(400).send({ message: errorM });
+    /* lo que el perfil del cliente no ve, o medidas fuera de los límites del tejido */
+    const errorPerfil = s.validarLinea('HC', l);
     if (errorPerfil) return res.status(400).send({ message: errorPerfil });
-    const p = await precioLineaHc(pool, l);
-    if (p.codigo !== 0) return res.status(400).send({ message: p.mensaje, codigo: p.codigo });
+    const p = await precioLineaHc(pool, cliente, l);
+    if (p.codigo !== 0) return res.status(400).send({ message: p.mensaje, codigo: p.codigo, aviso: p.aviso });
     res.status(200).send(p);
   } catch (err) {
     console.error(err);
@@ -1791,9 +1795,67 @@ async function hc_precio(req, res) {
   }
 }
 
-/* Alta de una línea de HoneyComb dentro de la transacción del documento: el SP de siempre, con los ids y los nombres de
-   las tablas de la HoneyComb y la tienda como la manda el configurador de siempre (-1 si no hay) */
+/* Alta de una línea de la HoneyComb nueva dentro de la transacción del documento */
 async function altaLineaHc(transaction, doc, idDocumento, l, p) {
+  const n = l.nhc || {};
+  const centro = entero(l.codeCentro);
+  return new sql.Request(transaction)
+    .input(doc.id, sql.Int, idDocumento)
+    .input('centro', sql.Int, centro !== null && centro > 0 ? centro : null)
+    .input('ancho', sql.Decimal(12, 2), medidaHc(l.ancho))
+    .input('alto', sql.Decimal(12, 2), medidaHc(l.alto))
+    .input('cantidad', sql.Int, entero(l.cantidad))
+    .input('color_perfil', sql.Int, entero(n.color_perfil))
+    .input('accionamiento', sql.Int, entero(n.accionamiento))
+    .input('tejido', sql.Int, entero(n.tejido))
+    .input('pvp_unitario', sql.Decimal(12, 2), p.unitario)
+    .input('desglose', sql.Xml, desgloseXml(p.desglose))
+    .input('c1_unitario', sql.Decimal(12, 2), p.c1_unitario === undefined ? null : p.c1_unitario)
+    /* sqlHoney/35: el total calculado (Leroy: redondeado como siempre) */
+    .input('pvp_total', sql.Decimal(12, 2), p.total)
+    .execute(doc.lineaHc);
+}
+
+/* ---------- HoneyComb de SIEMPRE en el flujo nuevo (problema P1) ---------- */
+
+/* Ids de la línea de siempre con los nombres de sus tablas */
+async function datosLineaHcAntigua(pool, l) {
+  const ids = {
+    tipo_tejido: entero(l.tej_tipo_id), color_tejido: entero(l.tej_color_id),
+    color_perfil: entero(l.color_perfil_id), accionamiento: entero(l.hc_accionamiento_id)
+  };
+  const r = (await pool.request()
+    .input('tipo', sql.Int, ids.tipo_tejido).input('color', sql.Int, ids.color_tejido)
+    .input('perfil', sql.Int, ids.color_perfil).input('acc', sql.Int, ids.accionamiento)
+    .query(`select
+        (select TipoTejido from dbo.SOL_ARTICULOS_HONEYCOMB_TIPOSTEJIDO where idTipoTejido = @tipo) as tipo_text,
+        (select ColorTejido from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESTEJIDO where idColorTejido = @color and idTipoTejido = @tipo) as color_text,
+        (select ColorPerfil from dbo.SOL_ARTICULOS_HONEYCOMB_COLORESPERFIL where idColorPerfil = @perfil) as perfil_text,
+        (select TipoAccionamiento from dbo.SOL_ARTICULOS_HONEYCOMB_TIPOSACCIONAMIENTO where idTipoAccionamiento = @acc) as acc_text`))
+    .recordset[0];
+  if (!r.tipo_text) return { codigo: -1, mensaje: 'Tipo de tejido de la HoneyComb no válido' };
+  if (!r.color_text) return { codigo: -1, mensaje: 'Color de tejido no válido para ese tipo de tejido' };
+  if (!r.perfil_text) return { codigo: -1, mensaje: 'Color de perfil de la HoneyComb no válido' };
+  if (!r.acc_text) return { codigo: -1, mensaje: 'Accionamiento de la HoneyComb no válido' };
+  return { codigo: 0, ids, textos: { tipo: r.tipo_text, color: r.color_text, perfil: r.perfil_text, accionamiento: r.acc_text } };
+}
+
+/* Precio de siempre (honeycomb.precioHoneycomb, el del configurador de siempre): T7_PVP y T7_PVP_C1 de la línea entera */
+async function precioLineaHcAntigua(pool, l) {
+  const d = await datosLineaHcAntigua(pool, l);
+  if (d.codigo !== 0) return d;
+  const cantidad = entero(l.cantidad) || 1;
+  const p = await HoneyComb.precioHoneycomb(pool, {
+    ancho: medidaHc(l.ancho), alto: medidaHc(l.alto), cantidad, tipoTejido: d.ids.tipo_tejido,
+    colorTejido: d.ids.color_tejido, colorPerfil: d.ids.color_perfil, accionamiento: d.ids.accionamiento
+  });
+  if (p.codigo !== 0) return { codigo: -1, mensaje: 'No hay tarifa de la HoneyComb para esas medidas' };
+  return { codigo: 0, datos: d, cantidad, precios: { T7_PVP: Number(p.pvp.toFixed(2)), T7_PVP_C1: p.c1, T7_Fecha_Entrega: '', T7_Transporte: 0 } };
+}
+
+/* Alta con el SP de siempre, con los ids y los nombres de las tablas de la HoneyComb y la tienda como la manda el
+   configurador de siempre (-1 si no hay) */
+async function altaLineaHcAntigua(transaction, doc, idDocumento, l, p) {
   const d = p.datos;
   const centro = l.codeCentro === null || l.codeCentro === undefined ? -1 : entero(l.codeCentro);
   const r = await new sql.Request(transaction)
@@ -1815,7 +1877,7 @@ async function altaLineaHc(transaction, doc, idDocumento, l, p) {
     .input('T7_Fecha_Entrega', sql.VarChar(25), p.precios.T7_Fecha_Entrega)
     .input('T7_Transporte', sql.VarChar(25), String(p.precios.T7_Transporte))
     .input('centro', sql.Int, centro === null ? -1 : centro)
-    .execute(doc.lineaHc);
+    .execute(doc.lineaHcAntigua);
   const fila = (r.recordset || [])[0] || {};
   return Number(fila.idrow) > 0 ? 1 : -1;
 }
@@ -1825,12 +1887,13 @@ const DOCUMENTOS = {
   pedido:      { cabecera: 'sp_acc_pedido_add', ref: 'refPedido', linea: 'sp_acc_pedido_tipo_1_add',
                  lineaMini: 'sp_acc_mini_pedido_tipo_4_add', lineaZip: 'sp_acc_zip_pedido_tipo_6_add',
                  lineaVer: 'sp_acc_ver_pedido_tipo_3_add', lineaPj: 'sp_acc_pj_pedido_tipo_2_add',
-                 lineaHc: 'sol_pedidos_cola_tipo_7_add',
+                 /* sql/sqlHoney/35: HoneyComb nueva; la de siempre (problema P1) con su SP de siempre */
+                 lineaHc: 'sp_acc_hc_pedido_tipo_7_add', lineaHcAntigua: 'sol_pedidos_cola_tipo_7_add',
                  id: 'idPedido', nombre: 'pedido' },
   presupuesto: { cabecera: 'sp_acc_presupuesto_add', ref: 'refPresupuesto', linea: 'sp_acc_presupuesto_tipo_1_add',
                  lineaMini: 'sp_acc_mini_presupuesto_tipo_4_add', lineaZip: 'sp_acc_zip_presupuesto_tipo_6_add',
                  lineaVer: 'sp_acc_ver_presupuesto_tipo_3_add', lineaPj: 'sp_acc_pj_presupuesto_tipo_2_add',
-                 lineaHc: 'sol_presupuestos_cola_tipo_7_add',
+                 lineaHc: 'sp_acc_hc_presupuesto_tipo_7_add', lineaHcAntigua: 'sol_presupuestos_cola_tipo_7_add',
                  id: 'idPresupuesto', nombre: 'presupuesto' }
 };
 
@@ -1898,7 +1961,7 @@ async function alta(doc, req, res) {
 
   /* sqlSolarMini/05, sqlCajonZip/05, sqlVertical/04 y sqlPanelJapones/05: enrollables (nacc), Solar Mini (nmini),
      Cajón ZIP (nzip), Vertical (nver) y panel japonés (npj) nuevos pueden ir en el mismo documento */
-  /* sql/sqlHoney/21: y la HoneyComb (nueva o de siempre: es la misma línea) */
+  /* sql/sqlHoney/21 y 35: y la HoneyComb (la nueva, nhc, o la de siempre: problema P1) */
   const otras = lineas.findIndex(l => !esEnrollableNuevo(l) && !esMiniNuevo(l) && !esZipNuevo(l) && !esVerNuevo(l) && !esPjNuevo(l)
     && !esHoneyComb(l));
   if (otras >= 0) {
@@ -1909,6 +1972,8 @@ async function alta(doc, req, res) {
     if (esMiniNuevo(lineas[i])) continue;
     const errorM = esVerNuevo(lineas[i]) ? errorMedidasVer(lineas[i])
       : esPjNuevo(lineas[i]) ? errorMedidasPj(lineas[i])
+      /* la HoneyComb nueva, más abajo (sus medidas dependen del perfil del cliente) */
+      : esHcNuevo(lineas[i]) ? ''
       : esHoneyComb(lineas[i]) ? errorMedidasHc(lineas[i]) : errorMedidas(lineas[i]);
     if (errorM) return res.status(400).send({ message: `Línea ${i + 1}: ${errorM}` });
   }
@@ -1933,6 +1998,15 @@ async function alta(doc, req, res) {
     if (lineas.some(esPjNuevo) && !await pjActivo(pool, cliente)) {
       return res.status(400).send({ message: ERRORES_PJ['-2'] });
     }
+    /* sql/sqlHoney/35: la HoneyComb nueva con su interruptor; la de siempre solo si el cliente no tiene la nueva */
+    const hcNuevo = lineas.some(esHoneyComb) && await hcActivo(pool, cliente);
+    if (lineas.some(esHcNuevo) && !hcNuevo) {
+      return res.status(400).send({ message: ERRORES_HC['-2'] });
+    }
+    const hcVieja = lineas.findIndex(l => esHoneyComb(l) && !esHcNuevo(l));
+    if (hcVieja >= 0 && hcNuevo) {
+      return res.status(400).send({ message: `Línea ${hcVieja + 1}: esta HoneyComb es del configurador anterior: vuelva a configurarla` });
+    }
 
     for (let i = 0; i < lineas.length; i++) {
       const errorM = esMiniNuevo(lineas[i]) ? await prepararMedidasMini(pool, lineas[i]) : '';
@@ -1940,20 +2014,17 @@ async function alta(doc, req, res) {
     }
 
     /* Fase 2: cada línea contra el perfil del cliente (lo que no ve y los límites de medida de cada tejido).
-       La HoneyComb solo con su motor nuevo: con el de siempre el cliente la ve entera, como hoy */
+       La HoneyComb de siempre no (problema P1: el cliente la ve entera, como en su configurador de siempre) */
     for (const l of lineas.filter(esEnrollableNuevo)) await resolverSmartHome(pool, l);
     const s = await surtido.surtidoDeCliente(pool, cliente);
-    const hcNuevo = lineas.some(esHoneyComb) && await hcActivo(pool, cliente);
     for (let i = 0; i < lineas.length; i++) {
       const l = lineas[i];
-      if (esHoneyComb(l)) {
-        const d = await datosLineaHc(pool, l);
-        if (d.codigo !== 0) return res.status(400).send({ message: `Línea ${i + 1}: ${ERRORES_HC[String(d.codigo)]}` });
-        const errorHc = hcNuevo ? s.validarLinea('HC', lineaPerfilHc(l, d)) : '';
+      if (esHoneyComb(l) && !esHcNuevo(l)) continue;
+      if (esHcNuevo(l)) {
+        const errorHc = errorMedidasHc(l, s.limitesTejido('HC', entero((l.nhc || {}).tejido)));
         if (errorHc) return res.status(400).send({ message: `Línea ${i + 1}: ${errorHc}` });
-        continue;
       }
-      const producto = esMiniNuevo(l) ? 'MINI' : esZipNuevo(l) ? 'ZIP' : esVerNuevo(l) ? 'VER' : esPjNuevo(l) ? 'PJ' : 'ENR';
+      const producto = esHcNuevo(l) ? 'HC' : esMiniNuevo(l) ? 'MINI' : esZipNuevo(l) ? 'ZIP' : esVerNuevo(l) ? 'VER' : esPjNuevo(l) ? 'PJ' : 'ENR';
       const errorPerfil = s.validarLinea(producto, l);
       if (errorPerfil) return res.status(400).send({ message: `Línea ${i + 1}: ${errorPerfil}` });
     }
@@ -1962,7 +2033,8 @@ async function alta(doc, req, res) {
     const precios = [];
     for (let i = 0; i < lineas.length; i++) {
       const l = lineas[i];
-      const p = esHoneyComb(l) ? await precioLineaHc(pool, l)
+      const p = esHcNuevo(l) ? await precioLineaHc(pool, cliente, l)
+        : esHoneyComb(l) ? await precioLineaHcAntigua(pool, l)
         : esMiniNuevo(l) ? await precioLineaMini(pool, cliente, l)
         : esZipNuevo(l) ? await precioLineaZip(pool, cliente, l)
         : esVerNuevo(l) ? await precioLineaVer(pool, cliente, l)
@@ -1988,8 +2060,17 @@ async function alta(doc, req, res) {
 
     for (let i = 0; i < lineas.length; i++) {
       const l = lineas[i];
+      if (esHcNuevo(l)) {
+        const rn = await altaLineaHc(transaction, doc, idDocumento, l, precios[i]);
+        if (!(rn.returnValue > 0)) {
+          await transaction.rollback();
+          const motivo = ERRORES_HC[String(rn.returnValue)] || 'Línea no válida';
+          return res.status(400).send({ message: `Línea ${i + 1}: ${motivo}` });
+        }
+        continue;
+      }
       if (esHoneyComb(l)) {
-        const rh = await altaLineaHc(transaction, doc, idDocumento, l, precios[i]);
+        const rh = await altaLineaHcAntigua(transaction, doc, idDocumento, l, precios[i]);
         if (!(rh > 0)) {
           await transaction.rollback();
           return res.status(400).send({ message: `Línea ${i + 1}: no se pudo grabar la HoneyComb` });
