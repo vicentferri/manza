@@ -102,7 +102,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
    Tipo1_Tubo: string = '-1';
    Tipo1_AlturaCadena: string = '-1';
    Tipo1_AlturaCadenaM: string = '-1';
-   Tipo1_AlturaCadenaM2: string = '';
    Tipo1_ColorCadena: string = '-1';
    Tipo1_RadioMando_Label: string = 'Mando';
    Tipo1_RadioMando_Extra: string = '';
@@ -114,8 +113,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
    verMando: boolean = false;
    esCadena: number = 0;
    esCadenaExt: number = -1;
-   AlturaCadena: number = 0;
-   TipoCadena1: 'true' | undefined;
    TipoCadena2: 'false' | undefined;
    TipoCadena3: 'false' | undefined;
 
@@ -302,7 +299,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
       this.Tipo1_Tubo = '-1';
       this.Tipo1_AlturaCadena = '-1';
       this.Tipo1_AlturaCadenaM = '-1';
-      this.AlturaCadena = 0;
       this.Tipo1_ColorCadena = '-1';
       this.esCadena = 0;
       this.esCadenaExt = -1;
@@ -716,7 +712,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
       this.service.getAlturaCadenaM(parseInt(this.Cliente)).subscribe(
          data => {
             this.alturaCadenaM = data;
-            this.alturaCadenaM.push({ id: 9999, text: 'Indicar Altura' });
          },
          error => {
             this.toaster.error(error.message);
@@ -788,8 +783,7 @@ export class EnrollableComponent implements OnInit, OnChanges {
       } else {
          this.load_TejidosColores(parseInt(tejido));
       }
-      const pos = this.getPos(this.tejidos, tejido);
-      if (pos >= 0) this.CodigoProv = this.tejidos[pos].codigoprov;
+      /* El código 48 es el del tejido + color (pantalla 913): se enseña al elegir el color, no al elegir el tejido */
    }
 
    ChangeTejidoColor(): void {
@@ -805,14 +799,8 @@ export class EnrollableComponent implements OnInit, OnChanges {
                this.Tipo1_LabelTejidoColor = 'Color:';
                this.Tipo1_AnchoMaximo = -1;
             }
-            if (this.tejidosC[pos].codigoprov !== '') {
-               this.CodigoProv = this.tejidosC[pos].codigoprov;
-            } else {
-               this.CodigoProv = '';
-               const tejido = this.Tipo1_Tejido;
-               const posTej = this.getPos(this.tejidos, tejido);
-               if (posTej >= 0) this.CodigoProv = this.tejidos[posTej].codigoprov;
-            }
+            /* Código 48 = el del tejido + color de la pantalla 913. Sin código, vacío (no se cae al del tejido) */
+            this.CodigoProv = this.tejidosC[pos].codigoprov || '';
          }
       }
    }
@@ -999,9 +987,14 @@ export class EnrollableComponent implements OnInit, OnChanges {
       this.precios.T1_Inc_CadenaMetalica = 0;
       this.precios.T1_Inc_CadenaMetalica_C1 = '';
       this.esCadenaExt = value;
-      if (value === 0) this.AlturaCadena = 150;
       if (value === 1) this.Change_ColorCadenaContinua();
-      if (value === 2) this.Tarifa_AlturaCadena();
+      if (value === 2) {
+         // Al elegir la metálica sin altura, se parte de la primera de la lista (como siempre)
+         if (this.Tipo1_AlturaCadenaM === '-1' && this.alturaCadenaM.length > 0) {
+            this.Tipo1_AlturaCadenaM = this.alturaCadenaM[0].text;
+         }
+         this.Tarifa_AlturaCadena();
+      }
    }
 
    SubTipo(value: number): void {
@@ -1049,22 +1042,13 @@ export class EnrollableComponent implements OnInit, OnChanges {
       }
    }
 
-   // Cadena metálica con "Indicar Altura" (9999): la altura que escribieron, solo el número; null si está vacía o no es válida
-   alturaMetalicaEscrita(): string | null {
-      const n = parseFloat(String(this.Tipo1_AlturaCadenaM2).replace(',', '.'));
-      return n > 0 ? String(n) : null;
-   }
-
-   // Altura con la que se busca la tarifa de la cadena metálica: la de la lista o la escrita
+   // Altura con la que se busca la tarifa de la cadena metálica: la elegida de la lista; null si no hay ninguna
    alturaTarifaCadenaM(): string | null {
-      return this.Tipo1_AlturaCadenaM === '9999' ? this.alturaMetalicaEscrita() : this.Tipo1_AlturaCadenaM;
+      return this.Tipo1_AlturaCadenaM === '-1' ? null : this.Tipo1_AlturaCadenaM;
    }
 
    Tarifa_AlturaCadena(): void {
       if (this.esCadena === 1 && this.esCadenaExt === 2) {
-         if (this.Tipo1_AlturaCadenaM === '-1') {
-            this.Tipo1_AlturaCadenaM = this.alturaCadenaM[0].text;
-         }
          const altura = this.alturaTarifaCadenaM();
          if (altura === null) {
             this.Tipo1_Cadena_Label = 'Altura'; this.Tipo1_Cadena_Extra = '';
@@ -1247,8 +1231,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
       this.Tipo1_Tubo = "-1";
       this.Tipo1_AlturaCadena = "-1";
       this.Tipo1_AlturaCadenaM = "-1";
-      this.Tipo1_AlturaCadenaM2 = '';
-      this.AlturaCadena = 0;
       this.Tipo1_ColorCadena = "-1";
       this.Tipo1_Estancia = "-1";
       this.Tipo1_Estancia_Obs = "";
@@ -1281,17 +1263,12 @@ export class EnrollableComponent implements OnInit, OnChanges {
 
       if (this.esCadena === 1 && iProceed) {
          if (this.esCadenaExt === -1) { iProceed = 0; strMessage = 'Debe Seleccionar el Tipo de Cadena'; }
-         if (iProceed && this.esCadenaExt === 0) {
-            if (this.AlturaCadena === 0) { iProceed = 0; strMessage = 'Debe Indicar la Altura de la Cadena'; }
-            if (iProceed && this.Tipo1_ColorCadena === '-1') { iProceed = 0; strMessage = 'Debe Indicar el Color de la Cadena'; }
-         }
          if (iProceed && this.esCadenaExt === 1) {
             if (this.Tipo1_AlturaCadena === '-1') { iProceed = 0; strMessage = 'Debe Indicar la Altura de la Cadena'; }
             if (iProceed && this.Tipo1_ColorCadena === '-1') { iProceed = 0; strMessage = 'Debe Indicar el Color de la Cadena'; }
          }
          if (iProceed && this.esCadenaExt === 2) {
             if (this.Tipo1_AlturaCadenaM === '-1') { iProceed = 0; strMessage = 'Debe Indicar la Altura de la Cadena'; }
-            if (iProceed && this.Tipo1_AlturaCadenaM === '9999' && this.alturaMetalicaEscrita() === null) { iProceed = 0; strMessage = 'Debe Indicar la Altura de la Cadena'; }
          }
       }
 
@@ -1354,11 +1331,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
       let alturaCadena = '0';
       let colorCadena = '';
       if (this.esCadena === 1) {
-         if (this.esCadenaExt === 0) {
-            const pos = this.getPos(this.colorCadena, parseInt(this.Tipo1_ColorCadena));
-            if (pos >= 0) colorCadena = this.colorCadena[pos].text;
-            alturaCadena = this.AlturaCadena.toString();
-         }
          if (this.esCadenaExt === 1) {
             const pos = this.getPos(this.colorCadena, parseInt(this.Tipo1_ColorCadena));
             if (pos >= 0) colorCadena = this.colorCadena[pos].text;
@@ -1368,7 +1340,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
          if (this.esCadenaExt === 2) {
             const pos = this.getPos(this.alturaCadenaM, parseInt(this.Tipo1_AlturaCadenaM));
             if (pos >= 0) alturaCadena = this.alturaCadenaM[pos].text;
-            if (this.Tipo1_AlturaCadenaM === '9999') alturaCadena = this.alturaMetalicaEscrita() || '';
             colorCadena = 'Metálica';
          }
       }
@@ -1456,25 +1427,24 @@ export class EnrollableComponent implements OnInit, OnChanges {
 
       // Cadena
       if (item.cad_Tipo === '0') {
-         this.Cadena(0);
-         this.AlturaCadena = item.cad_Altura;
-         this.Tipo1_ColorCadena = item.cad_color_text;
+         // La cadena simple ya no se ofrece: la línea se carga sin tipo de cadena y hay que elegir continua o metálica
+         this.esCadenaExt = -1;
+         this.toaster.warning('La cadena simple ya no está disponible: elija cadena continua o metálica', 'Configurador');
       } else if (item.cad_Tipo === '1') {
          this.Tipo1_ColorCadena = item.cad_color_text;
          this.Cadena(1);
          this.Tipo1_AlturaCadena = item.cad_Altura;
       } else if (item.cad_Tipo === '2') {
          this.Cadena(2);
-         // De la lista se guarda "150 cms" (el valor de la opción es el número); lo escrito a mano, solo el número
+         // De la lista se guarda "150 cms" (el valor de la opción es el número). Una altura escrita a mano
+         // (líneas antiguas con "Indicar Altura") ya no se ofrece: queda sin altura y hay que elegir una de la lista
          const altura = String(item.cad_Altura == null ? '' : item.cad_Altura).trim();
          const numero = parseFloat(altura);
          if (/cms$/i.test(altura) && numero > 0) {
             this.Tipo1_AlturaCadenaM = String(numero);
-         } else if (numero > 0) {
-            this.Tipo1_AlturaCadenaM = '9999';
-            this.Tipo1_AlturaCadenaM2 = String(numero);
          } else {
-            this.Tipo1_AlturaCadenaM = item.cad_Altura;
+            this.Tipo1_AlturaCadenaM = '-1';
+            this.toaster.warning('La altura escrita a mano ya no está disponible: elija una altura de la lista', 'Configurador');
          }
          this.tarifaCadena();
       }
@@ -1595,14 +1565,8 @@ export class EnrollableComponent implements OnInit, OnChanges {
 
    private obtenerCodigoProv(): string {
       const posC = this.getPos(this.tejidosC || [], this.Tipo1_TejidoColor);
-      if (posC >= 0 && this.tejidosC[posC].codigoprov) {
-         return this.tejidosC[posC].codigoprov;
-      }
-      const posT = this.getPos(this.tejidos || [], this.Tipo1_Tejido);
-      if (posT >= 0 && this.tejidos[posT].codigoprov) {
-         return this.tejidos[posT].codigoprov;
-      }
-      return this.CodigoProv || '';
+      /* Solo el código del tejido + color (pantalla 913); sin él, vacío */
+      return (posC >= 0 && this.tejidosC[posC].codigoprov) ? this.tejidosC[posC].codigoprov : '';
    }
 
    private selectFromList(list: any[], value: any): string {
@@ -1684,14 +1648,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
          var alturaCadena = "0";
          var colorCadena = ""
          if (this.esCadena == 1) {
-            if (this.esCadenaExt == 0) {
-               var pos = this.getPos(this.colorCadena, parseInt(this.Tipo1_ColorCadena));
-               if (pos >= 0) {
-                  colorCadena = this.colorCadena[pos].text;
-               }
-               alturaCadena = this.AlturaCadena.toString();
-            }
-
             if (this.esCadenaExt == 1) {
                var pos = this.getPos(this.colorCadena, parseInt(this.Tipo1_ColorCadena));
                if (pos >= 0) {
@@ -1709,7 +1665,6 @@ export class EnrollableComponent implements OnInit, OnChanges {
                if (pos >= 0) {
                   alturaCadena = this.alturaCadenaM[pos].text;
                }
-               if (this.Tipo1_AlturaCadenaM === '9999') alturaCadena = this.alturaMetalicaEscrita() || '';
                colorCadena = "Metálica";
             }
          }

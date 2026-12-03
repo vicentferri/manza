@@ -681,15 +681,12 @@ function tejidosC(req,res)
      {
       if (cliente == 1 || cliente == 5)
         {
+          /* El código 48 del color es el de la pantalla Tejidos > Atributos (/routes/master/detail/913): tejido + color + cliente.
+             Es el mismo para cualquier subcliente (antes, con subcliente 2, salía codigoprov2, el del tejido, igual para todos
+             los colores). Sin código en la 913 sale vacío. */
           var query = "select color as id,descripcion as text,ancmax,color_hex,isnull(codigoprov,'') as codigoprov from [SOLARMANES_DEV].[dbo].[vw_tejidos_colores] where tejido="+id;
           query += " and cliente="+cliente+" order by color";
-
-          if (subcliente == 2)
-          {
-            var query = "select color as id,descripcion as text,ancmax,color_hex,isnull(codigoprov2,'') as codigoprov from [SOLARMANES_DEV].[dbo].[vw_tejidos_colores] where tejido="+id;
-            query += " and cliente="+cliente+" order by color";  
-          }
-        } 
+        }
         else 
         {
           var query = "select color as id,nombrecolor as text,ancmax,color_hex from vw_tejidos_colores_3009 where tejido="+id;
@@ -713,16 +710,10 @@ function tejidosCID(req,res)
      {
       if (cliente == 1 || cliente == 5)
         {
-          var query = "select color as id,descripcion as text,ancmax,color_hex,codigoprov from [SOLARMANES_DEV].[dbo].[vw_tejidos_colores] ";
+          /* Código 48 del color = el de la pantalla 913 (tejido + color + cliente), para cualquier subcliente. Sin código, vacío. */
+          var query = "select color as id,descripcion as text,ancmax,color_hex,isnull(codigoprov,'') as codigoprov from [SOLARMANES_DEV].[dbo].[vw_tejidos_colores] ";
           query +=" where impresiondigital=1 and impresiondigital2=1 and tejido="+id;
           query += " order by color";
-
-          if (subcliente == 2)
-          {
-            var query = "select color as id,descripcion as text,ancmax,color_hex,codigoprov2 as codigoprov from [SOLARMANES_DEV].[dbo].[vw_tejidos_colores] ";
-            query +=" where impresiondigital=1 and impresiondigital2=1 and tejido="+id;
-            query += " order by color";
-            }
         }
         else 
         {

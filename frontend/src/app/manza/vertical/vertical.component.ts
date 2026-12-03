@@ -371,9 +371,7 @@ export class VerticalComponent implements OnInit, OnChanges {
       this.CodigoProv31 = '';
       const tejido = parseInt(this.Tipo3_Tejido);
       if (tejido > 0) {
-         const pos = this.getPos(this.pv_tejidos_1, tejido);
-         if (pos >= 0) this.CodigoProv31 = this.pv_tejidos_1[pos].codigoprov || '';
-
+         /* El código 48 es el del tejido + color (pantalla 913): ver RefColor1 */
          if (this.PV_ID_Quiero_1) {
             this.load_PV_TejidosColoresID(tejido, 1);
             this.load_PV_TejidosColoresID(tejido, 2);
@@ -388,8 +386,7 @@ export class VerticalComponent implements OnInit, OnChanges {
       this.CodigoProv32 = '';
       const tejido = parseInt(this.Tipo3_Tejido_2);
       if (tejido > 0) {
-         const pos = this.getPos(this.pv_tejidos_1, tejido);
-         if (pos >= 0) this.CodigoProv32 = this.pv_tejidos_1[pos].codigoprov || '';
+         /* El código 48 es el del tejido + color (pantalla 913): ver RefColor2 */
          if (this.PV_ID_Quiero_2) {
             this.load_PV_TejidosColoresID(tejido, 2);
          } else {
@@ -805,16 +802,18 @@ export class VerticalComponent implements OnInit, OnChanges {
 
    private obtenerCodigoProv(tejidoId: any, listaColores: any[], colorId: any, fallback: string): string {
       if (this.PV_SEL_1 && this.TipoVertical == '3') return '';
-      const posC = this.getPos(listaColores || [], parseInt(colorId));
-      if (posC >= 0 && listaColores[posC].codigoprov) {
-         return listaColores[posC].codigoprov;
-      }
-      const posT = this.getPos(this.pv_tejidos_1 || [], parseInt(tejidoId));
-      if (posT >= 0 && this.pv_tejidos_1[posT].codigoprov) {
-         return this.pv_tejidos_1[posT].codigoprov;
-      }
-      return fallback || '';
+      /* Solo el código del tejido + color (pantalla 913); sin él, vacío (ya no se cae al del tejido) */
+      return this.codigoColor(listaColores, colorId);
    }
+
+   private codigoColor(listaColores: any[], colorId: any): string {
+      const posC = this.getPos(listaColores || [], parseInt(colorId));
+      return (posC >= 0 && listaColores[posC].codigoprov) ? listaColores[posC].codigoprov : '';
+   }
+
+   /* Ref. 48 que se enseña bajo el tejido: la del color elegido de cada vertical */
+   get RefColor1(): string { return this.codigoColor(this.pv_tejidosC_1, this.Tipo3_TejidoColor1); }
+   get RefColor2(): string { return this.codigoColor(this.pv_tejidosC_2, this.Tipo3_TejidoColor1_2); }
 
    private buildPreciosCompleto(): any {
       return {

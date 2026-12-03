@@ -319,8 +319,7 @@ export class CompacComponent implements OnInit, OnChanges {
       this.CodigoProv4 = '';
       const tejido = parseInt(this.Tipo4_Tejido);
       if (tejido > 0) {
-         const pos = this.getPos(this.tejidos_compac, tejido);
-         if (pos >= 0) this.CodigoProv4 = this.tejidos_compac[pos].codigoprov || '';
+         /* El código 48 es el del tejido + color (pantalla 913): se enseña al elegir el color */
          if (this.TIPO4_ID_Quiero) {
             this.service.getTejidosColorID(tejido, parseInt(this.Cliente), this.SubCliente).subscribe(
                data => { this.tejidos_compac_colores = data; if (data.length > 0) { this.Tipo4_TejidoColor = data[0].id.toString(); this.ChangeTipo4Color(); } },
@@ -358,18 +357,8 @@ export class CompacComponent implements OnInit, OnChanges {
 
       var pos2 = this.getPos(this.tejidos_compac_colores, color);
       if (pos2 >= 0) {
-         if (this.tejidos_compac_colores[pos2].codigoprov != "") {
-            this.CodigoProv4 = this.tejidos_compac_colores[pos2].codigoprov;
-         }
-         else {
-            this.CodigoProv4 = "";
-            var tejido = this.Tipo4_Tejido;
-            var pos = this.getPos(this.tejidos_compac, tejido);
-            if (pos >= 0) {
-               this.CodigoProv4 = this.tejidos_compac[pos].codigoprov;
-            }
-         }
-
+         /* Código 48 = el del tejido + color de la pantalla 913. Sin código, vacío (no se cae al del tejido) */
+         this.CodigoProv4 = this.tejidos_compac_colores[pos2].codigoprov || "";
       }
 
    }
@@ -637,14 +626,8 @@ export class CompacComponent implements OnInit, OnChanges {
 
    private obtenerCodigoProv(): string {
       const posC = this.getPos(this.tejidos_compac_colores || [], this.Tipo4_TejidoColor);
-      if (posC >= 0 && this.tejidos_compac_colores[posC].codigoprov) {
-         return this.tejidos_compac_colores[posC].codigoprov;
-      }
-      const posT = this.getPos(this.tejidos_compac || [], this.Tipo4_Tejido);
-      if (posT >= 0 && this.tejidos_compac[posT].codigoprov) {
-         return this.tejidos_compac[posT].codigoprov;
-      }
-      return this.CodigoProv4 || '';
+      /* Solo el código del tejido + color (pantalla 913); sin él, vacío */
+      return (posC >= 0 && this.tejidos_compac_colores[posC].codigoprov) ? this.tejidos_compac_colores[posC].codigoprov : '';
    }
 
    getPos(array: any[], value: any): number {

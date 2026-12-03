@@ -198,7 +198,7 @@
 
         <!-- 04 ACCIONAMIENTO -->
         <div class="cfg-paso"
-          [class.cfg-error]="Tipo1_Tipo == '-1' || Tipo1_Marca == '-1' || Tipo1_Color == '-1' || (verMando && Tipo1_Mando == '-1') || Tipo1_Posicion == '-1' || (esCadena == 1 && (esCadenaExt == -1 || (esCadenaExt == 0 && (!AlturaCadena || Tipo1_ColorCadena == '-1')) || (esCadenaExt == 1 && (Tipo1_ColorCadena == '-1' || Tipo1_AlturaCadena == '-1')) || (esCadenaExt == 2 && (Tipo1_AlturaCadenaM == '-1' || (Tipo1_AlturaCadenaM == '9999' && alturaMetalicaEscrita() === null)))))">
+          [class.cfg-error]="Tipo1_Tipo == '-1' || Tipo1_Marca == '-1' || Tipo1_Color == '-1' || (verMando && Tipo1_Mando == '-1') || Tipo1_Posicion == '-1' || (esCadena == 1 && (esCadenaExt == -1 || (esCadenaExt == 1 && (Tipo1_ColorCadena == '-1' || Tipo1_AlturaCadena == '-1')) || (esCadenaExt == 2 && Tipo1_AlturaCadenaM == '-1')))">
           <span class="cfg-paso-num">04</span>
           <div>
             <h3 class="cfg-paso-titulo">{{ "ACCIONAMIENTO" | translate }}</h3>
@@ -312,38 +312,6 @@
 
             <!-- Cadena -->
             <div class="cfg-cadenas" [hidden]="!esCadena" [class.cfg-error]="esCadena == 1 && esCadenaExt == -1">
-              <!-- Cadena simple -->
-              <div class="cfg-cadena">
-                <label class="cfg-cadena-opcion">
-                  <input type="radio" name="cadena" (click)="Cadena(0)" [checked]="TipoCadena1" />
-                  {{ "CADENA" | translate }}
-                </label>
-                <div class="cfg-grid cfg-cols-2" [hidden]="esCadenaExt != 0">
-                  <div class="cfg-field" [class.cfg-error]="!AlturaCadena">
-                    <label>{{ Tipo1_Cadena_Label | translate }}<span class="cfg-extra" *ngIf="Tipo1_Cadena_Extra"> {{ Tipo1_Cadena_Extra }}</span></label>
-                    <input
-                      type="number"
-                      class="form-control form-control-sm"
-                      id="AlturaCadena"
-                      [ngModelOptions]="{ standalone: true }"
-                      [(ngModel)]="AlturaCadena"
-                    />
-                  </div>
-                  <div class="cfg-field" [class.cfg-error]="Tipo1_ColorCadena == '-1'">
-                    <label>{{ "COLOR" | translate }}</label>
-                    <select
-                      name="Tipo1_ColorCadena"
-                      class="form-control form-control-sm"
-                      [ngModelOptions]="{ standalone: true }"
-                      [(ngModel)]="Tipo1_ColorCadena"
-                    >
-                      <option *ngFor="let pow of colorCadena" [value]="pow.id">
-                        {{ pow.text | frase }}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-              </div>
               <!-- Cadena continua -->
               <div class="cfg-cadena">
                 <label class="cfg-cadena-opcion">
@@ -400,15 +368,6 @@
                         {{ pow.text | frase }}
                       </option>
                     </select>
-                  </div>
-                  <div class="cfg-field" [hidden]="Tipo1_AlturaCadenaM != '9999'" [class.cfg-error]="Tipo1_AlturaCadenaM == '9999' && alturaMetalicaEscrita() === null">
-                    <label>{{ "ALTURA_CADENA" | translate }}</label>
-                    <input
-                      type="text"
-                      class="form-control form-control-sm"
-                      [(ngModel)]="Tipo1_AlturaCadenaM2"
-                      (input)="tarifaCadena()"
-                    />
                   </div>
                 </div>
               </div>

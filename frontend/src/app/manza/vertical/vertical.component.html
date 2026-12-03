@@ -165,7 +165,7 @@
                   [(ngModel)]="Tipo3_Tejido" (change)="ChangeTipo3Tejido()" (blur)="ChangeTipo3Tejido()">
                   <option *ngFor="let pow of pv_tejidos_1" [value]="pow.id">{{ pow.text | frase }}</option>
                 </select>
-                <small class="cfg-ayuda" *ngIf="CodigoProv31">Ref. {{ CodigoProv31 }}</small>
+                <small class="cfg-ayuda" *ngIf="RefColor1">Ref. {{ RefColor1 }}</small>
               </div>
               <div class="cfg-field" [class.cfg-error]="Tipo3_TejidoColor1 == '-1'">
                 <label>{{ "COLOR1" | translate }}</label>
@@ -366,7 +366,7 @@
                   (blur)="ChangeTipo3Tejido_2()">
                   <option *ngFor="let pow of pv_tejidos_1" [value]="pow.id">{{ pow.text | frase }}</option>
                 </select>
-                <small class="cfg-ayuda" *ngIf="CodigoProv32">Ref. {{ CodigoProv32 }}</small>
+                <small class="cfg-ayuda" *ngIf="RefColor2">Ref. {{ RefColor2 }}</small>
               </div>
               <div class="cfg-field" [class.cfg-error]="Tipo3_TejidoColor1_2 == '-1'">
                 <label>{{ "COLOR1" | translate }}</label>

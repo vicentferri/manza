@@ -417,8 +417,7 @@ export class JaponesComponent implements OnInit, OnChanges {
       this.CodigoProv2 = '';
       const tejido = parseInt(this.Tipo2_Tejido);
       if (tejido > 0) {
-         const pos = this.getPos(this.pj_tejidos, tejido);
-         if (pos >= 0) this.CodigoProv2 = this.pj_tejidos[pos].codigoprov || '';
+         /* El código 48 es el del tejido + color (pantalla 913): se enseña al elegir el color */
          this.load_PJ_TejidosColores(tejido, 1);
          // Si se combinan colores, las demás lamas también pasan al tejido nuevo
          this.CombinarColores();
@@ -431,18 +430,8 @@ export class JaponesComponent implements OnInit, OnChanges {
 
       var pos2 = this.getPos(this.pj_tejidosC, color);
       if (pos2 >= 0) {
-         if (this.pj_tejidosC[pos2].codigoprov != "") {
-            this.CodigoProv2 = this.pj_tejidosC[pos2].codigoprov;
-         }
-         else {
-
-            var tejido = this.Tipo2_Tejido;
-            var pos2 = this.getPos(this.pj_tejidos, tejido);
-            if (pos2 >= 0) {
-               this.CodigoProv2 = this.pj_tejidos[pos2].codigoprov;
-            }
-         }
-
+         /* Código 48 = el del tejido + color de la pantalla 913. Sin código, vacío (no se cae al del tejido) */
+         this.CodigoProv2 = this.pj_tejidosC[pos2].codigoprov || "";
       }
 
    }
@@ -772,14 +761,8 @@ export class JaponesComponent implements OnInit, OnChanges {
    private obtenerCodigoProv(listaColores: any[], colorId: any): string {
       if (this.TipoJapones == '3') return '';
       const posC = this.getPos(listaColores || [], colorId);
-      if (posC >= 0 && listaColores[posC].codigoprov) {
-         return listaColores[posC].codigoprov;
-      }
-      const posT = this.getPos(this.pj_tejidos || [], this.Tipo2_Tejido);
-      if (posT >= 0 && this.pj_tejidos[posT].codigoprov) {
-         return this.pj_tejidos[posT].codigoprov;
-      }
-      return this.CodigoProv2 || '';
+      /* Solo el código del tejido + color (pantalla 913); sin él, vacío */
+      return (posC >= 0 && listaColores[posC].codigoprov) ? listaColores[posC].codigoprov : '';
    }
 
    getPos(array: any[], value: any): number {
