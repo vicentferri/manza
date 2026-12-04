@@ -26,6 +26,9 @@ const EXTRAS_RAL = [
   { columna: 'tipo', max: 30 }
 ];
 
+/* Diámetro del motor (sqlAccionamientos/39): entero en mm, opcional. entero: true → columna int (los demás extras son texto) */
+const EXTRA_DIAMETRO_MOTOR = { columna: 'diametro', entero: true, etiqueta: 'El diámetro' };
+
 /* padre: columna FK; tablaPadre: catálogo del que cuelga;
    codigoPadre: código obligatorio del registro padre (TIPO_CADENA solo bajo CADENA...) */
 const CATALOGOS = {
@@ -41,7 +44,9 @@ const CATALOGOS = {
   smart_home:          { tabla: 'SOL_ACC_SMART_HOME' },
   tipos_cadena:        { tabla: 'SOL_ACC_TIPO_CADENA', padre: 'accionamiento_id', tablaPadre: 'SOL_ACC_ACCIONAMIENTO', codigoPadre: 'CADENA',
                          protegidos: ['ARO_CADENA', 'CADENA_A_MEDIDA'] },
-  tipos_motor:         { tabla: 'SOL_ACC_TIPO_MOTOR', padre: 'accionamiento_id', tablaPadre: 'SOL_ACC_ACCIONAMIENTO', codigoPadre: 'MOTOR' },
+  /* sqlAccionamientos/39: el diámetro del motor (mm) relaciona los tipos entre sí; es el parámetro @DIAMETRO_MOTOR de la fabricación v3 */
+  tipos_motor:         { tabla: 'SOL_ACC_TIPO_MOTOR', padre: 'accionamiento_id', tablaPadre: 'SOL_ACC_ACCIONAMIENTO', codigoPadre: 'MOTOR',
+                         extras: [EXTRA_DIAMETRO_MOTOR] },
   modelos_motor:       { tabla: 'SOL_ACC_MODELO_MOTOR', padre: 'tipo_motor_id', tablaPadre: 'SOL_ACC_TIPO_MOTOR' },
   /* Soportes, tapas y contrapesos genéricos: cada sistema marca los suyos (contrapesos desde el script 37).
      Cada pieza tiene su propio catálogo de colores (script 07) */
@@ -67,7 +72,7 @@ const CATALOGOS = {
   zip_modelos_cajon:     { tabla: 'SOL_ACC_ZIP_MODELO_CAJON', sinSistema: true },
   zip_soportes:          { tabla: 'SOL_ACC_ZIP_SOPORTE', sinSistema: true },
   zip_posiciones_salida: { tabla: 'SOL_ACC_ZIP_POSICION_SALIDA', sinSistema: true },
-  zip_tipos_motor:       { tabla: 'SOL_ACC_ZIP_TIPO_MOTOR', sinSistema: true },
+  zip_tipos_motor:       { tabla: 'SOL_ACC_ZIP_TIPO_MOTOR', sinSistema: true, extras: [EXTRA_DIAMETRO_MOTOR] },
   zip_modelos_motor:     { tabla: 'SOL_ACC_ZIP_MODELO_MOTOR', sinSistema: true, padre: 'tipo_motor_id', tablaPadre: 'SOL_ACC_ZIP_TIPO_MOTOR' },
   zip_mandos:            { tabla: 'SOL_ACC_ZIP_MANDO', sinSistema: true },
   zip_guias:             { tabla: 'SOL_ACC_ZIP_GUIA', sinSistema: true },
@@ -348,6 +353,15 @@ async function guardar(req, res) {
   /* Columnas propias del catálogo (el color del ZIP: RAL y hex), opcionales; vacías → NULL */
   const extras = [];
   for (const e of (cat.extras || [])) {
+    if (e.entero) {
+      /* Solo cifras, mayor que 0; vacío → NULL */
+      const t = texto(body[e.columna], 9);
+      if (t !== '' && !/^[0-9]+$/.test(t)) return res.status(400).send({ message: `${e.etiqueta || e.columna} tiene que ser un número entero` });
+      const n = t === '' ? null : parseInt(t, 10);
+      if (n !== null && n <= 0) return res.status(400).send({ message: `${e.etiqueta || e.columna} tiene que ser mayor que 0` });
+      extras.push({ columna: e.columna, entero: true, valor: n });
+      continue;
+    }
     let v = texto(body[e.columna], e.max);
     if (e.mayusculas) v = v.toUpperCase();
     if (v && e.patron && !e.patron.test(v)) return res.status(400).send({ message: e.error || `Valor no válido en ${e.columna}` });
@@ -400,7 +414,7 @@ async function guardar(req, res) {
       columnas.push('valor');
     }
     extras.forEach(e => {
-      request.input(e.columna, sql.VarChar(e.max), e.valor);
+      request.input(e.columna, e.entero ? sql.Int : sql.VarChar(e.max), e.valor);
       columnas.push(e.columna);
     });
 

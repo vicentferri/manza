@@ -145,7 +145,10 @@
                 <div class="form-group" *ngFor="let e of extras">
                     <label>{{ e.label }} <span class="text-muted small">(opcional)</span></label>
                     <div class="d-flex align-items-center">
-                        <input type="text" class="form-control form-control-sm" [maxlength]="e.max" [placeholder]="e.placeholder || ''"
+                        <input *ngIf="e.numero" type="number" min="1" step="1" class="form-control form-control-sm" [placeholder]="e.placeholder || ''"
+                            [(ngModel)]="form[e.campo]" [ngModelOptions]="{ standalone: true }" (keyup.enter)="guardar()" />
+                        <span *ngIf="e.numero && e.unidad" class="ml-2 text-muted">{{ e.unidad }}</span>
+                        <input *ngIf="!e.numero" type="text" class="form-control form-control-sm" [maxlength]="e.max" [placeholder]="e.placeholder || ''"
                             [class.text-uppercase]="e.color"
                             [(ngModel)]="form[e.campo]" [ngModelOptions]="{ standalone: true }" (keyup.enter)="guardar()" />
                         <!-- Selector de color del navegador: rellena el hex -->
