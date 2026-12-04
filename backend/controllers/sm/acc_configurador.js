@@ -671,10 +671,28 @@ async function mini_opciones(req, res) {
     /* cada guía con los ids de sus colores activos (y visibles para el perfil) */
     const colGuiaA = new Set(coloresGuia.map(c => c.id));
     const colPorGuia = agrupar(guiaColor, 'guia_id', 'color_id');
+    /* sqlLeroy/29-32: rejilla del cliente (Leroy: su tarifa de siempre, sin T1/T2). Con rejilla, solo se imprime lo que tiene
+       tarifa «con impresión» en su rejilla, y cada tejido lleva su serie y color de hoy (foto de su pantalla de siempre). Sin los
+       scripts, como antes */
+    const rejillaFilas = await q(`select tejido, impresion from dbo.SOL_ACC_TARIFA_REJILLA where cliente = ${cliente} and producto = 4`)
+      .catch(() => []);
+    const tejidosPerfil = s.filtrarTejidos('MINI', tejidos);
+    if (rejillaFilas.length) {
+      const conImpresion = new Set(rejillaFilas.filter(f => f.impresion === true || f.impresion === 1).map(f => f.tejido));
+      tejidosPerfil.forEach(t => { t.impresion_digital = conImpresion.has(t.id) ? 1 : 0; });
+      const antiguos = await q(`select tejido_maestro, tejido_antiguo, color_antiguo from dbo.CFG_TEJIDO_EQUIVALENCIA
+        where cliente = ${cliente} and producto = 4 and tejido_maestro is not null and origen <> 'EXCLUIDO'
+        order by tejido_maestro, tejido_antiguo, color_antiguo`).catch(() => []);
+      const porMaestro = {};
+      antiguos.forEach(a => { if (!porMaestro[a.tejido_maestro]) porMaestro[a.tejido_maestro] = { tejido: a.tejido_antiguo, color: a.color_antiguo }; });
+      tejidosPerfil.forEach(t => { t.antiguo = porMaestro[t.id] || null; });
+    }
     res.status(200).send({
-      junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos: s.filtrarTejidos('MINI', tejidos),
+      junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos: tejidosPerfil,
       guias: guias.map(g => Object.assign(g, { colores: (colPorGuia[g.id] || []).filter(id => colGuiaA.has(id)) })),
-      coloresGuia
+      coloresGuia,
+      /* sqlLeroy/29-32: el cliente valora con su rejilla (sin elegir T1/T2) */
+      rejilla: rejillaFilas.length > 0
     });
   } catch (err) {
     console.error(err);
@@ -710,19 +728,64 @@ async function precioLineaMini(pool, cliente, l) {
     .output('mensaje', sql.VarChar(250))
     .output('aviso', sql.VarChar(250));
   [d('base'), d('importe_impresion'), d('suplementos'), d('unitario'), d('total')].forEach(([nombre, tipo]) => request.output(nombre, tipo));
+  /* sqlLeroy/31: C1 y lacado RAL de la rejilla del cliente; sin el script no se piden */
+  const nuevo = await spTiene(pool, 'sp_acc_mini_precio_linea', 'c1_total');
+  if (nuevo) {
+    [d('c1_unitario'), d('c1_total'), d('importe_ral'), d('c1_ral')].forEach(([nombre, tipo]) => request.output(nombre, tipo));
+    request.output('c1', sql.VarChar(25));
+  }
   const r = await request.execute('sp_acc_mini_precio_linea');
   const o = r.output;
   if (r.returnValue !== 0) {
     return { codigo: r.returnValue, mensaje: o.mensaje || 'No se puede calcular el precio', aviso: o.aviso || null };
   }
+  /* sqlLeroy/31: con rejilla del cliente (Leroy) no hay T1/T2: el precio sale de su tarifa de siempre */
+  const conRejilla = nuevo && !TIPOS_TARIFA.includes(l.tipo_tarifa) && o.tarifa !== null;
   return {
     codigo: 0,
     aviso: o.aviso || null,
-    tipo_tarifa: l.tipo_tarifa,
+    tipo_tarifa: conRejilla ? null : l.tipo_tarifa,
     tarifa: o.tarifa,
     base: o.base, impresion: o.importe_impresion, suplementos: o.suplementos, unitario: o.unitario, total: o.total,
-    desglose: (r.recordset || []).map(f => ({ concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe }))
+    /* sqlLeroy/31: C1 (solo perfiles con coeficiente_c1; si no, null) y el lacado RAL (por unidad) */
+    c1: nuevo ? o.c1 || null : null, c1_unitario: nuevo ? o.c1_unitario : null, c1_total: nuevo ? o.c1_total : null,
+    ral: nuevo && Number(o.importe_ral) ? { importe: o.importe_ral, c1: o.c1_ral } : null,
+    desglose: await nombresPerfilDesgloseMini(pool, cliente, n, (r.recordset || []).map(f => ({
+      concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe, c1: f.c1 === undefined ? null : f.c1
+    })))
   };
+}
+
+/* sqlLeroy/31: el desglose sale del SP con los nombres del maestro: se pasan a los del perfil del cliente, en pantalla y en lo que
+   se graba (como el vertical). Sin nombre propio, el del maestro */
+async function nombresPerfilDesgloseMini(pool, cliente, n, desglose) {
+  try {
+    const s = await surtido.surtidoDeCliente(pool, cliente);
+    const opcion = (catalogo, id, nombre) => {
+      if (!id || !nombre) return nombre;
+      const r = s.filtrarOpciones(catalogo, [{ id, nombre }]);
+      return r.length ? r[0].nombre : nombre;
+    };
+    const porConcepto = {
+      'Tipo de junquillo': ['mini_junquillos', 'junquillo'], 'Color de perfilería': ['mini_colores_perfil', 'color_perfil'],
+      'Color RAL': ['mini_colores_ral', 'color_ral'], 'Lacado RAL': ['mini_colores_ral', 'color_ral'],
+      'Color de cadena': ['mini_colores_cadena', 'color_cadena'], 'Color de tapas': ['mini_colores_tapa', 'color_tapa'],
+      'Guía': ['mini_guias', 'guia'], 'Color de guía': ['mini_colores_guia', 'color_guia']
+    };
+    /* la base con tejido (rejilla del cliente): nombre y color del tejido en el perfil */
+    const tejido = entero(n.tejido);
+    const t = tejido ? s.filtrarTejidos('MINI', [{ id: tejido, nombre: null, color: null }])[0] : null;
+    return desglose.map(f => {
+      if (f.concepto === 'Base' && t && t.nombre && f.elemento !== 'Solar Mini') {
+        return Object.assign({}, f, { elemento: t.nombre + (t.color ? ' ' + t.color : '') });
+      }
+      const c = porConcepto[f.concepto];
+      return c ? Object.assign({}, f, { elemento: opcion(c[0], entero(n[c[1]]), f.elemento) }) : f;
+    });
+  } catch (err) {
+    console.error('desglose del Solar Mini: no se pudieron aplicar los nombres del perfil', err.message);
+    return desglose;
+  }
 }
 
 /* POST /acc_cfg/mini/precio/:cliente   body: una línea de Solar Mini. No graba nada */
@@ -1924,7 +1987,7 @@ const esPjNuevo = (l) => entero(l.TipoCortina) === 2 && !!l.npj;
 async function altaLineaMini(transaction, doc, idDocumento, l, p) {
   const n = l.nmini || {};
   const posicion = String(n.posicion || '').toUpperCase();
-  return new sql.Request(transaction)
+  const req = new sql.Request(transaction)
     .input(doc.id, sql.Int, idDocumento)
     .input('centro', sql.Int, entero(l.codeCentro) || 1)
     .input('junquillo', sql.Int, entero(n.junquillo))
@@ -1954,8 +2017,13 @@ async function altaLineaMini(transaction, doc, idDocumento, l, p) {
     .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250))
     .input('pvp_unitario', sql.Decimal(12, 2), p.unitario)
     .input('desglose', sql.Xml, desgloseXml(p.desglose))
-    .input('tipo_tarifa', sql.VarChar(2), p.tipo_tarifa)
-    .execute(doc.lineaMini);
+    .input('tipo_tarifa', sql.VarChar(2), p.tipo_tarifa);
+  /* sqlLeroy/32: el C1 de toda la línea (clientes con rejilla), si el SP ya lo admite */
+  if (p.c1_total !== null && p.c1_total !== undefined
+      && await spTiene({ request: () => new sql.Request(transaction) }, doc.lineaMini, 'c1_total')) {
+    req.input('c1_total', sql.Decimal(12, 2), p.c1_total);
+  }
+  return req.execute(doc.lineaMini);
 }
 
 /* POST /acc_cfg/pedido/:cliente/:ref y /acc_cfg/presupuesto/:cliente/:ref   body: [ líneas ]

@@ -4,6 +4,7 @@ import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA_SOLAR_MINI } from '../config/medidas';
+import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, DocumentoPerfil, documentosDe } from '../config/perfil-configurador.service';
 
 /*
  * Solar Mini con las listas de la pantalla Productos (SOL_ACC_MINI_*, C:\dev\prod\sqlSolarMini).
@@ -23,6 +24,10 @@ import { errorPasoMedidas, PASO_MEDIDA_SOLAR_MINI } from '../config/medidas';
  *
  * La línea viaja en la cesta como un CortinaTipo de tipo 4 con los textos de siempre (para la cesta y el resumen,
  * como los graba sp_acc_mini_pedido_tipo_4_add) y la selección nueva en la propiedad `nmini`.
+ *
+ * Cliente con rejilla propia (Leroy, sql/sqlLeroy 26-32; `opc.rejilla`): precio con su tarifa de siempre, sin T1/T2; tejidos
+ * en un solo grupo (serie y color); C1 en pantalla y en la cesta; Ref. 48 del tejido; el color de cadena pone el de las tapas
+ * (se puede cambiar), como su pantalla de siempre; aviso de medidas fuera de su rango; foto del tejido y documentos del perfil.
  */
 @Component({
    selector: 'manza-compac-nuevo',
@@ -96,13 +101,56 @@ export class CompacNuevoComponent implements OnChanges {
       pulsar Modificar): se aplica en cuanto se cargan */
    private edicionPendiente: any = null;
 
-   constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService) { }
+   /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (Ver cotas, COMPONENTES) */
+   perfilCfg: PerfilConfigurador = PERFIL_VACIO;
+   get documentos(): DocumentoPerfil[] { return documentosDe(this.perfilCfg, 4); }
+
+   constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService,
+      private perfilConfigurador: PerfilConfiguradorService) { }
 
    ngOnChanges(changes: SimpleChanges): void {
       if ((changes['Cliente'] || changes['SubCliente']) && parseInt(this.Cliente, 10) > 0) {
          this.cargarOpciones();
          this.cargarEstancias();
+         this.perfilConfigurador.perfil(this.Cliente).subscribe(p => this.perfilCfg = p);
       }
+   }
+
+   /* Cliente con rejilla propia (Leroy): su tarifa de siempre, sin T1/T2 */
+   get conRejilla(): boolean { return !!(this.opc && this.opc.rejilla); }
+
+   /* Con rejilla, el color de cadena pone el mismo color en las tapas (se puede cambiar después), como su pantalla de siempre */
+   cambiarColorCadena(): void {
+      if (!this.conRejilla) { return; }
+      const cadena = this.porId(this.coloresCadena, this.colorCadena);
+      const tapa = cadena ? this.coloresTapa.find(c => c.codigo === cadena.codigo) : null;
+      if (tapa) { this.colorTapa = String(tapa.id); }
+   }
+
+   /* C1 de Leroy ('C1 0001234', céntimos) de un importe ya calculado por el servidor */
+   c1Texto(valor: any): string {
+      if (valor === null || valor === undefined || valor === '') { return ''; }
+      return 'C1 ' + ('0000000' + Math.round(Number(valor) * 100)).slice(-7);
+   }
+
+   /* Foto del color (parámetro imagenes_tejido del perfil): los ids de su configurador de siempre */
+   get fotoTejido(): any { const f = this.filaPerfil; return f && f.antiguo ? f.antiguo : null; }
+
+   /* Con rejilla, medidas fuera del rango del tejido en su perfil: el mismo aviso que su pantalla de siempre */
+   get avisoMedidas(): string {
+      const f = this.filaPerfil;
+      const l = this.conRejilla && f ? f.limites : null;
+      if (!l) { return ''; }
+      const fuera = (v: number, min: any, max: any) => v > 0 && ((min !== null && min !== undefined && v < Number(min))
+         || (max !== null && max !== undefined && v > Number(max)));
+      const n = (v: any) => String(Number(v)).replace('.', ',');
+      if (fuera(this.anchoCristal, l.ancho_min, l.ancho_max)) {
+         return 'El ancho en este tipo de cortina no puede ser inferior a ' + n(l.ancho_min) + ' cm ni superior a ' + n(l.ancho_max) + ' cm';
+      }
+      if (fuera(this.altoCristal, l.alto_min, l.alto_max)) {
+         return 'El alto en este tipo de cortina no puede ser inferior a ' + n(l.alto_min) + ' cm ni superior a ' + n(l.alto_max) + ' cm';
+      }
+      return '';
    }
 
    // ─── CARGA ─────────────────────────────────────────────────────────────────────
@@ -231,7 +279,8 @@ export class CompacNuevoComponent implements OnChanges {
       if (this.coloresTejido.indexOf(this.colorTejido) < 0) { this.colorTejido = ''; }
       this.autoElegirTejido();
    }
-   etiquetaTipo(t: any): string { return t.tipo || 'Sin tipo'; }
+   /* Con rejilla, todos los tejidos van en un único "tipo" que se elige solo (el desplegable no se ve), como su pantalla de siempre */
+   etiquetaTipo(t: any): string { return this.conRejilla ? 'Tejidos' : (t.tipo || 'Sin tipo'); }
    get tiposTejido(): string[] { return this.distintos(this.tejidosDisponibles.map(t => this.etiquetaTipo(t))); }
    get nombresTejido(): string[] {
       return this.distintos(this.tejidosDisponibles.filter(t => this.etiquetaTipo(t) === this.tipoTejido).map(t => t.nombre));
@@ -307,7 +356,10 @@ export class CompacNuevoComponent implements OnChanges {
       if (!this.tipoTejido || !this.nombreTejido || !this.colorTejido) { return 'Seleccione el tejido y su color'; }
       if (!this.anchoMaximo) { return 'Este tejido no tiene criterio (ancho del rollo): complételo en el Maestro de tejidos'; }
       if (!this.tejidoFila) { return 'El ancho del cristal (' + this.anchoCristal + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
-      if (this.impresion && !this.impresionTexto.trim()) { return 'Indique el texto de la impresión digital'; }
+      if (this.avisoMedidas) { return this.avisoMedidas; }
+      if (this.impresion && !this.impresionTexto.trim()) {
+         return this.conRejilla ? 'Indique la referencia de la imagen' : 'Indique el texto de la impresión digital';
+      }
       return '';
    }
 
@@ -325,7 +377,7 @@ export class CompacNuevoComponent implements OnChanges {
    }
 
    CalcularPrecio(): void {
-      if (!this.tipoTarifa) { this.toaster.error('Elija la tarifa: T1 o T2', 'ATENCIÓN'); return; }
+      if (!this.conRejilla && !this.tipoTarifa) { this.toaster.error('Elija la tarifa: T1 o T2', 'ATENCIÓN'); return; }
       const error = this.validar();
       if (error) { this.toaster.error(error, 'ATENCIÓN'); return; }
       const linea = this.construirLinea();
@@ -360,10 +412,12 @@ export class CompacNuevoComponent implements OnChanges {
       const p = this.precio;
       t.precios.T4_Cantidad = this.cantidad;
       t.precios.T4_Tejido = p.unitario;
-      t.precios.T4_Tejido_C1 = '';
+      /* con rejilla (Leroy), el C1 de toda la línea en las dos columnas, como lo graba el alta (sqlLeroy/32) */
+      t.precios.T4_Tejido_C1 = p.c1 || '';
       t.precios.T4_Coeficiente = 1;
       t.precios.T4_PVP = p.total;
-      t.precios.T4_PVP_C1 = '';
+      t.precios.T4_PVP_C1 = p.c1 || '';
+      (t as any).desglose = p.desglose;
 
       this.precio = null;
       this.onAdd.emit(t);
@@ -413,6 +467,8 @@ export class CompacNuevoComponent implements OnChanges {
       t.ral = ral ? ral.nombre : '';
       t.impresion = this.impresion;
       t.impresion_imagen = this.impresion ? this.impresionTexto.trim() : '';
+      /* Ref. 48 del tejido + color del cliente (pantalla 913), para la cesta */
+      t.codigoprov = (this.filaPerfil && this.filaPerfil.ref) || '';
 
       /* estancia y observaciones: en las columnas de siempre del Solar Mini y en las que lee el alta nueva */
       t.com_estancia_id = this.estancia;
@@ -440,7 +496,7 @@ export class CompacNuevoComponent implements OnChanges {
          guia_nombre: guia ? guia.nombre : '',
          color_guia_nombre: colorGuia ? colorGuia.nombre : ''
       };
-      (t as any).tipo_tarifa = this.tipoTarifa;
+      (t as any).tipo_tarifa = this.conRejilla ? null : this.tipoTarifa;
       return t;
    }
 

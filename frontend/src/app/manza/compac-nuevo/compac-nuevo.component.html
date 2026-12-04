@@ -1,7 +1,13 @@
 <div class="enx">
-   <div class="enx-aviso">
+   <div class="enx-aviso" *ngIf="!conRejilla">
       <i class="fa fa-flask"></i>
       Configurador nuevo del Solar Mini: las opciones salen de Configuración → Productos → Solar Mini.
+   </div>
+   <!-- Fichas en PDF del perfil (Ver cotas, COMPONENTES), como en el Compac de siempre -->
+   <div class="d-flex flex-wrap mb-2" style="gap: 8px" *ngIf="documentos.length > 0">
+      <a *ngFor="let d of documentos" class="btn btn-sm btn-outline-primary" [href]="d.url" target="_blank" rel="noopener">
+         <i *ngIf="d.icono" [class]="d.icono"></i> {{ d.etiqueta | translate }}
+      </a>
    </div>
 
    <div *ngIf="cargando" class="text-muted small mb-2"><i class="fa fa-spinner fa-spin"></i> Cargando opciones...</div>
@@ -48,6 +54,7 @@
             </div>
          </div>
          <div *ngIf="avisoBiselado" class="enx-error mb-2"><i class="fa fa-exclamation-triangle"></i> {{ avisoBiselado }}</div>
+         <div *ngIf="avisoMedidas" class="enx-error mb-2"><i class="fa fa-exclamation-triangle"></i> {{ avisoMedidas }}</div>
       </div>
 
       <!-- PERFILERÍA -->
@@ -86,7 +93,7 @@
          <div class="row">
             <div class="col-md-3 col-6 form-group">
                <label>{{ "COLORCADENA" | translate }}</label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorCadena" [ngModelOptions]="{ standalone: true }" [disabled]="coloresCadena.length === 0">
+               <select class="form-control form-control-sm" [(ngModel)]="colorCadena" [ngModelOptions]="{ standalone: true }" (change)="cambiarColorCadena()" [disabled]="coloresCadena.length === 0">
                   <option value="">{{ coloresCadena.length === 0 ? 'Sin colores de cadena' : 'Seleccionar' }}</option>
                   <option *ngFor="let c of coloresCadena" [value]="c.id">{{ c.nombre }}</option>
                </select>
@@ -140,7 +147,8 @@
             No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para el Solar Mini. Márquelos en Configuración → Productos → Solar Mini → Tejido.
          </div>
          <div class="row">
-            <div class="col-md-3 col-6 form-group">
+            <!-- con rejilla del cliente (Leroy) no se elige el tipo: se elige solo -->
+            <div class="col-md-3 col-6 form-group" *ngIf="!conRejilla">
                <label>{{ "TIPO DE TEJIDO" | translate }}</label>
                <select class="form-control form-control-sm" [(ngModel)]="tipoTejido" [ngModelOptions]="{ standalone: true }" (change)="cambiarTipoTejido()">
                   <option value="">Seleccionar</option>
@@ -163,6 +171,7 @@
                <small *ngIf="tejidoFila" class="enx-nota">Rollo de {{ tejidoFila.criterio }} cm<span *ngIf="tejidoFila.grupo"> · grupo {{ tejidoFila.grupo }}</span></small>
                <small *ngIf="colorTejido && anchoCristal > 0 && !tejidoFila && anchoMaximo" class="enx-error">Supera el ancho máximo ({{ anchoMaximo }} cm)</small>
                <app-cfg-tejido-perfil [fila]="filaPerfil"></app-cfg-tejido-perfil>
+               <app-tejido-imagen *ngIf="fotoTejido" [cliente]="Cliente" [tejido]="fotoTejido.tejido" [color]="fotoTejido.color"></app-tejido-imagen>
             </div>
          </div>
          <!-- solo si el Solar Mini tiene tejidos aptos (o ya estaba marcada, para poder quitarla) -->
@@ -179,6 +188,7 @@
                      [(ngModel)]="impresionTexto" [ngModelOptions]="{ standalone: true }" [disabled]="!impresion" />
                </div>
                <small *ngIf="impresion" class="enx-nota">Solo se muestran los tejidos aptos para impresión digital.</small>
+               <small *ngIf="impresion && conRejilla" class="enx-nota d-block">Indique la referencia de la imagen.</small>
             </div>
          </div>
       </div>
@@ -204,7 +214,8 @@
       <div class="enx-seccion">
          <div class="enx-titulo">Precio</div>
          <div class="row align-items-end">
-            <div class="col-md-3 col-6 form-group">
+            <!-- con rejilla del cliente (Leroy) no hay T1/T2: su tarifa de siempre -->
+            <div class="col-md-3 col-6 form-group" *ngIf="!conRejilla">
                <label>Tarifa</label>
                <div class="btn-group btn-group-sm d-flex" role="group">
                   <button type="button" class="btn w-100" [class.btn-primary]="tipoTarifa === 'T1'" [class.btn-outline-primary]="tipoTarifa !== 'T1'"
@@ -214,14 +225,15 @@
                </div>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <button type="button" class="btn btn-sm btn-primary btn-block" (click)="CalcularPrecio()" [disabled]="calculando || !tipoTarifa">
+               <button type="button" class="btn btn-sm btn-primary btn-block" (click)="CalcularPrecio()" [disabled]="calculando || (!tipoTarifa && !conRejilla)">
                   <i class="fa" [class.fa-calculator]="!calculando" [class.fa-spinner]="calculando" [class.fa-spin]="calculando"></i> Calcular precio
                </button>
             </div>
             <div class="col-md-3 col-6 form-group text-right enx-total">
                <ng-container *ngIf="precioVigente">
                   <div class="enx-total-importe">{{ precio.total | number:'1.2-2' }} €</div>
-                  <div class="enx-nota">{{ precio.unitario | number:'1.2-2' }} € por cortina · {{ precio.tipo_tarifa }}</div>
+                  <div class="enx-nota" *ngIf="precio.c1">{{ precio.c1 }}</div>
+                  <div class="enx-nota">{{ precio.unitario | number:'1.2-2' }} € por cortina<ng-container *ngIf="precio.tipo_tarifa"> · {{ precio.tipo_tarifa }}</ng-container></div>
                </ng-container>
                <span *ngIf="precio && !precioVigente" class="enx-nota">Ha cambiado la configuración: vuelva a calcular el precio</span>
             </div>
@@ -243,10 +255,12 @@
                   <td>{{ d.elemento }}</td>
                   <td class="enx-nota">{{ d.detalle }}</td>
                   <td class="text-right">{{ d.importe | number:'1.2-2' }} €</td>
+                  <td *ngIf="precio.c1" class="text-right enx-nota">{{ c1Texto(d.c1) }}</td>
                </tr>
                <tr *ngIf="cantidad > 1" class="enx-desglose-total">
                   <td colspan="3">Por cortina x {{ cantidad }}</td>
                   <td class="text-right">{{ precio.total | number:'1.2-2' }} €</td>
+                  <td *ngIf="precio.c1" class="text-right enx-nota">{{ precio.c1 }}</td>
                </tr>
             </tbody>
          </table>
