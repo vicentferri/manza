@@ -165,6 +165,8 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
           ayuda: 'Colores RAL de la perfilería, aparte de los colores. Con Cargar Excel se dan de alta los que falten y se les pone el color.' }
     ];
     /* Colores RAL (sqlColoresRal/01): muestra del color y tipo, opcionales; se cargan del Excel */
+    /* Diámetro del motor (sqlAccionamientos/39): relaciona los tipos de motor y llega a la fabricación v3 como @DIAMETRO_MOTOR */
+    readonly extrasMotor = [{ campo: 'diametro', label: 'Diámetro', max: 4, numero: true, unidad: 'mm', placeholder: 'p. ej. 35' }];
     readonly extrasRal = [
         { campo: 'hex', label: 'Color (hex)', max: 7, placeholder: '#FFFFFF', color: true },
         { campo: 'tipo', label: 'Tipo', max: 30, placeholder: 'Básico, Básico texturado, No básico' }

@@ -168,7 +168,7 @@
                             <div class="col-xl-4 col-lg-6">
                                 <div class="acc-columna-titulo"><span class="acc-paso">a</span> Tipo de motor</div>
                                 <app-acc-tabla catalogo="tipos_motor" titulo="Tipos de motor" singular="tipo de motor"
-                                    padreCampo="accionamiento_id" [padreId]="accMotor.id"
+                                    padreCampo="accionamiento_id" [padreId]="accMotor.id" [extras]="extrasMotor"
                                     [recarga]="recargaTipoMotor" (seleccion)="seleccionTipoMotor($event)"></app-acc-tabla>
                                 <!-- sqlLeroy/09: qué tipos de motor admiten Smart Home -->
                                 <app-acc-relacion *ngIf="tipoMotorSel" relacion="tipo_motor_smart_home" [id]="tipoMotorSel.id" titulo="Smart Home"
@@ -409,7 +409,7 @@
                     <div class="row">
                         <div class="col-xl-4 col-lg-6">
                             <div class="acc-columna-titulo"><span class="acc-paso">a</span> Tipo de motor</div>
-                            <app-acc-tabla catalogo="zip_tipos_motor" titulo="Tipos de motor" singular="tipo de motor"
+                            <app-acc-tabla catalogo="zip_tipos_motor" titulo="Tipos de motor" singular="tipo de motor" [extras]="extrasMotor"
                                 [recarga]="recargaZipTipoMotor" (seleccion)="seleccionTipoMotorZip($event)"></app-acc-tabla>
                         </div>
                         <div class="col-xl-4 col-lg-6">

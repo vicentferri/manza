@@ -30,7 +30,8 @@ export class AccTablaComponent implements OnDestroy, OnChanges {
     @Input() ayuda = '';
     /* Campos propios del catálogo, opcionales (el color del ZIP: [{ campo: 'ral', ... }, { campo: 'hex', color: true }]).
        Se editan en el formulario y se enseñan bajo el nombre; con color: true, además una muestra del color */
-    @Input() extras: { campo: string, label: string, max: number, placeholder?: string, color?: boolean }[] = [];
+    /* numero: campo entero (el diámetro del motor), con unidad opcional junto al valor */
+    @Input() extras: { campo: string, label: string, max: number, placeholder?: string, color?: boolean, numero?: boolean, unidad?: string }[] = [];
     /* Lista fija (tipos y modalidades del Vertical): no se añaden ni se borran registros */
     @Input() fijo = false;
     /* Padres de los que se pueden copiar los registros a este (los otros tipos de vertical): [{ id, nombre }].
@@ -177,7 +178,8 @@ export class AccTablaComponent implements OnDestroy, OnChanges {
 
     /* Texto de los campos propios bajo el nombre (el RAL; el hex ya se ve en la muestra) */
     extrasTexto(d: any): string {
-        return this.extras.filter(e => !e.color && d[e.campo]).map(e => d[e.campo]).join(' · ');
+        return this.extras.filter(e => !e.color && d[e.campo])
+            .map(e => e.numero ? e.label + ' ' + d[e.campo] + (e.unidad ? ' ' + e.unidad : '') : d[e.campo]).join(' · ');
     }
 
     /* Color válido para la muestra: #RRGGBB */
