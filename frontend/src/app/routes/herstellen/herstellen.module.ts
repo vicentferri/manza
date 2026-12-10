@@ -38,6 +38,7 @@ import { TarifsIncrementsComponent } from './tarifs-increments/tarifs-increments
 import { ArtikelnFacCdV3Component } from './artikeln-fac-cd-v3/artikeln-fac-cd-v3.component';
 import { ArtikelnV2Component } from './artikeln_v2/artikeln_v2.component';
 import { PermisosGuard } from '../../services/PermisosGuard';
+import { TarifasActualizacionComponent } from './tarifas-actualizacion/tarifas-actualizacion.component';
 
 
 
@@ -106,6 +107,7 @@ const routes: Routes = [
     ArtikelnDescComponent,
     TarifasSimulateComponent,
     TarifasSimulateSearchComponent,
+    TarifasActualizacionComponent,
     TarifasSimulateClienteComponent,
     TarifasSimulateClienteSearchComponent,
     StoffesgruppeComponent,
