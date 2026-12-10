@@ -6,6 +6,14 @@
         <span class="glyphicons glyphicons-shopping-cart"></span>
         &nbsp;Tarifas Registradas
         <div class="pull-right">
+          <button class="btn btn-sm btn-primary" (click)="AbrirActualizacionMultiple()"
+            title="Actualiza precios de artículos, tela y montaje de las tarifas seleccionadas y regenera su mapa">
+            Actualización Múltiple
+          </button>
+          <button class="btn btn-sm btn-secondary" (click)="AbrirHistorialActualizaciones()"
+            title="Actualizaciones de la tarifa seleccionada">
+            Historial
+          </button>
           <button class="btn btn-sm btn-secondary" (click)="OpenTimes()">
             Mano de Obra
           </button>
@@ -614,3 +622,6 @@
     </div>
   </div>
 </div>
+
+<!-- Actualización múltiple de tarifas e historial (tarifas-actualizacion) -->
+<app-tarifas-actualizacion #actualizacion (actualizado)="searchDocuments()"></app-tarifas-actualizacion>

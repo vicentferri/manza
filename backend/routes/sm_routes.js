@@ -213,6 +213,7 @@ smapi.post('/tejidos_maestro/calcular', NuevoSistema, TejidosMaestroController.c
 smapi.post('/tejidos_maestro/ml', NuevoSistema, TejidosMaestroController.ml);
 smapi.get('/tejidos_maestro/ml_config', NuevoSistema, TejidosMaestroController.ml_config);
 smapi.post('/tejidos_maestro/precio_minuto', NuevoSistema, TejidosMaestroController.precio_minuto);
+smapi.post('/tejidos_maestro/precio_minuto_montaje', NuevoSistema, TejidosMaestroController.precio_minuto_montaje);
 smapi.post('/tejidos_maestro/activo', NuevoSistema, TejidosMaestroController.activo);
 smapi.get('/tejidos_maestro/tipos', NuevoSistema, TejidosMaestroController.tipos);
 /* Lectura abierta a cualquier usuario con sesión: la usa tarifas-simulate */
@@ -334,6 +335,15 @@ smapi.post('/tarifas_parametros_export_lm', TarifasController.tarifas_parametros
 smapi.post('/tarifas_update_coste', Auth.ensureAuth, TarifasController.tarifas_update_coste);
 smapi.post('/tarifas_update_manoobra', Auth.ensureAuth, TarifasController.tarifas_update_manoobra);
 smapi.get('/tarifas_update_manoobra_apply', TarifasController.tarifas_update_manoobra_apply);
+
+/* Actualización múltiple de tarifas con historial y ZIP (sql/sqlTarifasActualizacion) */
+var TarifasActualizacionController = require('../controllers/sm/tarifas_actualizacion');
+smapi.post('/tarifas_act/validar', Auth.ensureAuth, TarifasActualizacionController.validar);
+smapi.post('/tarifas_act', Auth.ensureAuth, TarifasActualizacionController.crear);
+smapi.get('/tarifas_act/:id', Auth.ensureAuth, TarifasActualizacionController.estado);
+smapi.get('/tarifas_act/:id/tarifa/:idrow', Auth.ensureAuth, TarifasActualizacionController.detalle);
+smapi.get('/tarifas_act/:id/zip', Auth.ensureAuth, TarifasActualizacionController.zip);
+smapi.get('/tarifas_act_historial/:idrow', Auth.ensureAuth, TarifasActualizacionController.historial);
 
 smapi.post('/accesorios_tarifas', TarifasController.accesoriostarifas);
 smapi.post('/accesorios_tarifas_del', TarifasController.accesoriostarifas_del);

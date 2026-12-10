@@ -1,0 +1,237 @@
+<!-- ===================== ACTUALIZACIÓN MÚLTIPLE ===================== -->
+<div class="modal fade" bsModal #modalActualizacion="bs-modal" [config]="{ backdrop: 'static', keyboard: false }"
+  tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Actualización múltiple de tarifas</h5>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- 1. Nombre -->
+        <div *ngIf="paso === 'nombre'">
+          <p>Has seleccionado <b>{{ ids.length }}</b> tarifa(s). Se actualizarán los precios de los artículos
+            (Ult.P.Compra), el coste y el criterio de la tela (maestro de tejidos o letra del grupo) y el precio
+            minuto de montaje, y se regenerará su mapa de precios.</p>
+          <label>Nombre de la actualización</label>
+          <input class="form-control form-control-sm" maxlength="60" [(ngModel)]="nombre"
+            placeholder="Por ejemplo: Subida enero 2027" (keyup.enter)="revisar()" />
+          <small class="text-muted">Identifica la actualización en el historial y da nombre a la carpeta del ZIP.
+            No se puede repetir.</small>
+        </div>
+
+        <!-- 2. Resumen previo -->
+        <div *ngIf="paso === 'resumen' && resumen">
+          <div class="resumen-cifras">
+            <span>Seleccionadas: <b>{{ resumen.tarifas.length }}</b></span>
+            <span class="text-success">Se actualizarán: <b>{{ seActualizan.length }}</b></span>
+            <span class="text-danger">Excluidas: <b>{{ excluidas.length }}</b></span>
+            <span>Precio minuto de montaje: <b>{{ num(resumen.precio_minuto_montaje) }} €</b></span>
+          </div>
+          <div class="alert alert-warning py-2 mb-2">
+            Al actualizar se regenera el mapa de precios de cada tarifa: es el precio que lee el configurador,
+            así que <b>los clientes verán los precios nuevos</b> en cuanto termine. Las tarifas excluidas no se tocan.
+          </div>
+
+          <div *ngIf="excluidas.length">
+            <h6 class="text-danger">Excluidas (no se actualizarán)</h6>
+            <div class="tabla-scroll tabla-corta">
+              <table class="table table-sm table-bordered">
+                <thead><tr><th>Id</th><th>Tarifa</th><th>Producto</th><th>Motivo y qué hacer</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let t of excluidas">
+                    <td>{{ t.idrow }}</td><td>{{ t.nombre }}</td><td>{{ producto(t.tipoproducto) }}</td>
+                    <td>{{ t.motivo }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div *ngIf="seActualizan.length">
+            <h6 class="text-success mt-2">Se actualizarán <small class="text-muted">(pulsa una fila para ver sus artículos)</small></h6>
+            <div class="tabla-scroll">
+              <table class="table table-sm table-bordered table-hover">
+                <thead>
+                  <tr><th>Id</th><th>Tarifa</th><th>Producto</th><th>Tela</th><th>Coste tela</th><th>Criterio</th>
+                    <th>Montaje €/min</th><th>Artículos</th><th>Avisos</th></tr>
+                </thead>
+                <tbody>
+                  <ng-container *ngFor="let t of seActualizan">
+                    <tr class="fila-click" (click)="toggle(t.idrow)">
+                      <td>{{ t.idrow }}</td><td>{{ t.nombre }}</td><td>{{ producto(t.tipoproducto) }}</td>
+                      <td>{{ t.origen_tela || '-' }}</td>
+                      <td [class.cambio]="t.preciom2_ant != t.preciom2_nuevo">{{ num(t.preciom2_ant) }} → {{ num(t.preciom2_nuevo) }}</td>
+                      <td [class.cambio]="t.criterio_ant != t.criterio_nuevo">{{ txt(t.criterio_ant) }} → {{ txt(t.criterio_nuevo) }}</td>
+                      <td [class.cambio]="t.preciomontaje_ant != t.preciomontaje_nuevo">{{ num(t.preciomontaje_ant) }} → {{ num(t.preciomontaje_nuevo) }}</td>
+                      <td class="text-right">{{ t.lineas_cambian }}</td>
+                      <td class="avisos"><div *ngFor="let a of avisos(t.avisos)">⚠ {{ a }}</div></td>
+                    </tr>
+                    <tr *ngIf="abierta === t.idrow">
+                      <td colspan="9" class="detalle-lineas">
+                        <span *ngIf="!lineasPorTarifa[t.idrow]">Ningún artículo cambia de precio.</span>
+                        <table *ngIf="lineasPorTarifa[t.idrow]" class="table table-sm mb-0">
+                          <thead><tr><th>Código Solupyme</th><th>Descripción</th><th class="text-right">Precio actual</th><th class="text-right">Precio nuevo</th></tr></thead>
+                          <tbody>
+                            <tr *ngFor="let l of lineasPorTarifa[t.idrow]">
+                              <td>{{ l.cod_solupyme }}</td><td>{{ l.descripcion }}</td>
+                              <td class="text-right">{{ num(l.precio_ant, 2) }}</td><td class="text-right">{{ num(l.precio_nuevo, 2) }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Proceso -->
+        <div *ngIf="paso === 'proceso'">
+          <p>Actualizando «{{ nombre }}»… Puedes cerrar la ventana: el servidor sigue y el resultado quedará en el
+            historial de cada tarifa.</p>
+          <div class="progress mb-2">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" [style.width.%]="porcentaje">
+              {{ procesadas }} / {{ seActualizan.length }}
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Final -->
+        <div *ngIf="paso === 'final' && estado">
+          <div class="resumen-cifras">
+            <span class="text-success">Actualizadas: <b>{{ estado.actualizacion.actualizadas }}</b></span>
+            <span>Sin cambios de precio: <b>{{ estado.actualizacion.sin_cambios }}</b></span>
+            <span class="text-warning">Excluidas: <b>{{ estado.actualizacion.excluidas }}</b></span>
+            <span class="text-danger">Con error: <b>{{ estado.actualizacion.errores }}</b></span>
+          </div>
+          <div *ngIf="estado.actualizacion.estado === 'INTERRUMPIDA'" class="alert alert-danger py-2">
+            La actualización se interrumpió: las tarifas que quedaron pendientes no se han tocado.
+          </div>
+          <div *ngIf="noActualizadas.length" class="tabla-scroll tabla-corta">
+            <table class="table table-sm table-bordered">
+              <thead><tr><th>Id</th><th>Tarifa</th><th>Estado</th><th>Motivo</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let t of noActualizadas">
+                  <td>{{ t.idrow }}</td><td>{{ t.nombre_tarifa }}</td>
+                  <td [class.text-danger]="t.estado === 'ERROR'">{{ t.estado === 'ERROR' ? 'Error' : 'Excluida' }}</td>
+                  <td>{{ t.motivo }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" (click)="cerrarActualizacion()">
+          {{ paso === 'final' || paso === 'proceso' ? 'Cerrar' : 'Cancelar' }}
+        </button>
+        <button *ngIf="paso === 'nombre'" class="btn btn-primary btn-sm" [disabled]="cargando" (click)="revisar()">
+          {{ cargando ? 'Revisando…' : 'Revisar' }}
+        </button>
+        <button *ngIf="paso === 'resumen'" class="btn btn-secondary btn-sm" (click)="paso = 'nombre'">Atrás</button>
+        <button *ngIf="paso === 'resumen'" class="btn btn-primary btn-sm" [disabled]="cargando || !seActualizan.length"
+          (click)="actualizar()">
+          Actualizar {{ seActualizan.length === 1 ? 'la tarifa' : 'las ' + seActualizan.length }}
+        </button>
+        <button *ngIf="paso === 'final' && (estado.actualizacion.actualizadas + estado.actualizacion.sin_cambios) > 0"
+          class="btn btn-primary btn-sm" (click)="descargarZip(actId, estado.actualizacion.nombre)">
+          Descargar ZIP
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== HISTORIAL DE UNA TARIFA ===================== -->
+<div class="modal fade" bsModal #modalHistorial="bs-modal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Historial de actualizaciones · {{ historialNombre }} ({{ historialIdrow }})</h5>
+      </div>
+      <div class="modal-body">
+        <p *ngIf="!historial.length" class="text-muted">Esta tarifa no tiene actualizaciones.</p>
+
+        <div *ngIf="historial.length" class="tabla-scroll tabla-corta">
+          <table class="table table-sm table-bordered table-hover">
+            <thead><tr><th>Fecha</th><th>Actualización</th><th>Usuario</th><th>Resultado</th><th>Motivo</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let h of historial" class="fila-click" [class.table-active]="detalleAct === h" (click)="verActualizacion(h)">
+                <td>{{ h.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td><b>{{ h.nombre }}</b></td>
+                <td>{{ h.usuario }}</td>
+                <td [class.text-danger]="h.estado === 'ERROR' || h.estado === 'EXCLUIDA'">
+                  {{ h.estado === 'ACTUALIZADA' ? 'Actualizada' : h.estado === 'SIN CAMBIOS' ? 'Sin cambios de precio'
+                     : h.estado === 'EXCLUIDA' ? 'Excluida' : h.estado === 'ERROR' ? 'Error' : 'Pendiente' }}
+                </td>
+                <td>{{ h.motivo }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div *ngIf="detalleAct && !detalle && (detalleAct.estado === 'EXCLUIDA' || detalleAct.estado === 'ERROR')" class="alert alert-secondary py-2">
+          En esta actualización la tarifa no se tocó: {{ detalleAct.motivo }}
+        </div>
+
+        <div *ngIf="detalle">
+          <div class="resumen-cifras mt-2">
+            <span>Tela ({{ detalle.tarifa.origen_tela || '-' }}): <b>{{ num(detalle.tarifa.preciom2_ant) }} → {{ num(detalle.tarifa.preciom2_nuevo) }}</b></span>
+            <span>Criterio: <b>{{ txt(detalle.tarifa.criterio_ant) }} → {{ txt(detalle.tarifa.criterio_nuevo) }}</b></span>
+            <span>Montaje €/min: <b>{{ num(detalle.tarifa.preciomontaje_ant) }} → {{ num(detalle.tarifa.preciomontaje_nuevo) }}</b></span>
+            <button class="btn btn-secondary btn-sm ml-auto" (click)="descargarZip(detalleAct.act_id, detalleAct.nombre)">ZIP de esta actualización</button>
+          </div>
+          <div class="avisos mb-2"><div *ngFor="let a of avisos(detalle.tarifa.avisos)">⚠ {{ a }}</div></div>
+
+          <ul class="nav nav-tabs">
+            <li class="nav-item"><a class="nav-link" [class.active]="pestana === 'antigua'" (click)="pestana = 'antigua'">Tabla antigua</a></li>
+            <li class="nav-item"><a class="nav-link" [class.active]="pestana === 'nueva'" (click)="pestana = 'nueva'">Tabla nueva</a></li>
+            <li class="nav-item"><a class="nav-link" [class.active]="pestana === 'articulos'" (click)="pestana = 'articulos'">
+              Artículos que cambiaron ({{ detalle.lineas.length }})</a></li>
+          </ul>
+
+          <div *ngIf="pestana !== 'articulos'" class="tabla-scroll tabla-mapa">
+            <p *ngIf="pestana === 'antigua' && !detalle.antigua.length" class="text-muted p-2">
+              La tarifa no tenía mapa guardado antes de esta actualización.</p>
+            <table *ngIf="(pestana === 'antigua' ? detalle.antigua : detalle.nueva).length" class="table table-sm table-bordered mapa">
+              <thead>
+                <tr><th>Alto \ Ancho</th><th *ngFor="let c of detalle.columnas">{{ num(c.ancho) }}</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let f of (pestana === 'antigua' ? detalle.antigua : detalle.nueva)">
+                  <th>{{ num(f.c00) }}</th>
+                  <td *ngFor="let c of detalle.columnas" [ngClass]="pestana === 'nueva' ? cambia(f, c.campo) : ''"
+                    [title]="pestana === 'nueva' && detalle.antigua.length ? 'Antes: ' + num(valorAntiguo(f, c.campo)) : ''">
+                    {{ num(f[c.campo]) }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <small *ngIf="pestana === 'nueva' && detalle.antigua.length" class="text-muted">
+              En rojo las casillas que suben y en verde las que bajan respecto a la tabla antigua (pasa el ratón para ver el precio anterior).</small>
+          </div>
+
+          <div *ngIf="pestana === 'articulos'" class="tabla-scroll tabla-mapa">
+            <p *ngIf="!detalle.lineas.length" class="text-muted p-2">Ningún artículo cambió de precio.</p>
+            <table *ngIf="detalle.lineas.length" class="table table-sm table-bordered">
+              <thead><tr><th>Código Solupyme</th><th>Descripción</th><th class="text-right">Precio anterior</th><th class="text-right">Precio nuevo</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let l of detalle.lineas">
+                  <td>{{ l.cod_solupyme }}</td><td>{{ l.descripcion }}</td>
+                  <td class="text-right">{{ num(l.precio_ant) }}</td><td class="text-right">{{ num(l.precio_nuevo) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" (click)="modalHistorial.hide()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>

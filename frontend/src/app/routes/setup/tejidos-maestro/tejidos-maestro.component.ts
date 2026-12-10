@@ -56,6 +56,8 @@ export class TejidosMaestroComponent implements OnInit {
     lamas: any[] = [];
     precioMinuto: number = null;
     precioMinutoEdit: any = null;
+    precioMinutoMontaje: number = null;
+    precioMinutoMontajeEdit: any = null;
     mlLamas: any = {};
 
     constructor(private service: HaruService, private toaster: ToastrService) { }
@@ -99,6 +101,7 @@ export class TejidosMaestroComponent implements OnInit {
             data => {
                 this.lamas = data.lamas || [];
                 this.precioMinuto = data.precio_minuto;
+                this.precioMinutoMontaje = data.precio_minuto_montaje;
                 this.lamas.forEach(l => {
                     if (!('ml_' + l.ancho_mm in this.filtros)) { this.filtros['ml_' + l.ancho_mm] = ''; }
                 });
@@ -333,7 +336,24 @@ export class TejidosMaestroComponent implements OnInit {
 
     openParamsMl() {
         this.precioMinutoEdit = this.precioMinuto;
+        this.precioMinutoMontajeEdit = this.precioMinutoMontaje;
         this.modalParamsMl.show();
+    }
+
+    /* Precio minuto de montaje de las tarifas del generador (actualización múltiple, sqlTarifasActualizacion/01) */
+    guardarPrecioMinutoMontaje() {
+        const valor = this.precioMinutoMontajeEdit;
+        if (valor == null || valor === '' || isNaN(+valor) || +valor < 0) {
+            this.toaster.warning('El precio minuto de montaje tiene que ser un número mayor o igual que 0', this.title);
+            return;
+        }
+        this.service.HTTP_Post('/sm/tejidos_maestro/precio_minuto_montaje', JSON.stringify({ valor })).subscribe(
+            () => {
+                this.toaster.success('Precio minuto de montaje guardado: se aplicará en la próxima actualización múltiple de tarifas', this.title);
+                this.precioMinutoMontaje = +valor;
+            },
+            err => { this.error(err, 'No se ha podido guardar el precio minuto de montaje'); }
+        );
     }
 
     guardarPrecioMinuto() {

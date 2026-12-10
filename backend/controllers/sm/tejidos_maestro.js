@@ -216,12 +216,19 @@ async function ml_config(req, res) {
     const pool = await sql.connect();
     const p = await pool.request().query(`
       select valor, modified from dbo.SOL_TEJIDOS_PARAMETROS where clave = 'PRECIO_MINUTO_MO'`);
+    /* Precio minuto de montaje de las tarifas del generador (sqlTarifasActualizacion/01) */
+    const pm = await pool.request().query(`
+      select valor, modified from dbo.SOL_TEJIDOS_PARAMETROS where clave = 'PRECIO_MINUTO_MONTAJE'`);
     const l = await pool.request().query(`
       select l.ancho_mm, l.tiempo_corte_min, l.ancho_bobina_m, l.alto_bobina_m,
              (select count(*) from dbo.SOL_TEJIDOS_MAESTRO_COSTE_ML c where c.ancho_mm = l.ancho_mm) as tejidos
       from dbo.SOL_TEJIDOS_LAMAS l order by l.ancho_mm`);
     const precio = p.recordset[0] || {};
-    res.status(200).send({ precio_minuto: precio.valor, modificado: precio.modified, lamas: l.recordset });
+    const montaje = pm.recordset[0] || {};
+    res.status(200).send({
+      precio_minuto: precio.valor, modificado: precio.modified, lamas: l.recordset,
+      precio_minuto_montaje: montaje.valor === undefined ? null : montaje.valor, montaje_modificado: montaje.modified
+    });
   } catch (err) {
     errorSql(err, res);
   }
@@ -341,7 +348,27 @@ async function series(req, res) {
   }
 }
 
+/* POST /tejidos_maestro/precio_minuto_montaje { valor } — precio minuto de montaje que la actualización
+   múltiple de tarifas pone en las tarifas del generador (no recalcula nada aquí) */
+async function precio_minuto_montaje(req, res) {
+  const valor = decimal((req.body || {}).valor);
+  if (valor === null || valor < 0) return res.status(400).send({ message: 'El precio minuto de montaje tiene que ser un número mayor o igual que 0' });
+  try {
+    const pool = await sql.connect();
+    const r = await pool.request()
+      .input('valor', sql.Decimal(10, 4), valor)
+      .input('usuario', sql.Int, entero(req.user && req.user.sub))
+      .query(`update dbo.SOL_TEJIDOS_PARAMETROS set valor = @valor, modified = getdate(), usuario = @usuario
+              where clave = 'PRECIO_MINUTO_MONTAJE'`);
+    if (!r.rowsAffected[0]) return res.status(400).send({ message: 'Falta el parámetro PRECIO_MINUTO_MONTAJE (script sqlTarifasActualizacion/01)' });
+    res.status(200).send({ message: 'OK' });
+  } catch (err) {
+    errorSql(err, res);
+  }
+}
+
 module.exports = {
+  precio_minuto_montaje,
   series,
   lista,
   guardar,

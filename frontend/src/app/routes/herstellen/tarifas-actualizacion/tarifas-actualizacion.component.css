@@ -1,0 +1,85 @@
+.resumen-cifras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 8px;
+}
+
+.resumen-cifras > span {
+  margin-right: 18px;
+}
+
+.tabla-scroll {
+  max-height: 340px;
+  overflow: auto;
+  font-size: 12px;
+}
+
+.tabla-corta {
+  max-height: 200px;
+}
+
+.tabla-mapa {
+  max-height: 460px;
+}
+
+.tabla-scroll table {
+  margin-bottom: 4px;
+}
+
+.tabla-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: #eef2f8;
+  z-index: 1;
+}
+
+.mapa th,
+.mapa td {
+  white-space: nowrap;
+  text-align: right;
+  padding: 2px 6px;
+}
+
+.mapa tbody th {
+  position: sticky;
+  left: 0;
+  background: #eef2f8;
+}
+
+.mapa td.sube {
+  background: #fde2e1;
+}
+
+.mapa td.baja {
+  background: #dff3e4;
+}
+
+.cambio {
+  font-weight: bold;
+}
+
+.fila-click {
+  cursor: pointer;
+}
+
+.avisos {
+  font-size: 11px;
+  color: #8a6d3b;
+}
+
+.detalle-lineas {
+  background: #fafafa;
+  padding-left: 30px;
+}
+
+.nav-tabs .nav-link {
+  cursor: pointer;
+}
+
+/* El Bootstrap del proyecto no trae .modal-xl: ancho propio para que quepan las tablas */
+.modal-dialog.modal-xl {
+  max-width: 1200px;
+  width: 95%;
+}

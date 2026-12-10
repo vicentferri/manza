@@ -9,6 +9,7 @@ import { ModalDirective } from 'ngx-bootstrap/modal';
 import { SearchArtikelComponent } from '../../../shared/search-artikel/search-artikel.component';
 import { ExcelService } from '../../../services/excel.service';
 import { environment } from '../../../../environments/environment';
+import { TarifasActualizacionComponent } from '../tarifas-actualizacion/tarifas-actualizacion.component';
 
 @Component({
   selector: 'app-tarifas-simulate-search',
@@ -43,6 +44,7 @@ export class TarifasSimulateSearchComponent implements OnInit {
   @ViewChild('staticModalTiempos', { static: false }) modalTiempos!: ModalDirective;
 
   @ViewChild('SearchArtikel', { static: false }) search!: SearchArtikelComponent;
+  @ViewChild('actualizacion', { static: false }) actualizacion!: TarifasActualizacionComponent;
 
   searchmodel = new SearchType();
   clientesapi: Array<any> = [];
@@ -1678,6 +1680,26 @@ export class TarifasSimulateSearchComponent implements OnInit {
           });
       }
     }
+  }
+
+  /* Actualización múltiple: precios de artículos, tela y montaje de las tarifas seleccionadas,
+     con historial y ZIP (componente tarifas-actualizacion) */
+  AbrirActualizacionMultiple() {
+    const ids = Utils.getSelectedRows(this.mySGrid, "idrow");
+    if (ids.length == 0) {
+      this.toaster.warning("Selecciona las tarifas que quieres actualizar", "Actualización múltiple");
+      return;
+    }
+    this.actualizacion.abrirActualizacion(ids);
+  }
+
+  AbrirHistorialActualizaciones() {
+    const filas = Utils.getSelectedRows(this.mySGrid, "");
+    if (filas.length != 1) {
+      this.toaster.warning("Selecciona una sola tarifa para ver su historial", "Historial");
+      return;
+    }
+    this.actualizacion.abrirHistorial(filas[0].idrow, filas[0].nombre);
   }
 
   onModalAddShown() {
