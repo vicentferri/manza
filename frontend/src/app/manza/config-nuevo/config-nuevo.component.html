@@ -87,12 +87,28 @@
 
 <!-- CONFIGURADOR -->
 <div class="cfg-page" [hidden]="bConfigurador == 1 || bConfigurador == 2 || bConfigurador == 3">
-  <div class="cfg-wrap">
+  <div class="cfg-wrap cfg-wrap-visual">
 
     <!-- La promoción y las pestañas de producto están en la cabecera (rediseño, fase 1) -->
 
     <!-- Productos (se vuelven a crear al cambiar de cliente con "pedir como") -->
     <ng-container *ngIf="mostrarProductos">
+    <!-- Modo visual (rediseño, fase 3): foto de ambiente y documentación a la izquierda; sin ninguna de las dos, a todo el ancho -->
+    <div class="cfg-visual" [class.cfg-visual-con]="conColumnaVisual">
+    <aside class="cfg-lado" *ngIf="conColumnaVisual">
+      <figure class="cfg-foto" *ngIf="fotoActual as f">
+        <img [src]="f.url" [alt]="nombreProducto | translate" />
+        <figcaption *ngIf="f.pie">{{ f.pie }}</figcaption>
+      </figure>
+      <div class="cfg-docs" *ngIf="documentosProducto.length > 0">
+        <h4>{{ "Documentación" | translate }}</h4>
+        <a *ngFor="let d of documentosProducto" class="cfg-doc" [href]="d.url" target="_blank" rel="noopener">
+          <span><i class="fa fa-download"></i> {{ d.etiqueta | translate }}</span><small>PDF</small>
+        </a>
+      </div>
+    </aside>
+    <div class="cfg-panel">
+    <h3 class="cfg-panel-titulo" *ngIf="nombreProducto">{{ nombreProducto | translate }}</h3>
     <!-- Configurador nuevo de accionamientos: solo clientes con el interruptor (SOL_ACC_CLIENTE) -->
     <manza-enrollable-nuevo
       *ngIf="TipoCortina == 1 && productos.prod_1 && accNuevo"
@@ -137,6 +153,8 @@
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
       (onAdd)="AgregarDesdeHijo($event)">
     </manza-honeycomb-nuevo>
+    </div>
+    </div>
     </ng-container>
 
   </div>

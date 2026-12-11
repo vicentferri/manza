@@ -51,6 +51,15 @@
     margin-bottom: 14px;
 }
 
+/* Con la foto a la izquierda el formulario es más estrecho: las columnas pequeñas (col-md-2) partían la etiqueta
+   en dos líneas y desalineaban los campos. Todas a un cuarto de fila, como las demás. */
+@media (min-width: 768px) {
+    .enx .row > .col-md-2 {
+        flex: 0 0 25%;
+        max-width: 25%;
+    }
+}
+
 .enx .form-control,
 .enx select.form-control:not([size]):not([multiple]) {
     height: 44px;

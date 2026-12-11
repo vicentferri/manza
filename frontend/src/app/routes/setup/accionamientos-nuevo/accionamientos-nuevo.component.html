@@ -721,6 +721,15 @@
                     <app-acc-suplementos-resumen producto="pj" [nombresListas]="nombresListas"></app-acc-suplementos-resumen>
                 </ng-container>
 
+                <!-- FOTO DE AMBIENTE (todos los productos nuevos; sqlFotosAmbiente/01): la del configurador nuevo -->
+                <ng-container *ngIf="seccion === 'foto'">
+                    <div class="row">
+                        <div class="col-xl-8 col-lg-10">
+                            <app-acc-foto-ambiente [producto]="producto"></app-acc-foto-ambiente>
+                        </div>
+                    </div>
+                </ng-container>
+
                 <!-- IMPRESIÓN DIGITAL (todos los productos; sqlImpresion/01): importe fijo por cortina y tejidos aptos -->
                 <ng-container *ngIf="seccion === 'impresion'">
                     <div class="row">

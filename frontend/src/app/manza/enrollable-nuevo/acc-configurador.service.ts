@@ -129,4 +129,14 @@ export class AccConfiguradorService {
         const ref = encodeURIComponent(referencia || '-');
         return this.http.post<any>(this.url + '/presupuesto/' + cliente + '/' + ref, lineas);
     }
+
+    /* Fotos de ambiente de los productos (sqlFotosAmbiente/01): [{ tipo, version, pie, pie_pt }], sin sesión */
+    fotosProductos(): Observable<any[]> {
+        return this.http.get<any[]>(environment.host_ip + '/api/sm/productos_fotos/todas');
+    }
+
+    /* URL de la foto de ambiente de un producto; la versión evita que la caché sirva una vieja */
+    urlFotoProducto(tipo: number, version: number): string {
+        return environment.host_ip + '/api/sm/productos_fotos/imagen/' + tipo + '?v=' + version;
+    }
 }

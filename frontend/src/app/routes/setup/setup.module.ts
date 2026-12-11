@@ -36,6 +36,7 @@ import { AccRelacionComponent } from './accionamientos-nuevo/acc-relacion.compon
 import { AccMotoresSistemaComponent } from './accionamientos-nuevo/acc-motores-sistema.component';
 import { AccSuplementosComponent } from './accionamientos-nuevo/acc-suplementos.component';
 import { AccSuplementosResumenComponent } from './accionamientos-nuevo/acc-suplementos-resumen.component';
+import { AccFotoAmbienteComponent } from './accionamientos-nuevo/acc-foto-ambiente.component';
 import { AccTejidosComponent } from './accionamientos-nuevo/acc-tejidos.component';
 import { AccVerTarifaComponent } from './accionamientos-nuevo/acc-ver-tarifa.component';
 import { AccPjTarifaRielComponent } from './accionamientos-nuevo/acc-pj-tarifa-riel.component';
@@ -97,7 +98,7 @@ const routes: Routes = [
         PromocionesMonitorComponent, IncrementosGenericosComponent,
         TejidosColoresComponent, TejidosComponent, TejidosMaestroComponent, TejidosImagenesComponent, ImpresionDigitalComponent,
         AccionamientosNuevoComponent, AccTablaComponent, AccRelacionComponent, AccMotoresSistemaComponent,
-        AccSuplementosComponent, AccSuplementosResumenComponent, AccTejidosComponent, AccVerTarifaComponent, AccImpresionComponent,
+        AccSuplementosComponent, AccSuplementosResumenComponent, AccFotoAmbienteComponent, AccTejidosComponent, AccVerTarifaComponent, AccImpresionComponent,
         AccPjTarifaRielComponent, HoneycombAdminDataComponent, HoneycombAdminImagesComponent, SafeUrlPipe,
         AccPerfilesComponent, AccPerfilListaComponent, AccPerfilTejidosComponent
     ],

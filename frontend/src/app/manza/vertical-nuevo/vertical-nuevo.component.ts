@@ -4,7 +4,7 @@ import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
-import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, DocumentoPerfil, documentosDe } from '../config/perfil-configurador.service';
+import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO } from '../config/perfil-configurador.service';
 
 /*
  * Vertical con las listas de la pantalla Productos (SOL_ACC_VER_*, C:\dev\prod\sqlVertical). Solo lo pinta
@@ -94,7 +94,6 @@ export class VerticalNuevoComponent implements OnChanges {
 
    /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (Ver cotas, COMPONENTES) */
    perfilCfg: PerfilConfigurador = PERFIL_VACIO;
-   get documentos(): DocumentoPerfil[] { return documentosDe(this.perfilCfg, 3); }
 
    constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService,
       private perfilConfigurador: PerfilConfiguradorService) { }

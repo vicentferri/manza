@@ -78,6 +78,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'tejidos', paso: '', label: 'Tejidos', ayuda: 'Los que ofrece cada sistema', icono: 'fa-th' },
         { id: 'impresion', paso: '', label: 'Impresión digital', ayuda: 'Importe fijo por cortina y tejidos aptos', icono: 'fa-picture-o' },
         { id: 'listas', paso: '', label: 'Listas de opciones', ayuda: 'Sistemas, piezas, colores, mandos...', icono: 'fa-list' },
+        { id: 'foto', paso: '', label: 'Foto de ambiente', ayuda: 'La del configurador nuevo', icono: 'fa-camera' },
         { id: 'suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
 
@@ -88,6 +89,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'mini_guias', paso: '3', label: 'Guía', ayuda: 'Guías y los colores de cada una', icono: '' },
         { id: 'mini_tejidos', paso: '4', label: 'Tejido', ayuda: 'Los que ofrece el Solar Mini', icono: '' },
         { id: 'impresion', paso: '', label: 'Impresión digital', ayuda: 'Importe fijo por cortina y tejidos aptos', icono: 'fa-picture-o' },
+        { id: 'foto', paso: '', label: 'Foto de ambiente', ayuda: 'La del configurador nuevo', icono: 'fa-camera' },
         { id: 'mini_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
 
@@ -101,6 +103,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'zip_lacados', paso: '', label: 'Colores RAL', ayuda: 'Del cajón, en todos los modelos', icono: 'fa-paint-brush' },
         { id: 'impresion', paso: '', label: 'Impresión digital', ayuda: 'Importe fijo por cortina y tejidos aptos', icono: 'fa-picture-o' },
         { id: 'zip_listas', paso: '', label: 'Listas de opciones', ayuda: 'Soportes, salidas, colores, mandos', icono: 'fa-list' },
+        { id: 'foto', paso: '', label: 'Foto de ambiente', ayuda: 'La del configurador nuevo', icono: 'fa-camera' },
         { id: 'zip_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
 
@@ -112,6 +115,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'impresion', paso: '', label: 'Impresión digital', ayuda: 'Importe fijo por cortina y tejidos aptos', icono: 'fa-picture-o' },
         { id: 'ver_tarifa', paso: '', label: 'Tarifa', ayuda: 'Mecanismo por ancho y tejido por metro de lama', icono: 'fa-table' },
         { id: 'ver_modalidades', paso: '', label: 'Modalidades', ayuda: 'Nombres y suplementos', icono: 'fa-list' },
+        { id: 'foto', paso: '', label: 'Foto de ambiente', ayuda: 'La del configurador nuevo', icono: 'fa-camera' },
         { id: 'ver_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
 
@@ -122,6 +126,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'pj_tejidos', paso: '3', label: 'Tejido', ayuda: 'Los que ofrece el panel japonés', icono: '' },
         { id: 'impresion', paso: '', label: 'Impresión digital', ayuda: 'Importe fijo por cortina y tejidos aptos', icono: 'fa-picture-o' },
         { id: 'pj_tarifa_riel', paso: '', label: 'Tarifa del riel', ayuda: 'Solo riel: por vías y ancho', icono: 'fa-table' },
+        { id: 'foto', paso: '', label: 'Foto de ambiente', ayuda: 'La del configurador nuevo', icono: 'fa-camera' },
         { id: 'pj_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
 
@@ -130,6 +135,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'hcn_perfil', paso: '1', label: 'Color de perfil', ayuda: 'Los que deciden las reglas de fabricación', icono: '' },
         { id: 'hcn_accionamiento', paso: '2', label: 'Accionamiento', ayuda: 'Manual, con varilla...', icono: '' },
         { id: 'hcn_tejidos', paso: '3', label: 'Tejido', ayuda: 'Los que ofrece la HoneyComb', icono: '' },
+        { id: 'foto', paso: '', label: 'Foto de ambiente', ayuda: 'La del configurador nuevo', icono: 'fa-camera' },
         { id: 'hcn_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
     /* Listas de la HoneyComb nueva (claves de CATALOGOS del backend) */

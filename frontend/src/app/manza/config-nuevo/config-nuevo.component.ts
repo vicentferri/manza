@@ -17,7 +17,7 @@ import { JaponesNuevoComponent } from '../japones-nuevo/japones-nuevo.component'
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import {
   PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, ProductoPerfil, DocumentoPerfil,
-  productoDe, motorNuevo
+  productoDe, motorNuevo, documentosDe
 } from '../config/perfil-configurador.service';
 import { PedirComo } from '../pedir-como/pedir-como.component';
 import { ImpresionDocumentoComponent } from '../../shared/impresion-documento/impresion-documento.component';
@@ -134,6 +134,45 @@ export class ConfigNuevoComponent implements OnInit {
 
   /* Promoción cerrada con el aspa (hasta recargar la página) */
   promoCerrada = false;
+
+  /* ---------- Columna izquierda: foto de ambiente y documentación (rediseño, fase 3) ---------- */
+
+  /* Fotos de ambiente por tipo de producto (sqlFotosAmbiente/01), se suben en Configuración → Productos */
+  fotosProducto: { [tipo: number]: { version: number; pie: string; pie_pt: string } } = {};
+
+  private cargarFotosProducto(): void {
+    this.accConfigurador.fotosProductos().subscribe(
+      lista => {
+        const fotos = {};
+        (lista || []).forEach(f => { fotos[f.tipo] = f; });
+        this.fotosProducto = fotos;
+      },
+      () => { this.fotosProducto = {}; }
+    );
+  }
+
+  get fotoActual(): { url: string; pie: string } | null {
+    const f = this.fotosProducto[this.TipoCortina];
+    if (!f) { return null; }
+    const pie = String(this.Idioma).toLowerCase() === 'pt' ? (f.pie_pt || f.pie) : f.pie;
+    return { url: this.accConfigurador.urlFotoProducto(this.TipoCortina, f.version), pie: pie || '' };
+  }
+
+  /* Documentos del perfil para el producto elegido (Cotas, Componentes, Instrucciones...) */
+  get documentosProducto(): DocumentoPerfil[] {
+    return documentosDe(this.perfilCfg, this.TipoCortina);
+  }
+
+  /* Con foto o con documentos sale la columna izquierda; si no, el formulario ocupa todo el ancho */
+  get conColumnaVisual(): boolean {
+    return !!this.fotoActual || this.documentosProducto.length > 0;
+  }
+
+  /* Nombre del producto elegido, el del perfil (Solar Mini o Compac según el cliente) */
+  get nombreProducto(): string {
+    const p = this.productosVisibles.find(x => x.tipo == this.TipoCortina);
+    return p ? p.nombre : '';
+  }
 
   /* Documentos de la barra superior (p. ej. la tarifa en PDF de Leroy) */
   get documentosBarra(): DocumentoPerfil[] {
@@ -303,6 +342,7 @@ export class ConfigNuevoComponent implements OnInit {
     this.Logged = this.CheckIfLogged();
     this.restaurarComo();
     this.cargarPerfil();
+    this.cargarFotosProducto();
   }
 
   /* ---------- Pedir como cliente ---------- */

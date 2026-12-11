@@ -1,11 +1,4 @@
 <div class="enx">
-   <!-- Fichas en PDF del perfil (Ver cotas, COMPONENTES), como en el cajón de siempre -->
-   <div class="d-flex flex-wrap mb-2" style="gap: 8px" *ngIf="documentos.length > 0">
-      <a *ngFor="let d of documentos" class="btn btn-sm btn-outline-primary" [href]="d.url" target="_blank" rel="noopener">
-         <i *ngIf="d.icono" [class]="d.icono"></i> {{ d.etiqueta | translate }}
-      </a>
-   </div>
-
    <div *ngIf="cargando" class="text-muted small mb-2"><i class="fa fa-spinner fa-spin"></i> Cargando opciones...</div>
    <div *ngIf="!cargando && !opc" class="enx-error mb-2">No se han podido cargar las opciones del Cajón ZIP.</div>
 

@@ -78,6 +78,115 @@ $cfg-mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
     padding: 0 24px;
   }
 
+  // ---------- Modo visual (rediseño, fase 3): foto y documentación a la izquierda ----------
+  .cfg-wrap.cfg-wrap-visual { max-width: 1440px; padding-top: 20px; padding-bottom: 48px; }
+
+  .cfg-visual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+
+    &.cfg-visual-con { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  }
+
+  .cfg-lado {
+    position: sticky;
+    top: calc(var(--cfg-alto-top) + 56px);
+    display: grid;
+    gap: 14px;
+  }
+
+  .cfg-foto {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid $cfg-borde;
+    border-radius: 16px;
+    background: #fff;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 70vh;
+      object-fit: cover;
+    }
+
+    figcaption {
+      padding: 8px 14px 10px;
+      color: $cfg-texto-suave;
+      font-size: 12px;
+    }
+  }
+
+  .cfg-docs {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid $cfg-borde;
+    border-radius: 14px;
+    background: #fff;
+
+    h4 {
+      margin: 0 0 2px;
+      color: $cfg-texto-suave;
+      font-size: 14px;
+      font-weight: 500;
+    }
+  }
+
+  a.cfg-doc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1.5px solid $cfg-borde;
+    border-radius: 9px;
+    color: $cfg-texto;
+    font-weight: 500;
+    text-decoration: none;
+
+    i { margin-right: 4px; }
+
+    small {
+      color: $cfg-texto-suave;
+      font-family: $cfg-mono;
+    }
+
+    &:hover {
+      border-color: $cfg-azul;
+      color: $cfg-azul;
+    }
+  }
+
+  .cfg-panel {
+    min-width: 0;
+    padding: 22px 24px 10px;
+    border: 1px solid $cfg-borde;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .cfg-panel-titulo {
+    margin: 0 0 4px;
+    color: $cfg-texto;
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  @media (max-width: 900px) {
+    .cfg-visual.cfg-visual-con { grid-template-columns: minmax(0, 1fr); }
+    .cfg-lado { position: static; }
+    .cfg-foto img { max-height: 220px; }
+  }
+
+  @media (max-width: 760px) {
+    .cfg-wrap.cfg-wrap-visual { padding-top: 12px; }
+    .cfg-panel { padding: 16px 14px 6px; }
+  }
+
   .cfg-mono {
     font-family: $cfg-mono;
     font-variant-numeric: tabular-nums;
