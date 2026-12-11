@@ -1,8 +1,4 @@
 <div class="enx">
-   <div class="enx-aviso" *ngIf="!conRejilla">
-      <i class="fa fa-flask"></i>
-      Configurador nuevo del Cajón ZIP: las opciones salen de Configuración → Productos → Cajón ZIP.
-   </div>
    <!-- Fichas en PDF del perfil (Ver cotas, COMPONENTES), como en el cajón de siempre -->
    <div class="d-flex flex-wrap mb-2" style="gap: 8px" *ngIf="documentos.length > 0">
       <a *ngFor="let d of documentos" class="btn btn-sm btn-outline-primary" [href]="d.url" target="_blank" rel="noopener">
@@ -16,7 +12,7 @@
    <ng-container *ngIf="opc">
       <!-- 1. MODELO DE CAJÓN -->
       <div class="enx-seccion">
-         <div class="enx-titulo">1. Cajón</div>
+         <div class="enx-titulo">Cajón</div>
          <div *ngIf="modelosCajon.length === 0" class="enx-error mb-2">
             No hay modelos de cajón visibles. Dé de alta alguno en Configuración → Productos → Cajón ZIP.
          </div>
@@ -80,7 +76,7 @@
 
       <!-- 2. TEJIDO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">2. Tejido</div>
+         <div class="enx-titulo">Tejido</div>
          <div *ngIf="tejidosDisponibles.length === 0" class="enx-error mb-2">
             No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para el Cajón ZIP. Márquelos en Configuración → Productos → Cajón ZIP → Tejido.
          </div>
@@ -132,7 +128,7 @@
 
       <!-- 3. MOTOR -->
       <div class="enx-seccion">
-         <div class="enx-titulo">3. Motor</div>
+         <div class="enx-titulo">Motor</div>
          <div *ngIf="modeloCajon && tiposMotor.length === 0" class="enx-error mb-2">
             Este modelo de cajón no tiene motores. Márquelos en Configuración → Productos → Cajón ZIP → Modelo de cajón.
          </div>
@@ -170,7 +166,7 @@
 
       <!-- 4. GUÍA Y CONTRAPESO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">4. Guía y contrapeso</div>
+         <div class="enx-titulo">Guía y contrapeso</div>
          <div *ngIf="modeloCajon && guias.length === 0" class="text-muted small mb-2">Este modelo de cajón no tiene guías.</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
@@ -212,7 +208,7 @@
 
       <!-- 5. MEDIDAS -->
       <div class="enx-seccion">
-         <div class="enx-titulo">5. Medidas</div>
+         <div class="enx-titulo">Medidas</div>
          <div class="row">
             <div class="col-md-2 col-6 form-group">
                <label>{{ "ANCHO" | translate }} (cm)</label>

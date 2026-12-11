@@ -1,70 +1,280 @@
+/*
+ * Formularios de los productos del configurador nuevo (enrollable, Solar Mini, Cajón ZIP,
+ * panel japonés, vertical y HoneyComb comparten este fichero). Aspecto de la maqueta v4
+ * (aspecto-nuevo/outputs/solarmanes-configurador-v4.html). Encapsulado: no sale de estos
+ * componentes, así que el configurador antiguo no lo ve.
+ *
+ * Paleta (la misma que config-nuevo.component.scss):
+ *   azul #1476a4 · azul oscuro #075c8f · azul suave #e2eff5 · texto #172b3a
+ *   texto suave #4d6272 · borde #cbd9e3 · rojo #c0392b · ámbar #f5a300
+ */
+
 .enx {
-    padding: 8px 15px;
+    padding: 16px 0 8px;
+    color: #172b3a;
 }
 
-.enx-aviso {
-    padding: 6px 10px;
-    margin-bottom: 12px;
-    border-left: 3px solid #f8cb00;
-    background-color: #fff8e1;
-    color: #6d5b00;
-    font-size: 13px;
-}
+/* ---------- Secciones (tarjetas) ---------- */
 
 .enx-seccion {
-    border: 1px solid #e4e7ea;
-    border-radius: 4px;
-    padding: 10px 12px 2px;
     margin-bottom: 12px;
-    background-color: #fff;
+    padding: 0 14px 4px;
+    border: 1px solid #cbdce6;
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
 }
 
 .enx-titulo {
-    font-weight: 600;
-    color: #36a9e1;
-    margin-bottom: 8px;
+    margin: 0 -14px 14px;
+    padding: 10px 14px;
+    border-left: 4px solid #1476a4;
+    border-bottom: 1px solid #d6e5ee;
+    background: #e2eff5;
+    color: #164e6b;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
 }
+
+/* ---------- Campos ---------- */
 
 .enx-seccion label {
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 2px;
+    margin-bottom: 6px;
+    color: #172b3a;
+    font-size: 14px;
+    font-weight: 500;
 }
 
+.enx-seccion .form-group {
+    margin-bottom: 14px;
+}
+
+.enx .form-control,
+.enx select.form-control:not([size]):not([multiple]) {
+    height: 44px;
+    padding: 0 12px;
+    border: 1.5px solid #cbd9e3;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #172b3a;
+    font-size: 14px;
+    box-shadow: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.enx textarea.form-control {
+    height: auto;
+    min-height: 44px;
+    padding: 10px 12px;
+}
+
+.enx .form-control:focus {
+    border-color: #1476a4;
+    box-shadow: 0 0 0 3px rgba(20, 118, 164, .15);
+    outline: none;
+}
+
+.enx .form-control:disabled,
+.enx .form-control[readonly] {
+    background-color: #f4f8fa;
+    color: #4d6272;
+}
+
+/* Cifras (medidas, cantidades, longitudes) en letra monoespaciada */
+.enx input[type="number"].form-control {
+    font-family: 'DM Mono', ui-monospace, monospace;
+    font-size: 15px;
+}
+
+/* Buscador de tejido: caja con icono delante */
+.enx .input-group .input-group-text {
+    height: 44px;
+    border: 1.5px solid #cbd9e3;
+    border-right: 0;
+    border-radius: 8px 0 0 8px;
+    background: #f4f8fa;
+    color: #4d6272;
+}
+
+.enx .input-group > .form-control {
+    border-radius: 0 8px 8px 0;
+}
+
+/* ---------- Notas, avisos y errores ---------- */
+
 .enx-nota {
-    color: #8a939b;
-    font-size: 11px;
+    color: #4d6272;
+    font-size: 13px;
     font-weight: normal;
 }
 
-.enx-total-importe {
-    font-size: 18px;
-    font-weight: 700;
-    color: #2f353a;
-}
-
-.enx-desglose td {
-    font-size: 12px;
-    padding: 3px 6px;
-}
-
-.enx-desglose-total td {
-    font-weight: 600;
-    border-top: 2px solid #c8ced3;
+.enx-aviso {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border-left: 4px solid #f5a300;
+    border-radius: 6px;
+    background: #fdf0d2;
+    color: #6b4a00;
+    font-size: 13px;
 }
 
 .enx-error {
-    color: #f86c6b;
-    font-size: 12px;
+    color: #c0392b;
+    font-size: 13px;
 }
 
-/* Cajón ZIP: muestra del color (hex) junto a la etiqueta */
+/* Dato calculado o lista de una sola opción: se enseña, no se edita */
+.enx .enx-fijo,
+.enx .form-control.enx-fijo {
+    background: #f4f8fa;
+    color: #172b3a;
+    cursor: default;
+}
+
+/* Muestra del color (hex) junto a la etiqueta */
 .enx-muestra {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-left: 4px;
-  vertical-align: -1px;
-  border: 1px solid rgba(0, 0, 0, .25);
-  border-radius: 2px;
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-left: 6px;
+    vertical-align: -2px;
+    border: 1px solid rgba(23, 43, 58, .25);
+    border-radius: 4px;
+}
+
+/* ---------- Botones ---------- */
+
+.enx .btn {
+    border-radius: 8px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+/* Fichas en PDF del perfil (cotas, componentes) */
+.enx a.btn-outline-primary {
+    border: 1.5px solid #1476a4;
+    color: #075c8f;
+    background: #fff;
+    font-size: 12px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.enx a.btn-outline-primary:hover {
+    background: #e2eff5;
+}
+
+/* Opciones a elegir (T1/T2, tipo de pedido, color o RAL...): selector segmentado */
+.enx .btn-group {
+    padding: 3px;
+    border: 1.5px solid #cbd9e3;
+    border-radius: 10px;
+    background: #f4f8fa;
+}
+
+/* Selector suelto (no dentro de una columna con margen) */
+.enx .enx-seccion > .btn-group {
+    margin-bottom: 14px;
+}
+
+.enx .btn-group > .btn {
+    height: 36px;
+    margin: 0;
+    border: 0;
+    border-radius: 7px !important;
+    font-size: 13px;
+    letter-spacing: .03em;
+}
+
+.enx .btn-group > .btn-outline-primary {
+    background: transparent;
+    color: #4d6272;
+}
+
+.enx .btn-group > .btn-outline-primary:hover {
+    background: #e2eff5;
+    color: #075c8f;
+}
+
+.enx .btn-group > .btn-primary {
+    background: #075c8f;
+    color: #fff;
+}
+
+/* Calcular precio: botón de borde */
+.enx .btn-primary.btn-block {
+    height: 44px;
+    border: 1.5px solid #075c8f;
+    background: #fff;
+    color: #075c8f;
+    font-size: 13px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+}
+
+.enx .btn-primary.btn-block:hover:not(:disabled) {
+    background: #e2eff5;
+}
+
+.enx .btn-primary.btn-block:disabled {
+    border-color: #cbd9e3;
+    color: #8aa0b0;
+    opacity: 1;
+}
+
+/* Agregar: botón principal */
+.enx .btn-success {
+    min-width: 170px;
+    height: 52px;
+    padding: 0 22px;
+    border: 0;
+    background: #075c8f;
+    color: #fff;
+    font-size: 14px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.enx .btn-success:hover:not(:disabled) {
+    background: #084d76;
+}
+
+.enx .btn-success:disabled {
+    background: #cbd9e3;
+    color: #fff;
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+/* ---------- Precio ---------- */
+
+.enx-total-importe {
+    color: #172b3a;
+    font-family: 'DM Mono', ui-monospace, monospace;
+    font-size: 36px;
+    font-weight: 500;
+    line-height: 1.1;
+}
+
+.enx .enx-desglose {
+    margin-top: 4px;
+    border-top: 1px solid #cbd9e3;
+}
+
+.enx .enx-desglose td {
+    padding: 6px 8px;
+    border-top: 0;
+    border-bottom: 1px solid #e3ecf1;
+    font-size: 13px;
+}
+
+.enx .enx-desglose td.text-right {
+    font-family: 'DM Mono', ui-monospace, monospace;
+}
+
+.enx .enx-desglose-total td {
+    border-top: 2px solid #cbd9e3;
+    font-weight: 700;
 }

@@ -1,8 +1,4 @@
 <div class="enx">
-   <div class="enx-aviso" *ngIf="!conRejilla">
-      <i class="fa fa-flask"></i>
-      Configurador nuevo del Solar Mini: las opciones salen de Configuración → Productos → Solar Mini.
-   </div>
    <!-- Fichas en PDF del perfil (Ver cotas, COMPONENTES), como en el Compac de siempre -->
    <div class="d-flex flex-wrap mb-2" style="gap: 8px" *ngIf="documentos.length > 0">
       <a *ngFor="let d of documentos" class="btn btn-sm btn-outline-primary" [href]="d.url" target="_blank" rel="noopener">
@@ -16,7 +12,7 @@
    <ng-container *ngIf="opc">
       <!-- JUNQUILLO Y MEDIDAS -->
       <div class="enx-seccion">
-         <div class="enx-titulo">1. Junquillo y medidas</div>
+         <div class="enx-titulo">Junquillo y medidas</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
                <label>{{ "TIPO DE JUNQUILLO" | translate }}</label>
@@ -59,7 +55,7 @@
 
       <!-- PERFILERÍA -->
       <div class="enx-seccion">
-         <div class="enx-titulo">2. Perfilería</div>
+         <div class="enx-titulo">Perfilería</div>
          <div *ngIf="!hayPerfil" class="text-muted small mb-2">No hay colores de perfilería visibles.</div>
          <div class="row" *ngIf="hayPerfil">
             <div class="col-md-3 col-6 form-group">
@@ -89,7 +85,7 @@
 
       <!-- ACCIONAMIENTO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">3. Accionamiento</div>
+         <div class="enx-titulo">Accionamiento</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
                <label>{{ "COLORCADENA" | translate }}</label>
@@ -121,7 +117,7 @@
 
       <!-- GUÍA (sqlSolarMini/14): solo si hay guías visibles; entonces es obligatoria, y su color si la guía tiene colores -->
       <div class="enx-seccion" *ngIf="guias.length > 0">
-         <div class="enx-titulo">4. Guía</div>
+         <div class="enx-titulo">Guía</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
                <label>Guía</label>
@@ -142,7 +138,7 @@
 
       <!-- TEJIDO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">{{ guias.length > 0 ? 5 : 4 }}. Tejido</div>
+         <div class="enx-titulo">Tejido</div>
          <div *ngIf="tejidosDisponibles.length === 0" class="enx-error mb-2">
             No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para el Solar Mini. Márquelos en Configuración → Productos → Solar Mini → Tejido.
          </div>

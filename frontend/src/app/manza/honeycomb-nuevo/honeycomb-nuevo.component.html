@@ -1,16 +1,11 @@
 <div class="enx">
-   <div class="enx-aviso">
-      <i class="fa fa-flask"></i>
-      Configurador nuevo de la HoneyComb: las opciones salen de Configuración → Productos → HoneyComb.
-   </div>
-
    <div *ngIf="cargando" class="text-muted small mb-2"><i class="fa fa-spinner fa-spin"></i> Cargando opciones...</div>
    <div *ngIf="!cargando && !opc" class="enx-error mb-2">No se han podido cargar las opciones de la HoneyComb.</div>
 
    <ng-container *ngIf="opc">
       <!-- MEDIDAS -->
       <div class="enx-seccion">
-         <div class="enx-titulo">1. Medidas</div>
+         <div class="enx-titulo">Medidas</div>
          <div class="row">
             <div class="col-md-2 col-6 form-group">
                <label>{{ "ANCHO" | translate }} (cm)</label>
@@ -33,7 +28,7 @@
 
       <!-- TEJIDO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">2. Tejido</div>
+         <div class="enx-titulo">Tejido</div>
          <div *ngIf="tejidos.length === 0" class="enx-error mb-2">
             No hay tejidos disponibles para la HoneyComb. Márquelos en Configuración → Productos → HoneyComb → Tejido.
          </div>
@@ -58,7 +53,7 @@
 
       <!-- PERFIL Y ACCIONAMIENTO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">3. Perfil y accionamiento</div>
+         <div class="enx-titulo">Perfil y accionamiento</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
                <label>{{ "COLOR_PERFIL" | translate }}</label>

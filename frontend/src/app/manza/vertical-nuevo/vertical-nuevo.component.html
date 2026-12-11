@@ -1,8 +1,4 @@
 <div class="enx">
-   <div class="enx-aviso" *ngIf="!conRejilla">
-      <i class="fa fa-flask"></i>
-      Configurador nuevo del Vertical: las opciones salen de Configuración → Productos → Vertical.
-   </div>
    <!-- Fichas en PDF del perfil (Ver cotas, COMPONENTES), como en el vertical de siempre -->
    <div class="d-flex flex-wrap mb-2" style="gap: 8px" *ngIf="documentos.length > 0">
       <a *ngFor="let d of documentos" class="btn btn-sm btn-outline-primary" [href]="d.url" target="_blank" rel="noopener">
@@ -16,7 +12,7 @@
    <ng-container *ngIf="opc">
       <!-- 1. TIPO Y MODALIDAD -->
       <div class="enx-seccion">
-         <div class="enx-titulo">1. Tipo de vertical</div>
+         <div class="enx-titulo">Tipo de vertical</div>
          <div *ngIf="tipos.length === 0" class="enx-error mb-2">
             No hay tipos de vertical visibles. Revíselos en Configuración → Productos → Vertical.
          </div>
@@ -45,7 +41,7 @@
       <ng-container *ngIf="modalidad">
          <!-- 2. MEDIDAS -->
          <div class="enx-seccion">
-            <div class="enx-titulo">2. Medidas</div>
+            <div class="enx-titulo">Medidas</div>
             <div class="row">
                <div class="col-md-2 col-6 form-group" *ngIf="conAncho">
                   <label>{{ esInclinada ? 'Espacio a cubrir' : ("ANCHO" | translate) }} (cm)</label>
@@ -71,7 +67,7 @@
 
          <!-- 3. LAMA Y MECANISMO -->
          <div class="enx-seccion" *ngIf="conTejido || conMecanismo">
-            <div class="enx-titulo">3. {{ conMecanismo ? 'Mecanismo' : 'Lama' }}</div>
+            <div class="enx-titulo">{{ conMecanismo ? 'Mecanismo' : 'Lama' }}</div>
             <div class="row">
                <div class="col-md-3 col-6 form-group" *ngIf="conLama && anchosLama.length !== 1">
                   <label>Ancho de lama</label>
@@ -127,7 +123,7 @@
 
          <!-- 4. TEJIDO -->
          <div class="enx-seccion" *ngIf="conTejido">
-            <div class="enx-titulo">4. Tejido</div>
+            <div class="enx-titulo">Tejido</div>
             <div *ngIf="tejidosDisponibles.length === 0" class="enx-error mb-2">
                No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para este tipo de vertical. Márquelos en Configuración → Productos → Vertical → Tejido.
             </div>
