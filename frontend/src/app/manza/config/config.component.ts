@@ -1332,17 +1332,25 @@ export class ConfigComponent implements OnInit {
     tipo.precios.T6_Cantidad = item.T6_Cantidad || item.cantidad;
     tipo.precios.T6_Tejido = Number(item.T6_Tejido) || 0;
     tipo.precios.T6_PVP = Number(item.T6_PVP) || 0;
-    tipo.precios.T6_PVP_C1 = '';
+    /* sqlLeroy/41: el C1 grabado (clientes con rejilla; si no, vacío) y la Ref. 48 del tejido (budget_herunterladen_T6) */
+    tipo.precios.T6_Tejido_C1 = item.T6_Tejido_C1 || '';
+    tipo.precios.T6_PVP_C1 = item.T6_PVP_C1 || '';
+    tipo.codigoprov = item.codigoprov || '';
+    /* sqlLeroy/41: las líneas de Leroy (acc_tipo_id 3, como el antiguo) guardan los nombres de su perfil en las columnas de
+       siempre; las demás, los de Productos */
+    const leroy = Number(item.acc_tipo_id) === 3;
+    const texto = (propio: string, productos: string) => (leroy && propio ? propio : productos || '');
     (tipo as any).zip = {
-      modelo: item.zip_modelo || '', soporte: item.zip_soporte || '', salida: item.zip_salida || '',
+      modelo: item.zip_modelo || '', soporte: texto(item.cajon_soporte, item.zip_soporte), salida: texto(item.cajon_salida, item.zip_salida),
       /* sqlCajonZip/13: el color del cajón es un color de la lista o un RAL (las líneas antiguas con los dos, como estaban) */
       colorCajon: item.zip_color_cajon || !item.zip_lacado
-        ? color(item.zip_color_cajon, item.zip_color_cajon_ral, item.zip_color_cajon_hex)
+        ? color(texto(item.cajon_color, item.zip_color_cajon), item.zip_color_cajon_ral, item.zip_color_cajon_hex)
         : color('RAL ' + item.zip_lacado, '', item.zip_lacado_hex),
       vista: item.cajon_vista === 'INTERIOR' ? 'Visto desde el interior' : item.cajon_vista === 'EXTERIOR' ? 'Visto desde el exterior' : '',
-      tipoMotor: item.zip_tipo_motor || '', motor: item.zip_motor || '', mando: item.zip_mando || '',
+      tipoMotor: texto(item.acc_marca_text, item.zip_tipo_motor), motor: texto(item.acc_modelo_text, item.zip_motor),
+      mando: texto(item.mando_text, item.zip_mando),
       posicion: item.acc_posicion_text || '', guia: item.zip_guia || '',
-      colorGuia: color(item.zip_color_guia, item.zip_color_guia_ral, item.zip_color_guia_hex),
+      colorGuia: color(texto(item.guia_color, item.zip_color_guia), item.zip_color_guia_ral, item.zip_color_guia_hex),
       contrapeso: item.zip_contrapeso || '',
       colorContrapeso: color(item.zip_color_contrapeso, item.zip_color_contrapeso_ral, item.zip_color_contrapeso_hex),
       lacado: item.zip_color_cajon ? item.zip_lacado || '' : '', criterio: item.zip_criterio || null

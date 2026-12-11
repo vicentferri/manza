@@ -293,6 +293,8 @@ export class CortinaTipo {
         /* Cajón ZIP del configurador nuevo (sqlCajonZip): importe por cortina y total de la línea */
         T6_Cantidad: 1,
         T6_Tejido: 0,
+        /* sqlLeroy/41: C1 de toda la línea (clientes con rejilla, Leroy), como T6_PVP_C1 */
+        T6_Tejido_C1: '',
         T6_PVP: 0,
         T6_PVP_C1: '',
         T6_Fecha_Entrega: '',

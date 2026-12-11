@@ -7,6 +7,8 @@
         <strong>Cajón ZIP</strong>
         <span class="cfg-mono">{{ item.ancho }} × {{ item.alto }} cm</span>
         <span>· {{ zip.modelo }} · {{ item.tej_tipo_text | frase }} · {{ item.tej_color_text | frase }}</span>
+        <!-- sqlLeroy/41: Ref. 48 del tejido (solo la tienen los clientes con códigos, Leroy) -->
+        <span class="cfg-chip cfg-mono" *ngIf="item.codigoprov">{{ item.codigoprov }}</span>
       </div>
       <div class="cfg-linea-sub">
         <span>{{ zip.tipoMotor }} · {{ zip.motor }}</span>
@@ -42,7 +44,7 @@
       <div class="cfg-dato" *ngIf="zip.lacado"><span>Lacado</span><strong>{{ zip.lacado }}</strong></div>
       <div class="cfg-dato cfg-dato-ancho">
         <span>{{ "TEJIDO" | translate }}</span>
-        <strong>{{ item.tej_tipo_text | frase }} · {{ item.tej_color_text | frase }}<span *ngIf="zip.criterio"> · {{ zip.criterio }} cm</span></strong>
+        <strong>{{ item.tej_tipo_text | frase }} · {{ item.tej_color_text | frase }}<span *ngIf="zip.criterio"> · {{ zip.criterio }} cm</span><span class="cfg-mono" *ngIf="item.codigoprov"> ({{ item.codigoprov }})</span></strong>
       </div>
       <div class="cfg-dato"><span>Tipo de motor</span><strong>{{ zip.tipoMotor }}</strong></div>
       <div class="cfg-dato"><span>{{ "MOTOR" | translate }}</span><strong>{{ zip.motor }}</strong></div>

@@ -22,7 +22,8 @@
             <button type="button" [class.activo]="SubTipoCortina == 1" (click)="SubTipo(1)">
               {{ "ENROLLABLE" | translate }}
             </button>
-            <button type="button" [class.activo]="SubTipoCortina == 2" (click)="SubTipo(2)">
+            <!-- sqlLeroy/41: con el Cajón ZIP del perfil en el motor nuevo, el cajón se pide en su producto propio (tipo 6) -->
+            <button type="button" [class.activo]="SubTipoCortina == 2" (click)="SubTipo(2)" *ngIf="!ocultarCajon">
               {{ "CAJON ZIP" | translate }}
             </button>
           </div>

@@ -118,6 +118,7 @@
     <!-- PANEL ENROLLABLE -->
     <manza-enrollable
       *ngIf="TipoCortina == 1 && productos.prod_1 && !accNuevo"
+      [ocultarCajon]="zipNuevo && productos.prod_6"
       [Cliente]="Cliente"
       [codeCentro]="codeCentro"
       [SubCliente]="SubCliente"
