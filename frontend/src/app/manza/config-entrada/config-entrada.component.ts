@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
-import { of } from 'rxjs';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { of, Subscription } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import {
   PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, motorNuevo
 } from '../config/perfil-configurador.service';
+import { ConfigContextoService } from './config-contexto.service';
 
 /*
  * Entrada del configurador (/manza/config). Separación del configurador antiguo y el nuevo (fase 1).
@@ -11,7 +12,7 @@ import {
  *   - algún producto visible con motor NUEVO → contenedor nuevo
  *   - si no, o si el perfil no se puede cargar → contenedor antiguo (config/), que queda congelado
  * Es la misma regla que usa el contenedor antiguo para grabar por el flujo nuevo (flujoNuevo).
- * Fase 1: los dos casos pintan todavía el contenedor de siempre; el nuevo llega en la fase 3.
+ * Contenedores: antiguo = config/config.component (<app-config>); nuevo = config-nuevo (<manza-config-nuevo>).
  */
 
 export type ContenedorConfigurador = 'antiguo' | 'nuevo';
@@ -66,28 +67,41 @@ export function contenedorDe(p: PerfilConfigurador): ContenedorConfigurador {
   template: `
     <ng-container [ngSwitch]="contenedor">
       <app-config *ngSwitchCase="'antiguo'"></app-config>
-      <!-- Fase 3: aquí irá <manza-config-nuevo>. Mientras, el de siempre -->
-      <app-config *ngSwitchCase="'nuevo'"></app-config>
+      <manza-config-nuevo *ngSwitchCase="'nuevo'"></manza-config-nuevo>
     </ng-container>
   `
 })
-export class ConfigEntradaComponent implements OnInit {
+export class ConfigEntradaComponent implements OnInit, OnDestroy {
 
-  /* null mientras se carga el perfil */
+  /* null mientras se carga el perfil al arrancar; después se mantiene el actual hasta tener la nueva decisión */
   contenedor: ContenedorConfigurador | null = null;
 
-  constructor(private perfilConfigurador: PerfilConfiguradorService) { }
+  private avisos: Subscription;
+  private decision: Subscription;
+
+  constructor(
+    private perfilConfigurador: PerfilConfiguradorService,
+    private configContexto: ConfigContextoService
+  ) { }
 
   ngOnInit(): void {
     this.decidir();
+    /* «Pedir como» en cualquiera de los contenedores: el cliente nuevo puede ir con el otro */
+    this.avisos = this.configContexto.clienteCambiado$.subscribe(() => this.decidir());
   }
 
-  /* Vuelve a decidir el contenedor (al arrancar y, desde la fase 2, al cambiar de cliente con "Pedir como") */
+  ngOnDestroy(): void {
+    if (this.avisos) { this.avisos.unsubscribe(); }
+    if (this.decision) { this.decision.unsubscribe(); }
+  }
+
+  /* Decide el contenedor del cliente efectivo (al arrancar y al cambiar de cliente con «Pedir como») */
   decidir(): void {
+    if (this.decision) { this.decision.unsubscribe(); }
     const cliente = clienteEfectivo();
     if (!(parseInt(cliente, 10) > 0)) { this.contenedor = 'antiguo'; return; }
     /* El perfil queda en la caché del servicio: el contenedor no lo vuelve a pedir */
-    this.perfilConfigurador.perfil(cliente).pipe(
+    this.decision = this.perfilConfigurador.perfil(cliente).pipe(
       timeout(ESPERA_PERFIL_MS),
       catchError(() => of(PERFIL_VACIO))
     ).subscribe(p => this.contenedor = contenedorDe(p));

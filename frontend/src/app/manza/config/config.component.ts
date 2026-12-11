@@ -26,6 +26,8 @@ import {
 } from './perfil-configurador.service';
 import { PedirComo } from '../pedir-como/pedir-como.component';
 import { ImpresionDocumentoComponent } from '../../shared/impresion-documento/impresion-documento.component';
+/* Separación del configurador (fase 2): avisa a la entrada al cambiar de cliente con «Pedir como» */
+import { ConfigContextoService } from '../config-entrada/config-contexto.service';
 
 declare var $: any;
 
@@ -250,7 +252,8 @@ export class ConfigComponent implements OnInit {
     private router: Router,
     private translation: TranslationService,
     private accConfigurador: AccConfiguradorService,
-    private perfilConfigurador: PerfilConfiguradorService
+    private perfilConfigurador: PerfilConfiguradorService,
+    private configContexto: ConfigContextoService
   ) {
     this.vRef = vRef;
   }
@@ -302,6 +305,8 @@ export class ConfigComponent implements OnInit {
     /* se vuelven a crear los componentes de producto con el cliente nuevo */
     this.mostrarProductos = false;
     setTimeout(() => this.mostrarProductos = true);
+    /* La entrada vuelve a decidir el contenedor: el cliente elegido puede ir con el otro */
+    this.configContexto.avisarCambioCliente();
   }
 
   /* Cambia cliente, centro, usuario, nombre y casillas de producto (sin recargar nada) */
