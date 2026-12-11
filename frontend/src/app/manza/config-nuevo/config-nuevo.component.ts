@@ -33,14 +33,16 @@ declare var $: any;
  * La entrada (config-entrada) lo elige cuando el perfil del cliente tiene algún producto en NUEVO.
  * Se mantienen la carga de presupuestos (BudgetLoaded) y los previews de las líneas en formato antiguo,
  * que pueden venir de presupuestos guardados antes del cambio de motor.
- * Estilos: de momento los mismos del contenedor antiguo; los suyos llegan en la fase 4 (bajo .cfg-v2).
+ * Estilos (fase 4): los suyos, en config-nuevo.component.scss y todos bajo .cfg-v2, la clase de su propio
+ * elemento (host). ViewEncapsulation.None para que lleguen a los hijos, sin salir de este contenedor.
  */
 @Component({
   selector: 'manza-config-nuevo',
   templateUrl: './config-nuevo.component.html',
-  styleUrls: ['../config/config.component.css', '../config/configurador.scss'],
+  styleUrls: ['./config-nuevo.component.scss'],
   providers: [SMAPIService],
-  encapsulation: ViewEncapsulation.None
+  encapsulation: ViewEncapsulation.None,
+  host: { 'class': 'cfg-v2' }
 })
 export class ConfigNuevoComponent implements OnInit {
 
