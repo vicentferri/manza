@@ -1084,8 +1084,15 @@ function budget_herunterladen_T6(req,res)
  		       "tm.nombre as zip_tipo_motor, mm.nombre as zip_motor, ma.nombre as zip_mando, gu.nombre as zip_guia, " +
  		       "cg.nombre as zip_color_guia, cg.ral as zip_color_guia_ral, cg.hex as zip_color_guia_hex, " +
  		       "co.nombre as zip_contrapeso, ck.nombre as zip_color_contrapeso, ck.ral as zip_color_contrapeso_ral, ck.hex as zip_color_contrapeso_hex, " +
- 		       "la.nombre as zip_lacado, la.hex as zip_lacado_hex, tj.criterio as zip_criterio " +
+ 		       "la.nombre as zip_lacado, la.hex as zip_lacado_hex, tj.criterio as zip_criterio, " +
+ 		       /* sqlLeroy/41: códigos 48 de Leroy (tejido de la 913, motor y mando de su tabla de siempre) con los ids de hoy que
+ 		          guarda el alta. Vacíos en el resto de clientes */
+ 		       "case when t.tej_tipo_id > 0 and t.tej_color_id > 0 then isnull(dbo.AT_Tejido_color_codigoprov_Cliente(t.tej_tipo_id, p.cliente, t.tej_color_id), '') else '' end as codigoprov, " +
+ 		       "case when t.acc_modelo_id > 0 then isnull((select top 1 codigo_48 from SOL_ARTICULOS_ACCIONAMIENTOS_RADIO_TIPO_CLIENTE where modelo = t.acc_modelo_id and cliente = p.cliente), '') else '' end as zip_motor_48, " +
+ 		       "case when t.mando_id > 0 then isnull((select top 1 codigo_48 from SOL_ARTICULOS_ACCIONAMIENTOS_RADIO_TIPO_CLIENTE where id = t.mando_id and cliente = p.cliente order by case when modelo = t.acc_modelo_id then 0 else 1 end), '') else '' end as zip_mando_48 " +
  		       "from SOL_PRESUPUESTOS_COLA_TIPO_6 t " +
+ 		       "join SOL_PRESUPUESTOS_COLA_LINEAS l on l.id = t.idrow " +
+ 		       "join SOL_PRESUPUESTOS_COLA p on p.idrow = l.idrow " +
  		       "left join SOL_ACC_ZIP_MODELO_CAJON mc on mc.id = t.nzip_modelo_cajon_id " +
  		       "left join SOL_ACC_ZIP_SOPORTE so on so.id = t.nzip_soporte_id " +
  		       "left join SOL_ACC_ZIP_POSICION_SALIDA sa on sa.id = t.nzip_posicion_salida_id " +
@@ -1100,7 +1107,7 @@ function budget_herunterladen_T6(req,res)
  		       "left join SOL_ACC_ZIP_LACADO la on la.id = t.nzip_lacado_id " +
  		       "left join SOL_TEJIDOS_MAESTRO tj on tj.idrow = t.nzip_tejido_id " +
  		       "where t.nzip_modelo_cajon_id is not null " +
- 		       "and t.idrow in (select id from SOL_PRESUPUESTOS_COLA_LINEAS where idrow = @idrow) order by t.id",
+ 		       "and l.idrow = @idrow order by t.id",
  		(err, result) => {
  			if (err == null) {
  				res.status(200).send(result.recordset);

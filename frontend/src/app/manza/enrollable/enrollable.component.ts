@@ -31,6 +31,8 @@ export class EnrollableComponent implements OnInit, OnChanges {
    @Input() codeCentro: string = '-1';
    @Input() SubCliente: string = '2';
    @Input() ReferenciaTienda: string = '';
+   /* sqlLeroy/41: el Cajón ZIP del perfil está en el motor nuevo (producto propio, tipo 6): aquí no se ofrece el cajón */
+   @Input() ocultarCajon = false;
 
    /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (cotas, instrucciones de montaje) y si
       se ocultan las guías del Cajón ZIP antiguo (parámetro ocultar_guias_zip_antiguo) */

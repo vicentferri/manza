@@ -930,6 +930,21 @@ async function zip_opciones(req, res) {
     const colPorGuia = agrupar(gCol, 'guia_id', 'color_id');
     const colPorContrapeso = agrupar(cCol, 'contrapeso_id', 'color_id');
 
+    /* sqlLeroy/38-41: rejilla del cliente (Leroy: su tarifa de siempre, sin T1/T2 ni impresión digital). Con rejilla, cada tejido
+       lleva su serie y color de hoy (foto de su pantalla de siempre). Sin los scripts, como antes */
+    const rejillaFilas = await q(`select tejido from dbo.SOL_ACC_TARIFA_REJILLA where cliente = ${cliente} and producto = 6`)
+      .catch(() => []);
+    const tejidosPerfil = s.filtrarTejidos('ZIP', tejidos);
+    if (rejillaFilas.length) {
+      tejidosPerfil.forEach(t => { t.impresion_digital = 0; });
+      const antiguos = await q(`select tejido_maestro, tejido_antiguo, color_antiguo from dbo.CFG_TEJIDO_EQUIVALENCIA
+        where cliente = ${cliente} and producto = 6 and tejido_maestro is not null and origen <> 'EXCLUIDO'
+        order by tejido_maestro, tejido_antiguo, color_antiguo`).catch(() => []);
+      const porMaestro = {};
+      antiguos.forEach(a => { if (!porMaestro[a.tejido_maestro]) porMaestro[a.tejido_maestro] = { tejido: a.tejido_antiguo, color: a.color_antiguo }; });
+      tejidosPerfil.forEach(t => { t.antiguo = porMaestro[t.id] || null; });
+    }
+
     res.status(200).send({
       modelosCajon: modelosCajon.map(m => Object.assign(m, {
         soportes: filtrar(sopPorModelo[m.id], sopA), salidas: filtrar(salPorModelo[m.id], salA),
@@ -946,9 +961,11 @@ async function zip_opciones(req, res) {
       guias: guias.map(g => Object.assign(g, { contrapesos: filtrar(conPorGuia[g.id], conA), colores: filtrar(colPorGuia[g.id], colA) })),
       contrapesos: contrapesos.map(c => Object.assign(c, { colores: filtrar(colPorContrapeso[c.id], colA) })),
       lacados,
-      tejidos: s.filtrarTejidos('ZIP', tejidos),
+      tejidos: tejidosPerfil,
       posiciones,
-      vistas: [{ id: 'EXTERIOR', nombre: 'Visto desde el exterior' }, { id: 'INTERIOR', nombre: 'Visto desde el interior' }]
+      vistas: [{ id: 'EXTERIOR', nombre: 'Visto desde el exterior' }, { id: 'INTERIOR', nombre: 'Visto desde el interior' }],
+      /* sqlLeroy/38-41: el cliente valora con su rejilla (sin elegir T1/T2) */
+      rejilla: rejillaFilas.length > 0
     });
   } catch (err) {
     console.error(err);
@@ -987,19 +1004,67 @@ async function precioLineaZip(pool, cliente, l) {
     .output('mensaje', sql.VarChar(250))
     .output('aviso', sql.VarChar(250));
   [d('base'), d('importe_impresion'), d('suplementos'), d('unitario'), d('total')].forEach(([nombre, tipo]) => request.output(nombre, tipo));
+  /* sqlLeroy/40: C1 y lacado RAL de la rejilla del cliente; sin el script no se piden */
+  const nuevo = await spTiene(pool, 'sp_acc_zip_precio_linea', 'c1_total');
+  if (nuevo) {
+    [d('c1_unitario'), d('c1_total'), d('importe_ral'), d('c1_ral')].forEach(([nombre, tipo]) => request.output(nombre, tipo));
+    request.output('c1', sql.VarChar(25));
+  }
   const r = await request.execute('sp_acc_zip_precio_linea');
   const o = r.output;
   if (r.returnValue !== 0) {
     return { codigo: r.returnValue, mensaje: o.mensaje || 'No se puede calcular el precio', aviso: o.aviso || null };
   }
+  /* sqlLeroy/40: con rejilla del cliente (Leroy) no hay T1/T2: el precio sale de su tarifa de siempre */
+  const conRejilla = nuevo && !TIPOS_TARIFA.includes(l.tipo_tarifa) && o.tarifa !== null;
   return {
     codigo: 0,
     aviso: o.aviso || null,
-    tipo_tarifa: l.tipo_tarifa,
+    tipo_tarifa: conRejilla ? null : l.tipo_tarifa,
     tarifa: o.tarifa,
     base: o.base, impresion: o.importe_impresion, suplementos: o.suplementos, unitario: o.unitario, total: o.total,
-    desglose: (r.recordset || []).map(f => ({ concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe }))
+    /* sqlLeroy/40: C1 (solo perfiles con coeficiente_c1; si no, null) y el lacado RAL (por unidad) */
+    c1: nuevo ? o.c1 || null : null, c1_unitario: nuevo ? o.c1_unitario : null, c1_total: nuevo ? o.c1_total : null,
+    ral: nuevo && Number(o.importe_ral) ? { importe: o.importe_ral, c1: o.c1_ral } : null,
+    desglose: await nombresPerfilDesgloseZip(pool, cliente, n, (r.recordset || []).map(f => ({
+      concepto: f.concepto, elemento: f.elemento, detalle: f.detalle, importe: f.importe, c1: f.c1 === undefined ? null : f.c1
+    })))
   };
+}
+
+/* sqlLeroy/40: el desglose sale del SP con los nombres de Productos: se pasan a los del perfil del cliente, en pantalla y en lo que
+   se graba (como el Solar Mini). Sin nombre propio, el de Productos */
+async function nombresPerfilDesgloseZip(pool, cliente, n, desglose) {
+  try {
+    const s = await surtido.surtidoDeCliente(pool, cliente);
+    const opcion = (catalogo, id, nombre) => {
+      if (!id || !nombre) return nombre;
+      const r = s.filtrarOpciones(catalogo, [{ id, nombre }]);
+      return r.length ? r[0].nombre : nombre;
+    };
+    const porConcepto = {
+      'Modelo de cajón': ['zip_modelos_cajon', 'modelo_cajon'], 'Soporte': ['zip_soportes', 'soporte'],
+      'Posición de salida': ['zip_posiciones_salida', 'posicion_salida'], 'Color del cajón': ['zip_colores', 'color_cajon'],
+      'Tipo de motor': ['zip_tipos_motor', 'tipo_motor'], 'Motor': ['zip_modelos_motor', 'modelo_motor'],
+      'Mando': ['zip_mandos', 'mando'], 'Guía': ['zip_guias', 'guia'], 'Color de la guía': ['zip_colores', 'color_guia'],
+      'Contrapeso': ['zip_contrapesos', 'contrapeso'], 'Color del contrapeso': ['zip_colores', 'color_contrapeso'],
+      'Lacado': ['zip_lacados', 'lacado'], 'Lacado RAL': ['zip_lacados', 'lacado']
+    };
+    /* la base con tejido (rejilla del cliente): modelo de cajón, nombre y color del tejido en el perfil */
+    const tejido = entero(n.tejido);
+    const t = tejido ? s.filtrarTejidos('ZIP', [{ id: tejido, nombre: null, color: null }])[0] : null;
+    return desglose.map(f => {
+      if (f.concepto === 'Base' && t && t.nombre && /^Tarifa \d+ del cliente/.test(f.detalle || '')) {
+        const m = s.filtrarOpciones('zip_modelos_cajon', [{ id: entero(n.modelo_cajon), nombre: '' }]);
+        return Object.assign({}, f, { elemento: [m.length ? m[0].nombre : '', t.nombre, t.color].filter(x => x).join(' ') });
+      }
+      const c = porConcepto[f.concepto];
+      return c ? Object.assign({}, f, { elemento: opcion(c[0], entero(n[c[1]]), f.elemento) }) : f;
+    });
+  } catch (err) {
+    console.error('desglose del Cajón ZIP: no se pudieron aplicar los nombres del perfil', err.message);
+    return desglose;
+  }
 }
 
 /* POST /acc_cfg/zip/precio/:cliente   body: una línea de Cajón ZIP. No graba nada */
@@ -1030,7 +1095,7 @@ async function zip_precio(req, res) {
 /* Alta de una línea de Cajón ZIP dentro de la transacción del documento */
 async function altaLineaZip(transaction, doc, idDocumento, l, p) {
   const n = l.nzip || {};
-  return new sql.Request(transaction)
+  const req = new sql.Request(transaction)
     .input(doc.id, sql.Int, idDocumento)
     .input('centro', sql.Int, entero(l.codeCentro) || 1)
     .input('modelo_cajon', sql.Int, entero(n.modelo_cajon))
@@ -1058,8 +1123,13 @@ async function altaLineaZip(transaction, doc, idDocumento, l, p) {
     .input('tipo_tarifa', sql.VarChar(2), p.tipo_tarifa)
     /* sqlImpresion/03 */
     .input('impresion', sql.Int, l.impresion === true || l.impresion === 1 ? 1 : 0)
-    .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250))
-    .execute(doc.lineaZip);
+    .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250));
+  /* sqlLeroy/41: el C1 de toda la línea (clientes con rejilla), si el SP ya lo admite */
+  if (p.c1_total !== null && p.c1_total !== undefined
+      && await spTiene({ request: () => new sql.Request(transaction) }, doc.lineaZip, 'c1_total')) {
+    req.input('c1_total', sql.Decimal(12, 2), p.c1_total);
+  }
+  return req.execute(doc.lineaZip);
 }
 
 /* ---------------- VERTICAL (sqlVertical 01-05; interruptor propio SOL_ACC_VER_CLIENTE; tipo 3) ---------------- */
