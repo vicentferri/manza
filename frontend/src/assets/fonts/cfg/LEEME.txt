@@ -1,0 +1,4 @@
+Letras del configurador nuevo (rediseño, maqueta v4). Descargadas de Google Fonts el 2026-12-11, juego «latin».
+- bricolage-grotesque-latin.woff2: Bricolage Grotesque, fuente variable (pesos 200-800). Licencia SIL Open Font License 1.1.
+- dm-mono-400-latin.woff2 y dm-mono-500-latin.woff2: DM Mono 400 y 500. Licencia SIL Open Font License 1.1.
+Se declaran en manza/config-nuevo/config-nuevo.component.scss (@font-face) y solo se usan bajo .cfg-v2.

@@ -1,66 +1,87 @@
 <!-- Contenedor del configurador NUEVO (separación del configurador, fase 3): copia de config/config.component.html sin los componentes del antiguo -->
-<!-- CABECERA-->
-<div class="cfg-cabecera-fija">
-<header class="cfg-topbar">
-  <div class="cfg-wrap">
-    <div class="cfg-marca">
-      <span class="cfg-logo">{{ logo }}</span>
-      <span>{{ nombreCentro }}</span>
-    </div>
+<!-- CABECERA (rediseño, fase 1: maqueta v4) -->
+<!-- Barra superior fija: marca (cliente efectivo) · menú · utilidades -->
+<header class="cfg-top">
+  <div class="cfg-marca">
+    <ng-container *ngIf="marcaCliente as m">
+      <span class="cfg-marca-txt cfg-marca-cliente"><strong>{{ m.titulo }}</strong><small>{{ m.sub }}</small></span>
+      <span class="cfg-marca-sep" aria-hidden="true"></span>
+    </ng-container>
+    <span class="cfg-marca-txt">
+      <strong>SOLARMANES</strong>
+      <small>{{ marcaCliente ? ("Proveedor" | translate) + ' 205502' : usuarioInterno }}</small>
+    </span>
+  </div>
 
-    <nav class="cfg-nav">
-      <a [class.activo]="bConfigurador == 2" (click)="VerPresupuestos()">{{ "PRESUPUESTOS" | translate }}</a>
-      <a [class.activo]="bConfigurador == 3" (click)="VerPedidos()">{{ "PEDIDOS" | translate }}</a>
-      <a [class.activo]="bConfigurador == 0 && !cestaAbierta" (click)="VerConfigurador()">{{ "CONFIGURADOR" | translate }}</a>
-      <a [class.activo]="cestaAbierta" (click)="VerPedido()">{{ "Ver cesta" | translate }}</a>
-      <!-- Documentos de la barra según el perfil (p. ej. la tarifa en PDF de Leroy) -->
-      <a *ngFor="let d of documentosBarra" [href]="d.url" target="_blank" rel="noopener">{{
-        d.etiqueta | translate }}</a>
-    </nav>
+  <nav class="cfg-menu" aria-label="Menú principal">
+    <a [class.activo]="bConfigurador == 0 && !cestaAbierta" (click)="VerConfigurador()">{{ "CONFIGURADOR" | translate }}</a>
+    <a [class.activo]="bConfigurador == 3" (click)="VerPedidos()">{{ "PEDIDOS" | translate }}</a>
+    <a [class.activo]="bConfigurador == 2" (click)="VerPresupuestos()">{{ "PRESUPUESTOS" | translate }}</a>
+    <!-- Documentos de la barra según el perfil (p. ej. la tarifa en PDF de Leroy) -->
+    <a *ngFor="let d of documentosBarra" [href]="d.url" target="_blank" rel="noopener">{{ d.etiqueta | translate }}</a>
+    <!-- Hasta la fase 5 (tabla de líneas) la cesta sigue siendo un panel -->
+    <a [class.activo]="cestaAbierta" (click)="VerPedido()">{{ "Ver cesta" | translate }}</a>
+  </nav>
 
-    <div class="cfg-topbar-dcha">
-      <!-- Pedir como cliente: solo internos con permiso -->
-      <div class="cfg-como" *ngIf="puedePedirComo">
-        <button type="button" class="cfg-btn cfg-como-boton" [class.activo]="comoActual" (click)="panelComo = !panelComo">
-          <i class="fas fa-store"></i> Pedir como: {{ comoActual ? comoActual.descripcion : 'Solarmanes' }} ▾
-        </button>
-        <app-pedir-como *ngIf="panelComo" [actual]="comoActual" (elegir)="elegirComo($event)" (cerrar)="panelComo = false"></app-pedir-como>
-      </div>
-      <div class="cfg-idioma" role="group" aria-label="Idioma">
-        <i class="fas fa-globe"></i>
-        <button type="button" [class.activo]="Idioma == 'es'" (click)="Idioma = 'es'; ChangeIdioma()" title="Español">ES</button>
-        <button type="button" [class.activo]="Idioma == 'pt'" (click)="Idioma = 'pt'; ChangeIdioma()" title="Português">PT</button>
-      </div>
-      <a (click)="Exit()">{{ "Cerrar sesión" | translate }}</a>
+  <div class="cfg-utilidad">
+    <!-- Pedir como cliente: solo internos con permiso -->
+    <div class="cfg-como" *ngIf="puedePedirComo">
+      <button type="button" class="cfg-b cfg-b-peq cfg-como-boton" [class.activo]="comoActual" (click)="panelComo = !panelComo">
+        <i class="fas fa-store"></i> {{ "Pedir como" | translate }}: {{ comoActual ? comoActual.descripcion : 'Solarmanes' }} ▾
+      </button>
+      <app-pedir-como *ngIf="panelComo" [actual]="comoActual" (elegir)="elegirComo($event)" (cerrar)="panelComo = false"></app-pedir-como>
     </div>
+    <div class="cfg-seg cfg-idioma" role="group" aria-label="Idioma">
+      <button type="button" [class.activo]="Idioma == 'es'" (click)="Idioma = 'es'; ChangeIdioma()" title="Español">ES</button>
+      <button type="button" [class.activo]="Idioma == 'pt'" (click)="Idioma = 'pt'; ChangeIdioma()" title="Português">PT</button>
+    </div>
+    <a class="cfg-salir" (click)="Exit()">{{ "Cerrar sesión" | translate }}</a>
   </div>
 </header>
-<!-- Franja mientras un interno pide como un cliente -->
-<div class="cfg-franja-como" *ngIf="comoActual">
-  <i class="fas fa-store"></i>
-  Pidiendo como <strong>{{ comoActual.tienda ? comoActual.tienda.nombre : comoActual.descripcion + ' (sin tienda)' }}</strong>
-  · {{ comoActual.descripcion }}<span *ngIf="comoActual.tienda"> · centro {{ comoActual.tienda.centro }}</span>
-  <button type="button" class="cfg-btn ml-2" (click)="elegirComo(null)">Volver a Solarmanes</button>
+
+<!-- Promoción: franja a todo el ancho, solo en el configurador; el aspa la oculta hasta recargar -->
+<div class="cfg-promo" *ngIf="Promocion && !promoCerrada" [hidden]="!enConfigurador">
+  <div class="cfg-promo-texto" *ngIf="Promocion_Mensaje">
+    <span>{{ Promocion_Mensaje }}</span>
+    <app-ticker [maxDate]="Promocion_Hasta"></app-ticker>
+  </div>
+  <div class="cfg-promo-banner" *ngIf="Promocion_Banner">
+    <img [src]="Promocion_Banner" alt="Banner promoción" />
+  </div>
+  <button type="button" class="cfg-promo-cerrar" (click)="promoCerrada = true" aria-label="Cerrar promoción">✕</button>
 </div>
 
-<div class="cfg-subbar">
-  <div class="cfg-wrap">
-    <span class="cfg-subbar-titulo">{{ "Presupuesto en curso" | translate }}</span>
-    <button type="button" class="cfg-btn" (click)="Nueva()">{{ "NUEVA" | translate }}</button>
-    <button type="button" class="cfg-btn cfg-btn-peligro" (click)="BorrarPedido()">{{ "BORRAR" | translate }}</button>
-    <!-- Se finaliza desde el resumen lateral del producto o desde la cesta; aquí solo en el enrollable, el Solar Mini y el Cajón ZIP nuevos -->
-    <button type="button" class="cfg-btn cfg-btn-azul" (click)="ShowBtns(); staticModal2.show()"
-      *ngIf="Cesta.length > 0 && bConfigurador == 0 && ((TipoCortina == 1 && accNuevo) || (TipoCortina == 4 && miniNuevo) || (TipoCortina == 6 && zipNuevo) || (TipoCortina == 3 && verNuevo) || (TipoCortina == 2 && pjNuevo))">{{ "FINALIZAR" | translate }}</button>
+<!-- Barra del documento (fija bajo la superior): pidiendo como · documento en curso · pestañas de producto -->
+<div class="cfg-barra">
+  <!-- Franja mientras un interno pide como un cliente -->
+  <div class="cfg-franja-como" *ngIf="comoActual">
+    <i class="fas fa-store"></i>
+    {{ "Pidiendo como" | translate }} <strong>{{ comoActual.tienda ? comoActual.tienda.nombre : comoActual.descripcion + ' (sin tienda)' }}</strong>
+    · {{ comoActual.descripcion }}<span *ngIf="comoActual.tienda"> · centro {{ comoActual.tienda.centro }}</span>
+    <button type="button" class="cfg-b cfg-b-peq" (click)="elegirComo(null)">{{ "Volver a Solarmanes" | translate }}</button>
+  </div>
 
-    <span class="cfg-subbar-empresa">SOLARMANES 205502</span>
-
-    <div class="cfg-subbar-info">
+  <div class="cfg-docbar">
+    <span class="cfg-docbar-titulo">{{ "Presupuesto en curso" | translate }}</span>
+    <button type="button" class="cfg-b" (click)="Nueva()">{{ "NUEVA" | translate }}</button>
+    <button type="button" class="cfg-b cfg-b-peligro" (click)="BorrarPedido()">{{ "BORRAR" | translate }}</button>
+    <span class="cfg-docbar-hueco"></span>
+    <div class="cfg-docbar-info">
       <strong class="cfg-mono">{{ NumeroCortinas }}</strong> {{ "CORTINAS" | translate }} ·
       <strong class="cfg-mono">{{ TotalCesta | number:'1.2-2' }} €</strong>
       <span *ngIf="TotalCestaC1">({{ TotalCestaC1 }})</span>
     </div>
+    <!-- Se finaliza desde el resumen lateral del producto o desde la cesta; aquí solo con los productos nuevos -->
+    <button type="button" class="cfg-b cfg-b-lleno" (click)="ShowBtns(); staticModal2.show()"
+      *ngIf="Cesta.length > 0 && bConfigurador == 0 && ((TipoCortina == 1 && accNuevo) || (TipoCortina == 4 && miniNuevo) || (TipoCortina == 6 && zipNuevo) || (TipoCortina == 3 && verNuevo) || (TipoCortina == 2 && pjNuevo))">{{ "FINALIZAR" | translate }}</button>
   </div>
-</div>
+
+  <!-- Pestañas de producto: los del perfil con motor NUEVO que tiene el usuario (prod_N), en su orden y con su nombre -->
+  <nav class="cfg-tipos" aria-label="Tipo de producto" [hidden]="!enConfigurador">
+    <button type="button" *ngFor="let p of productosVisibles" [class.activo]="TipoCortina == p.tipo" (click)="Tipo(p.tipo)">
+      {{ p.nombre | translate }}
+    </button>
+  </nav>
 </div>
 <!-- CABECERA-->
 
@@ -68,27 +89,7 @@
 <div class="cfg-page" [hidden]="bConfigurador == 1 || bConfigurador == 2 || bConfigurador == 3">
   <div class="cfg-wrap">
 
-    <!-- PROMOCION-->
-    <div class="cfg-promo" [hidden]="!Promocion">
-      <div class="cfg-promo-texto" *ngIf="Promocion_Mensaje">
-        <span>{{ Promocion_Mensaje }}</span>
-        <app-ticker [maxDate]="Promocion_Hasta"></app-ticker>
-      </div>
-      <div class="cfg-promo-banner" *ngIf="Promocion_Banner">
-        <img [src]="Promocion_Banner" alt="Banner promoción" />
-      </div>
-    </div>
-    <!-- PROMOCION-->
-
-    <!-- Tipo de producto -->
-    <nav class="cfg-productos cfg-productos-grande">
-      <!-- Los productos del perfil con motor NUEVO que tiene el usuario (prod_N), en su orden y con su nombre -->
-      <ng-container *ngFor="let p of productosVisibles">
-        <button type="button" [class.activo]="TipoCortina == p.tipo" (click)="Tipo(p.tipo)">
-          {{ p.nombre | translate }}
-        </button>
-      </ng-container>
-    </nav>
+    <!-- La promoción y las pestañas de producto están en la cabecera (rediseño, fase 1) -->
 
     <!-- Productos (se vuelven a crear al cambiar de cliente con "pedir como") -->
     <ng-container *ngIf="mostrarProductos">

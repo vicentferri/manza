@@ -112,6 +112,29 @@ export class ConfigNuevoComponent implements OnInit {
     return (this.perfilCfg.parametros && this.perfilCfg.parametros['logo']) || (this.esLeroy ? 'LM' : 'SM');
   }
 
+  /* Marca de la barra superior (rediseño, decisión J): el cliente efectivo. null = interno sin «Pedir como»
+     (solo sale SOLARMANES con el usuario); si no, el cliente y su tienda, y al lado SOLARMANES / Proveedor */
+  get marcaCliente(): { titulo: string, sub: string } | null {
+    if (this.comoActual) {
+      return { titulo: this.comoActual.descripcion, sub: this.comoActual.tienda ? this.comoActual.tienda.nombre : '' };
+    }
+    if (this.isInterno || this.Cliente == '4') { return null; }
+    return { titulo: this.esLeroy ? 'LEROY MERLIN' : (this.nombreCentroEmp || this.nombreCentro), sub: this.nombreCentro };
+  }
+
+  /* Nombre del usuario interno bajo SOLARMANES */
+  get usuarioInterno(): string {
+    return this.nombreCentroEmp || this.UserName || '';
+  }
+
+  /* Pantalla del configurador (no las listas de pedidos o presupuestos): promoción y pestañas de producto */
+  get enConfigurador(): boolean {
+    return !(this.bConfigurador == 1 || this.bConfigurador == 2 || this.bConfigurador == 3);
+  }
+
+  /* Promoción cerrada con el aspa (hasta recargar la página) */
+  promoCerrada = false;
+
   /* Documentos de la barra superior (p. ej. la tarifa en PDF de Leroy) */
   get documentosBarra(): DocumentoPerfil[] {
     if (this.perfilCfg.documentos && this.perfilCfg.documentos.length > 0) {
