@@ -59,7 +59,6 @@
                     required (keyup.enter)="Next($event, pv_alto_1)" />
                   <span>cm</span>
                 </div>
-                <small class="cfg-ayuda">0 - 600</small>
               </div>
               <div class="cfg-field" [hidden]="TipoVertical == '3'"
                 [class.cfg-error]="!PV_Alto_1 || PV_Alto_1 == '0'">
@@ -70,7 +69,6 @@
                     required (keyup.enter)="Next($event, pv_cantidad_1)" />
                   <span>cm</span>
                 </div>
-                <small class="cfg-ayuda">0 - 600</small>
               </div>
               <div class="cfg-field">
                 <label>{{ "CANTIDAD" | translate }}</label>

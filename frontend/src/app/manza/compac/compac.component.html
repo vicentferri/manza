@@ -62,7 +62,6 @@
                   (blur)="Ancho_Change()" (keyup.enter)="Next($event, alto4)" />
                 <span>cm</span>
               </div>
-              <small class="cfg-ayuda">{{ minancho }} - {{ maxancho }}</small>
             </div>
             <div class="cfg-field" [class.cfg-error]="compac.PC_TipoJunquillo == 'JR' && (!compac.PC_AnchoB || compac.PC_AnchoB == '0')">
               <label>{{ "ANCHOEXTERIOR" | translate }}</label>
@@ -74,7 +73,6 @@
                   [disabled]="compac.PC_TipoJunquillo == '-1' || compac.PC_TipoJunquillo == 'JC'" />
                 <span>cm</span>
               </div>
-              <small class="cfg-ayuda">{{ minancho }} - {{ maxancho }}</small>
             </div>
             <div class="cfg-field" [class.cfg-error]="!Alto || Alto == '0'">
               <label>{{ "ALTO" | translate }}</label>
@@ -84,7 +82,6 @@
                   [ngModelOptions]="{ standalone: true }" required />
                 <span>cm</span>
               </div>
-              <small class="cfg-ayuda">{{ minalto }} - {{ maxalto }}</small>
             </div>
             <div class="cfg-field">
               <label>{{ "CANTIDAD" | translate }}</label>

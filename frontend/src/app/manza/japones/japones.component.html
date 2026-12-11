@@ -49,7 +49,6 @@
                   (change)="Tarifa_Japones_Mecanismo()" (blur)="Tarifa_Japones_Mecanismo()" required />
                 <span>cm</span>
               </div>
-              <small class="cfg-ayuda">0 - 600</small>
             </div>
             <div class="cfg-field" [class.cfg-error]="!PJ_Alto_1 || PJ_Alto_1 == '0'">
               <label *ngIf="TipoJapones == '1'">{{ "ALTURATOTAL" | translate }}</label>
@@ -61,7 +60,6 @@
                   (change)="Tarifa_Japones_Mecanismo()" (blur)="Tarifa_Japones_Mecanismo()" />
                 <span>cm</span>
               </div>
-              <small class="cfg-ayuda">0 - 600</small>
             </div>
             <div class="cfg-field">
               <label>{{ "CANTIDAD" | translate }}</label>

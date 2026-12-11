@@ -6,6 +6,10 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SharedModule } from '../shared/shared.module';
 import { ConfigComponent } from './config/config.component';
+/* Entrada de /manza/config: elige el contenedor antiguo o el nuevo según el perfil */
+import { ConfigEntradaComponent } from './config-entrada/config-entrada.component';
+/* Contenedor del configurador nuevo (separación del configurador, fase 3) */
+import { ConfigNuevoComponent } from './config-nuevo/config-nuevo.component';
 import { ModalModule } from 'ngx-bootstrap/modal';
 
 import { TickerComponent } from './ticker/ticker.component';
@@ -54,7 +58,9 @@ import { PedirComoComponent } from './pedir-como/pedir-como.component';
     ModalModule.forRoot()
   ],
   declarations: [
+    ConfigEntradaComponent,
     ConfigComponent,
+    ConfigNuevoComponent,
     CfgTejidoPerfilComponent,
     PedirComoComponent,
     Preview2Component,

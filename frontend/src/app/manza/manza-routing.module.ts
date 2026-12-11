@@ -1,6 +1,6 @@
 import { NgModule } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
-import { ConfigComponent } from './config/config.component';
+import { ConfigEntradaComponent } from './config-entrada/config-entrada.component';
 import { HoneycombAdminLinkComponent } from './honeycomb-admin-link/honeycomb-admin-link.component';
 
 
@@ -12,8 +12,9 @@ const routes: Routes = [
     },
     children: [
       {
+        /* La entrada elige el contenedor antiguo o el nuevo según el perfil del cliente */
         path: 'config',
-        component: ConfigComponent,
+        component: ConfigEntradaComponent,
         data: {
           title: 'Page 404'
         }
