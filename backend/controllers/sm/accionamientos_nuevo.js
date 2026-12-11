@@ -26,6 +26,9 @@ const EXTRAS_RAL = [
   { columna: 'tipo', max: 30 }
 ];
 
+/* Muestra de color de los colores de componentes (sqlColoresMuestra/01): solo el hex, opcional */
+const EXTRAS_HEX = [EXTRAS_RAL[0]];
+
 /* Diámetro del motor (sqlAccionamientos/39): entero en mm, opcional. entero: true → columna int (los demás extras son texto) */
 const EXTRA_DIAMETRO_MOTOR = { columna: 'diametro', entero: true, etiqueta: 'El diámetro' };
 
@@ -34,7 +37,7 @@ const EXTRA_DIAMETRO_MOTOR = { columna: 'diametro', entero: true, etiqueta: 'El 
 const CATALOGOS = {
   accionamientos:      { tabla: 'SOL_ACC_ACCIONAMIENTO', protegidos: ['CADENA', 'MOTOR', 'SIN_CADENA'] },
   sistemas:            { tabla: 'SOL_ACC_SISTEMA' },
-  colores_cadena:      { tabla: 'SOL_ACC_COLOR_CADENA' },
+  colores_cadena:      { tabla: 'SOL_ACC_COLOR_CADENA', extras: EXTRAS_HEX },
   /* Alturas de Aro cadena (script 34: son los antiguos tipos de aro), cada una con sus colores */
   alturas:             { tabla: 'SOL_ACC_ALTURA', valor: true },
   mandos:              { tabla: 'SOL_ACC_MANDO' },
@@ -53,19 +56,19 @@ const CATALOGOS = {
   soportes:            { tabla: 'SOL_ACC_SOPORTE' },
   tapas:               { tabla: 'SOL_ACC_TAPA' },
   contrapesos:         { tabla: 'SOL_ACC_CONTRAPESO' },
-  colores_soporte:     { tabla: 'SOL_ACC_COLOR_SOPORTE' },
-  colores_tapa:        { tabla: 'SOL_ACC_COLOR_TAPA' },
-  colores_contrapeso:  { tabla: 'SOL_ACC_COLOR_CONTRAPESO' },
+  colores_soporte:     { tabla: 'SOL_ACC_COLOR_SOPORTE', extras: EXTRAS_HEX },
+  colores_tapa:        { tabla: 'SOL_ACC_COLOR_TAPA', extras: EXTRAS_HEX },
+  colores_contrapeso:  { tabla: 'SOL_ACC_COLOR_CONTRAPESO', extras: EXTRAS_HEX },
   /* Solar Mini (sqlSolarMini/01): listas planas, sin relaciones entre ellas. Sin sistema: sus suplementos van
      por cliente y medida. JR y JC son los códigos del configurador de siempre */
   mini_junquillos:     { tabla: 'SOL_ACC_MINI_JUNQUILLO', sinSistema: true, protegidos: ['JR', 'JC'] },
-  mini_colores_perfil: { tabla: 'SOL_ACC_MINI_COLOR_PERFIL', sinSistema: true },
+  mini_colores_perfil: { tabla: 'SOL_ACC_MINI_COLOR_PERFIL', sinSistema: true, extras: EXTRAS_HEX },
   mini_colores_ral:    { tabla: 'SOL_ACC_MINI_COLOR_RAL', sinSistema: true, extras: EXTRAS_RAL, ral: true },
-  mini_colores_cadena: { tabla: 'SOL_ACC_MINI_COLOR_CADENA', sinSistema: true },
-  mini_colores_tapa:   { tabla: 'SOL_ACC_MINI_COLOR_TAPA', sinSistema: true },
+  mini_colores_cadena: { tabla: 'SOL_ACC_MINI_COLOR_CADENA', sinSistema: true, extras: EXTRAS_HEX },
+  mini_colores_tapa:   { tabla: 'SOL_ACC_MINI_COLOR_TAPA', sinSistema: true, extras: EXTRAS_HEX },
   /* sqlSolarMini/14: guías (para cualquier junquillo) y su lista propia de colores; cada guía marca los suyos (mini_guia_color) */
   mini_guias:          { tabla: 'SOL_ACC_MINI_GUIA', sinSistema: true },
-  mini_colores_guia:   { tabla: 'SOL_ACC_MINI_COLOR_GUIA', sinSistema: true },
+  mini_colores_guia:   { tabla: 'SOL_ACC_MINI_COLOR_GUIA', sinSistema: true, extras: EXTRAS_HEX },
   /* Cajón ZIP (sqlCajonZip/01): producto propio, sin sistemas. La raíz es el modelo de cajón; sus soportes,
      salidas, tipos de motor, guías y colores se marcan en él (RELACIONES zip_*). Todo es propio del ZIP.
      El color lleva RAL y hex (extras); el lacado es una lista aislada, siempre disponible */
@@ -90,7 +93,7 @@ const CATALOGOS = {
   ver_modalidades:           { tabla: 'SOL_ACC_VER_MODALIDAD', sinSistema: true, fijo: true, protegidos: ['COMPLETA', 'SOLO_MECANISMO', 'SOLO_TEJIDO'] },
   ver_anchos_lama:           { tabla: 'SOL_ACC_VER_ANCHO_LAMA', sinSistema: true, valor: true, positivo: true, unidad: 'mm', ...POR_TIPO_VERTICAL },
   ver_posiciones_mecanismo:  { tabla: 'SOL_ACC_VER_POSICION_MECANISMO', sinSistema: true, ...POR_TIPO_VERTICAL },
-  ver_colores_riel:          { tabla: 'SOL_ACC_VER_COLOR_RIEL', sinSistema: true, ...POR_TIPO_VERTICAL },
+  ver_colores_riel:          { tabla: 'SOL_ACC_VER_COLOR_RIEL', sinSistema: true, ...POR_TIPO_VERTICAL, extras: EXTRAS_HEX },
   ver_accionamientos:        { tabla: 'SOL_ACC_VER_ACCIONAMIENTO', sinSistema: true, ...POR_TIPO_VERTICAL },
   ver_soportes:              { tabla: 'SOL_ACC_VER_SOPORTE', sinSistema: true, ...POR_TIPO_VERTICAL },
   ver_recogidas:             { tabla: 'SOL_ACC_VER_RECOGIDA', sinSistema: true, ...POR_TIPO_VERTICAL },
@@ -102,7 +105,7 @@ const CATALOGOS = {
      Modalidades fijas (COMPLETA, SOLO_RIEL, SOLO_TEJIDO); el número de vías es un valor entero (entero: true) */
   pj_modalidades:            { tabla: 'SOL_ACC_PJ_MODALIDAD', sinSistema: true, fijo: true, protegidos: ['COMPLETA', 'SOLO_RIEL', 'SOLO_TEJIDO'] },
   pj_vias:                   { tabla: 'SOL_ACC_PJ_VIAS', sinSistema: true, valor: true, positivo: true, entero: true, unidad: 'vías' },
-  pj_colores_mecanismo:      { tabla: 'SOL_ACC_PJ_COLOR_MECANISMO', sinSistema: true },
+  pj_colores_mecanismo:      { tabla: 'SOL_ACC_PJ_COLOR_MECANISMO', sinSistema: true, extras: EXTRAS_HEX },
   pj_posiciones_mando:       { tabla: 'SOL_ACC_PJ_POSICION_MANDO', sinSistema: true },
   pj_recogidas:              { tabla: 'SOL_ACC_PJ_RECOGIDA', sinSistema: true },
   pj_contrapesos:            { tabla: 'SOL_ACC_PJ_CONTRAPESO', sinSistema: true },
@@ -111,7 +114,7 @@ const CATALOGOS = {
      (SOL_ARTICULOS_HONEYCOMB_*), así que las opciones de los perfiles (CFG_PERFIL_OPCION, mismas claves) siguen valiendo.
      El código de los colores de perfil es el texto que comparan las reglas de fabricación (@COLOR_PERFIL): es fijo.
      El nombre se puede cambiar (y traducir por perfil). El tipo de tejido no es lista: va en el nombre del maestro */
-  hc_colores_perfil:         { tabla: 'SOL_ACC_HC_COLOR_PERFIL', sinSistema: true,
+  hc_colores_perfil:         { tabla: 'SOL_ACC_HC_COLOR_PERFIL', sinSistema: true, extras: EXTRAS_HEX,
                                protegidos: ['BLANCO RAL 9016', 'MARFIL RAL 1013', 'GRIS RAL 7035', 'NEGRO RAL 9005'] },
   hc_accionamientos:         { tabla: 'SOL_ACC_HC_ACCIONAMIENTO', sinSistema: true, protegidos: ['MANUAL', 'CON VARILLA'] }
 };
@@ -1154,7 +1157,7 @@ async function copiar(req, res) {
   if (origen === destino) return res.status(400).send({ message: 'Elija otro del que copiar' });
 
   /* Columnas que se copian (el padre y el orden se ponen aparte; el código se conserva: es único dentro del padre) */
-  const columnas = ['codigo', 'nombre', 'nombre_pt'].concat(cat.valor ? ['valor'] : [], ['activo']);
+  const columnas = ['codigo', 'nombre', 'nombre_pt'].concat(cat.valor ? ['valor'] : [], (cat.extras || []).map(e => e.columna), ['activo']);
   /* Ya lo tiene si coincide el código, el nombre (no vacío) o el valor */
   const repetido = ['d.codigo = o.codigo', 'd.nombre = o.nombre'].concat(cat.valor ? ['d.valor = o.valor'] : []).join(' or ');
 

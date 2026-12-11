@@ -45,6 +45,8 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
 
     title = 'Productos';
 
+    /* Colores de componentes (sqlColoresMuestra/01): solo la muestra (hex), opcional (antes de las listas que lo usan); la usa el configurador nuevo */
+    readonly extrasHex = [{ campo: 'hex', label: 'Color (hex)', max: 7, placeholder: '#FFFFFF', color: true }];
     readonly productos = [
         { id: 'enrollable', label: 'Enrollable' },
         { id: 'mini', label: 'Solar Mini' },
@@ -131,7 +133,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'hcn_suplementos', paso: '', label: 'Suplementos', ayuda: 'Todos los precios que suman', icono: 'fa-eur' }
     ];
     /* Listas de la HoneyComb nueva (claves de CATALOGOS del backend) */
-    readonly listaHcPerfil = { id: 'hc_colores_perfil', label: 'Color de perfil', singular: 'color de perfil',
+    readonly listaHcPerfil = { id: 'hc_colores_perfil', label: 'Color de perfil', singular: 'color de perfil', extras: this.extrasHex,
         ayuda: 'El código es el texto que comparan las reglas de fabricación: los cuatro de siempre son fijos (se pueden renombrar u ocultar, pero no borrar). '
             + 'Un color nuevo necesita sus reglas en Gestión de Fabricación con su código.' };
     readonly listaHcAccionamiento = { id: 'hc_accionamientos', label: 'Accionamiento', singular: 'accionamiento',
@@ -160,7 +162,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
     readonly perfileria = [
         { id: 'mini_junquillos', label: 'Tipo de junquillo', singular: 'tipo de junquillo',
           ayuda: 'Redondeado / Biselado y Cuadrado son fijos: se pueden renombrar u ocultar, pero no borrar. Se pueden añadir más.' },
-        { id: 'mini_colores_perfil', label: 'Colores', singular: 'color', ayuda: 'Colores de la perfilería.' },
+        { id: 'mini_colores_perfil', label: 'Colores', singular: 'color', extras: this.extrasHex, ayuda: 'Colores de la perfilería.' },
         { id: 'mini_colores_ral', label: 'Colores RAL', singular: 'color RAL', importarRal: true,
           ayuda: 'Colores RAL de la perfilería, aparte de los colores. Con Cargar Excel se dan de alta los que falten y se les pone el color.' }
     ];
@@ -172,8 +174,8 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { campo: 'tipo', label: 'Tipo', max: 30, placeholder: 'Básico, Básico texturado, No básico' }
     ];
     readonly accionamientoMini = [
-        { id: 'mini_colores_cadena', label: 'Color cadena', singular: 'color de cadena', ayuda: 'Colores de la cadena del Solar Mini (no son los del enrollable).' },
-        { id: 'mini_colores_tapa', label: 'Color tapas', singular: 'color de tapa', ayuda: 'Colores de las tapas del Solar Mini (no son los del enrollable).' }
+        { id: 'mini_colores_cadena', label: 'Color cadena', singular: 'color de cadena', extras: this.extrasHex, ayuda: 'Colores de la cadena del Solar Mini (no son los del enrollable).' },
+        { id: 'mini_colores_tapa', label: 'Color tapas', singular: 'color de tapa', extras: this.extrasHex, ayuda: 'Colores de las tapas del Solar Mini (no son los del enrollable).' }
     ];
     pestanaPerfileria: any = this.perfileria[0];
     pestanaAccMini: any = this.accionamientoMini[0];
@@ -218,7 +220,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'ver_anchos_lama', label: 'Ancho de lama', singular: 'ancho de lama', conValor: true, unidad: 'mm',
           ayuda: 'Anchos de lama en mm. Si el tipo solo tiene uno (la Viena, 127), el configurador lo asigna sin preguntar.' },
         { id: 'ver_posiciones_mecanismo', label: 'Posición del mecanismo', singular: 'posición del mecanismo', ayuda: '' },
-        { id: 'ver_colores_riel', label: 'Color del riel', singular: 'color del riel', ayuda: '' },
+        { id: 'ver_colores_riel', label: 'Color del riel', singular: 'color del riel', extras: this.extrasHex, ayuda: '' },
         { id: 'ver_accionamientos', label: 'Accionamiento', singular: 'accionamiento', ayuda: 'El motor es una opción más (sin modelos ni mandos por ahora).' },
         { id: 'ver_soportes', label: 'Soporte', singular: 'soporte', ayuda: '' },
         { id: 'ver_recogidas', label: 'Recogida', singular: 'recogida', ayuda: '' },
@@ -232,7 +234,7 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
     readonly listasPj = [
         { id: 'pj_vias', label: 'Número de vías', singular: 'número de vías', conValor: true, unidad: 'vías',
           ayuda: 'Número entero. Al elegirlo, el configurador propone tantas portatelas como vías (se pueden subir hasta el doble).' },
-        { id: 'pj_colores_mecanismo', label: 'Color del mecanismo', singular: 'color del mecanismo', ayuda: '' },
+        { id: 'pj_colores_mecanismo', label: 'Color del mecanismo', singular: 'color del mecanismo', extras: this.extrasHex, ayuda: '' },
         { id: 'pj_posiciones_mando', label: 'Posición del mando', singular: 'posición del mando', ayuda: '' },
         { id: 'pj_recogidas', label: 'Tipo de recogida', singular: 'tipo de recogida', ayuda: '' },
         { id: 'pj_contrapesos', label: 'Contrapeso', singular: 'contrapeso', ayuda: '' },
@@ -258,10 +260,10 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
         { id: 'contrapesos', label: 'Contrapesos', singular: 'contrapeso', colores: 'contrapeso_color', tituloColores: 'Colores del contrapeso',
           vacioColores: 'No hay colores de contrapeso. Añádalos en la pestaña Colores de contrapeso.',
           ayuda: 'Cada sistema marca los suyos en el paso 4.' },
-        { id: 'colores_cadena', label: 'Colores de cadena', singular: 'color', ayuda: 'Se asignan en el paso 2: a cada altura de Aro cadena y a los demás tipos de cadena.' },
-        { id: 'colores_soporte', label: 'Colores de soporte', singular: 'color', ayuda: 'Se marcan en cada soporte (pestaña Soportes).' },
-        { id: 'colores_tapa', label: 'Colores de tapa', singular: 'color', ayuda: 'Se marcan en cada tapa (pestaña Tapas).' },
-        { id: 'colores_contrapeso', label: 'Colores de contrapeso', singular: 'color', ayuda: 'Se marcan en cada contrapeso (pestaña Contrapesos).' },
+        { id: 'colores_cadena', label: 'Colores de cadena', singular: 'color', extras: this.extrasHex, ayuda: 'Se asignan en el paso 2: a cada altura de Aro cadena y a los demás tipos de cadena.' },
+        { id: 'colores_soporte', label: 'Colores de soporte', singular: 'color', extras: this.extrasHex, ayuda: 'Se marcan en cada soporte (pestaña Soportes).' },
+        { id: 'colores_tapa', label: 'Colores de tapa', singular: 'color', extras: this.extrasHex, ayuda: 'Se marcan en cada tapa (pestaña Tapas).' },
+        { id: 'colores_contrapeso', label: 'Colores de contrapeso', singular: 'color', extras: this.extrasHex, ayuda: 'Se marcan en cada contrapeso (pestaña Contrapesos).' },
         { id: 'mandos', label: 'Mandos', singular: 'mando', ayuda: 'Se asignan a cada modelo de motor en el paso 3.' },
         { id: 'cargadores', label: 'Cargadores', singular: 'cargador', ayuda: 'Se asignan a cada modelo de motor en el paso 3.' },
         { id: 'baterias', label: 'Baterías', singular: 'batería', ayuda: 'Se asignan a cada modelo de motor en el paso 3.' },
