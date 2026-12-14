@@ -26,6 +26,15 @@
       <div *ngIf="!cargando && !opc" class="enx-error">No se han podido cargar las opciones de accionamiento.</div>
 
       <ng-container *ngIf="opc">
+         <!-- Atajo «Color componentes» (rediseño, fase 4): copia el color a cadena, soporte, tapa y contrapeso si lo tienen -->
+         <div class="row" *ngIf="coloresComponentes.length > 0">
+            <div class="col-12 form-group">
+               <manza-muestras-color etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
+                  (cambio)="elegirColorComponentes()"></manza-muestras-color>
+               <div class="enx-nota">Se copia a la cadena, el soporte, la tapa y el contrapeso si lo tienen; cada uno se puede cambiar después.</div>
+            </div>
+         </div>
+
          <div class="row">
             <div class="col-md-3 col-6 form-group">
                <label>Accionamiento</label>
@@ -74,11 +83,7 @@
                <input type="number" class="form-control form-control-sm" min="1" step="0.5" [(ngModel)]="longitud" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="sel.tipo_cadena && coloresCadena.length > 0">
-               <label>Color de cadena</label>
-               <select class="form-control form-control-sm" [(ngModel)]="sel.color_cadena" [ngModelOptions]="{ standalone: true }" (change)="cambiar('color_cadena')">
-                  <option value="">Seleccionar</option>
-                  <option *ngFor="let c of coloresCadena" [value]="c.id">{{ c.nombre }}</option>
-               </select>
+               <manza-muestras-color etiqueta="Color de cadena" [opciones]="coloresCadena" [(valor)]="sel.color_cadena" (cambio)="cambiar('color_cadena')" vacio="Sin colores"></manza-muestras-color>
             </div>
          </div>
 
@@ -211,11 +216,7 @@
             </select>
          </div>
          <div class="col-md-3 col-6 form-group" *ngIf="sel.soporte && coloresSoporte.length > 0">
-            <label>Color del soporte</label>
-            <select class="form-control form-control-sm" [(ngModel)]="sel.soporte_color" [ngModelOptions]="{ standalone: true }" (change)="cambiar('soporte_color')">
-               <option value="">Seleccionar</option>
-               <option *ngFor="let c of coloresSoporte" [value]="c.id">{{ c.nombre }}</option>
-            </select>
+            <manza-muestras-color etiqueta="Color del soporte" [opciones]="coloresSoporte" [(valor)]="sel.soporte_color" (cambio)="cambiar('soporte_color')" vacio="Sin colores"></manza-muestras-color>
          </div>
       </div>
       <div class="row">
@@ -227,11 +228,7 @@
             </select>
          </div>
          <div class="col-md-3 col-6 form-group" *ngIf="sel.tapa && coloresTapa.length > 0">
-            <label>Color de la tapa</label>
-            <select class="form-control form-control-sm" [(ngModel)]="sel.tapa_color" [ngModelOptions]="{ standalone: true }" (change)="cambiar('tapa_color')">
-               <option value="">Seleccionar</option>
-               <option *ngFor="let c of coloresTapa" [value]="c.id">{{ c.nombre }}</option>
-            </select>
+            <manza-muestras-color etiqueta="Color de la tapa" [opciones]="coloresTapa" [(valor)]="sel.tapa_color" (cambio)="cambiar('tapa_color')" vacio="Sin colores"></manza-muestras-color>
          </div>
       </div>
       <div class="row">
@@ -244,11 +241,7 @@
             <app-contrapeso-imagen *ngIf="fotoContrapeso" [cliente]="Cliente" [contrapeso]="fotoContrapeso" [contrapesos]="fotosContrapeso"></app-contrapeso-imagen>
          </div>
          <div class="col-md-3 col-6 form-group" *ngIf="sel.contrapeso && coloresContrapeso.length > 0">
-            <label>Color del contrapeso</label>
-            <select class="form-control form-control-sm" [(ngModel)]="sel.contrapeso_color" [ngModelOptions]="{ standalone: true }" (change)="cambiar('contrapeso_color')">
-               <option value="">Seleccionar</option>
-               <option *ngFor="let c of coloresContrapeso" [value]="c.id">{{ c.nombre }}</option>
-            </select>
+            <manza-muestras-color etiqueta="Color del contrapeso" [opciones]="coloresContrapeso" [(valor)]="sel.contrapeso_color" (cambio)="cambiar('contrapeso_color')" vacio="Sin colores"></manza-muestras-color>
          </div>
       </div>
    </div>

@@ -51,18 +51,19 @@
                </div>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="hayColorCajon && modoCajon === 'color'">
-               <label>
-                  Color
-                  <span *ngIf="hexDe(coloresCajon, colorCajon)" class="enx-muestra" [style.background]="hexDe(coloresCajon, colorCajon)"></span>
-               </label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorCajon" [ngModelOptions]="{ standalone: true }">
-                  <option value="">Seleccionar</option>
-                  <option *ngFor="let c of coloresCajon" [value]="c.id">{{ etiquetaColor(c) }}</option>
-               </select>
+               <manza-muestras-color etiqueta="Color" [opciones]="coloresCajon" [(valor)]="colorCajon" vacio="Sin colores"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="hayColorCajon && modoCajon === 'ral'">
                <label>Color RAL</label>
                <app-selector-ral [opciones]="lacados" vacio="Seleccionar" [(valor)]="lacado"></app-selector-ral>
+            </div>
+         </div>
+         <!-- Atajo «Color componentes» (rediseño, fase 4) -->
+         <div class="row" *ngIf="coloresComponentes.length > 0">
+            <div class="col-12 form-group">
+               <manza-muestras-color etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
+                  (cambio)="elegirColorComponentes()"></manza-muestras-color>
+               <div class="enx-nota">Se copia al cajón, la guía y el contrapeso si lo tienen; cada uno se puede cambiar después.</div>
             </div>
          </div>
       </div>
@@ -170,14 +171,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <label>
-                  Color de la guía
-                  <span *ngIf="hexDe(coloresGuia, colorGuia)" class="enx-muestra" [style.background]="hexDe(coloresGuia, colorGuia)"></span>
-               </label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorGuia" [ngModelOptions]="{ standalone: true }" [disabled]="coloresGuia.length === 0">
-                  <option value="">{{ guia && coloresGuia.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
-                  <option *ngFor="let c of coloresGuia" [value]="c.id">{{ etiquetaColor(c) }}</option>
-               </select>
+               <manza-muestras-color etiqueta="Color de la guía" [opciones]="coloresGuia" [(valor)]="colorGuia" vacio="Sin colores"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group">
                <label>{{ "CONTRAPESO" | translate }}</label>
@@ -187,14 +181,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <label>
-                  Color del contrapeso
-                  <span *ngIf="hexDe(coloresContrapeso, colorContrapeso)" class="enx-muestra" [style.background]="hexDe(coloresContrapeso, colorContrapeso)"></span>
-               </label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorContrapeso" [ngModelOptions]="{ standalone: true }" [disabled]="coloresContrapeso.length === 0">
-                  <option value="">{{ contrapeso && coloresContrapeso.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
-                  <option *ngFor="let c of coloresContrapeso" [value]="c.id">{{ etiquetaColor(c) }}</option>
-               </select>
+               <manza-muestras-color etiqueta="Color del contrapeso" [opciones]="coloresContrapeso" [(valor)]="colorContrapeso" vacio="Sin colores"></manza-muestras-color>
             </div>
          </div>
       </div>

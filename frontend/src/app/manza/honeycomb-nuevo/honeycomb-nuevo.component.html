@@ -56,11 +56,7 @@
          <div class="enx-titulo">Perfil y accionamiento</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
-               <label>{{ "COLOR_PERFIL" | translate }}</label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorPerfil" [ngModelOptions]="{ standalone: true }" [disabled]="coloresPerfil.length === 0">
-                  <option value="">{{ coloresPerfil.length === 0 ? 'Sin colores de perfil' : 'Seleccionar' }}</option>
-                  <option *ngFor="let c of coloresPerfil" [value]="c.id">{{ c.nombre }}</option>
-               </select>
+               <manza-muestras-color [etiqueta]="'COLOR_PERFIL' | translate" [opciones]="coloresPerfil" [(valor)]="colorPerfil" vacio="Sin colores de perfil"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group">
                <label>{{ "ACCIONAMIENTO" | translate }}</label>

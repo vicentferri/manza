@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { unionPorCodigo } from '../muestras-color/muestras-color.component';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
@@ -227,16 +228,39 @@ export class CompacNuevoComponent implements OnChanges {
       if (!this.esJR) { this.anchoExterior = null; this.altoExterior = null; }
    }
 
+   /* ---------- Atajo «Color componentes» (rediseño, fase 4, decisión E) ----------
+      Un color (por código) que se copia a la perfilería (si no es RAL), la cadena, las tapas y la guía si está en su lista;
+      cada uno se puede cambiar después. La lista de la guía sale al elegir la guía: si está vacía, también se rellena. */
+   colorComponentes = '';
+   get coloresComponentes(): any[] {
+      return this.opc ? unionPorCodigo([this.opc.coloresPerfil, this.opc.coloresCadena, this.opc.coloresTapa, this.opc.coloresGuia]) : [];
+   }
+   elegirColorComponentes(): void { this.aplicarColorComponentes(true); }
+   private aplicarColorComponentes(pisar: boolean): void {
+      if (!this.colorComponentes) { return; }
+      const de = (lista: any[], actual: string) => {
+         if (!pisar && actual) { return actual; }
+         const x = (lista || []).find(c => c.codigo === this.colorComponentes);
+         return x ? String(x.id) : actual;
+      };
+      if (this.modoPerfil === 'color') { this.colorPerfil = de(this.coloresPerfil, this.colorPerfil); }
+      this.colorCadena = de(this.coloresCadena, this.colorCadena);
+      this.colorTapa = de(this.coloresTapa, this.colorTapa);
+      this.colorGuia = de(this.coloresGuia, this.colorGuia);
+   }
+
    /* Al cambiar de guía, su color se conserva solo si la nueva también lo admite */
    cambiarGuia(): void {
       if (this.colorGuia && !this.porId(this.coloresGuia, this.colorGuia)) { this.colorGuia = ''; }
       if (!this.colorGuia && this.coloresGuia.length === 1) { this.colorGuia = String(this.coloresGuia[0].id); }
+      this.aplicarColorComponentes(false);
    }
 
    cambiarModoPerfil(): void {
       this.colorPerfil = '';
       this.colorRal = '';
       this.autoElegir();
+      this.aplicarColorComponentes(false);
    }
 
    /* Si una lista solo tiene una opción, se elige sola; la perfilería empieza por la lista que tenga opciones */

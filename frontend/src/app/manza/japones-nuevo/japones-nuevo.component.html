@@ -58,11 +58,7 @@
             </div>
             <div class="row">
                <div class="col-md-3 col-6 form-group">
-                  <label>Color del mecanismo</label>
-                  <select class="form-control form-control-sm" [(ngModel)]="colorMecanismo" [ngModelOptions]="{ standalone: true }" [disabled]="coloresMecanismo.length === 0">
-                     <option value="">{{ coloresMecanismo.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
-                     <option *ngFor="let c of coloresMecanismo" [value]="c.id">{{ c.nombre }}</option>
-                  </select>
+                  <manza-muestras-color etiqueta="Color del mecanismo" [opciones]="coloresMecanismo" [(valor)]="colorMecanismo" vacio="Sin colores"></manza-muestras-color>
                </div>
                <div class="col-md-3 col-6 form-group">
                   <label>Posición del mando</label>

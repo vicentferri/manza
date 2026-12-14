@@ -30,6 +30,7 @@ import { HoneycombNuevoComponent } from './honeycomb-nuevo/honeycomb-nuevo.compo
 import { HoneycombAdminLinkComponent } from './honeycomb-admin-link/honeycomb-admin-link.component';
 import { EnrollableComponent } from './enrollable/enrollable.component';
 import { EnrollableNuevoComponent } from './enrollable-nuevo/enrollable-nuevo.component';
+import { MuestrasColorComponent } from './muestras-color/muestras-color.component';
 import { CompacNuevoComponent } from './compac-nuevo/compac-nuevo.component';
 import { ZipNuevoComponent } from './zip-nuevo/zip-nuevo.component';
 import { VerticalNuevoComponent } from './vertical-nuevo/vertical-nuevo.component';
@@ -80,6 +81,7 @@ import { PedirComoComponent } from './pedir-como/pedir-como.component';
     HoneycombAdminLinkComponent,
     EnrollableComponent,
     EnrollableNuevoComponent,
+    MuestrasColorComponent,
     CompacNuevoComponent,
     ZipNuevoComponent,
     VerticalNuevoComponent,

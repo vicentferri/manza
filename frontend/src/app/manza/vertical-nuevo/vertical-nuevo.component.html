@@ -83,11 +83,7 @@
                      </select>
                   </div>
                   <div class="col-md-3 col-6 form-group">
-                     <label>Color del riel</label>
-                     <select class="form-control form-control-sm" [(ngModel)]="colorRiel" [ngModelOptions]="{ standalone: true }" [disabled]="coloresRiel.length === 0">
-                        <option value="">{{ coloresRiel.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
-                        <option *ngFor="let c of coloresRiel" [value]="c.id">{{ c.nombre }}</option>
-                     </select>
+                     <manza-muestras-color etiqueta="Color del riel" [opciones]="coloresRiel" [(valor)]="colorRiel" vacio="Sin colores"></manza-muestras-color>
                   </div>
                   <div class="col-md-3 col-6 form-group">
                      <label>Accionamiento</label>

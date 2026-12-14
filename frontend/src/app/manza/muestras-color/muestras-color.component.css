@@ -1,0 +1,104 @@
+/* Muestras de color (maqueta v4: .sw). Misma paleta que config-nuevo y los productos nuevos. */
+
+:host {
+    display: block;
+}
+
+.mc-etiqueta {
+    display: block;
+    margin-bottom: 6px;
+    color: #172b3a;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.mc-nombre {
+    color: #4d6272;
+    font-weight: 400;
+}
+
+.mc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 2px;
+}
+
+.mc-b {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 2px;
+    overflow: hidden;
+    border: 2px solid #cbd9e3;
+    border-radius: 5px;
+    background-color: #fff;
+    cursor: pointer;
+    transition: box-shadow .12s, border-color .12s;
+}
+
+.mc-b:hover:not(:disabled) {
+    border-color: #1476a4;
+}
+
+.mc-b:focus {
+    outline: none;
+}
+
+.mc-b:focus-visible {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8fc1dc;
+}
+
+.mc-b.mc-on {
+    border-color: #1476a4;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1476a4;
+}
+
+.mc-b:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+/* Sin hex: rayado gris con el nombre */
+.mc-b.mc-sin {
+    background-image: repeating-linear-gradient(135deg, #eef2f5 0 6px, #dde4ea 6px 12px);
+}
+
+.mc-txt {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: #172b3a;
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: -.2px;
+    line-height: 1.1;
+    text-align: center;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.mc-vacio {
+    padding: 10px 0;
+    color: #4d6272;
+    font-size: 13px;
+}
+
+.mc-select,
+select.mc-select:not([size]):not([multiple]) {
+    height: 44px;
+    padding: 0 12px;
+    border: 1.5px solid #cbd9e3;
+    border-radius: 8px;
+    color: #172b3a;
+    font-size: 14px;
+}
+
+.mc-select:focus {
+    border-color: #1476a4;
+    box-shadow: 0 0 0 3px rgba(20, 118, 164, .15);
+}

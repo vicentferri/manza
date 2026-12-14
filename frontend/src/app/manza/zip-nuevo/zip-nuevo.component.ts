@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { unionPorCodigo } from '../muestras-color/muestras-color.component';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
@@ -227,7 +228,26 @@ export class ZipNuevoComponent implements OnChanges {
       this.contrapeso = ajusta(this.contrapesos, this.contrapeso);
       this.colorContrapeso = ajusta(this.coloresContrapeso, this.colorContrapeso);
       if (this.lacado && !this.porId(this.lacados, this.lacado)) { this.lacado = ''; }
+      this.aplicarColorComponentes(false);
       this.autoElegirTejido();
+   }
+
+   /* ---------- Atajo «Color componentes» (rediseño, fase 4, decisión E) ----------
+      Un color (por código) que se copia al cajón (si no es RAL), la guía y el contrapeso si está en su lista; cada uno se
+      puede cambiar después. Las listas que salen más tarde (al elegir guía o contrapeso) y están vacías también se rellenan. */
+   colorComponentes = '';
+   get coloresComponentes(): any[] { return this.opc ? unionPorCodigo([this.opc.colores]) : []; }
+   elegirColorComponentes(): void { this.aplicarColorComponentes(true); }
+   private aplicarColorComponentes(pisar: boolean): void {
+      if (!this.colorComponentes) { return; }
+      const de = (lista: any[], actual: string) => {
+         if (!pisar && actual) { return actual; }
+         const x = (lista || []).find(c => c.codigo === this.colorComponentes);
+         return x ? String(x.id) : actual;
+      };
+      if (this.modoCajon === 'color') { this.colorCajon = de(this.coloresCajon, this.colorCajon); }
+      this.colorGuia = de(this.coloresGuia, this.colorGuia);
+      this.colorContrapeso = de(this.coloresContrapeso, this.colorContrapeso);
    }
 
    get hayColorCajon(): boolean { return !!this.modeloSel && (this.coloresCajon.length > 0 || this.lacados.length > 0); }
@@ -238,16 +258,6 @@ export class ZipNuevoComponent implements OnChanges {
       this.colorCajon = '';
       this.lacado = '';
       this.ajustar();
-   }
-
-   /* Color con su muestra: para pintar el cuadradito del hex junto al select */
-   hexDe(lista: any[], id: string): string {
-      const c = this.porId(lista, id);
-      return c && c.hex ? c.hex : '';
-   }
-
-   etiquetaColor(c: any): string {
-      return c.nombre + (c.ral ? ' (' + c.ral + ')' : '');
    }
 
    // ─── TEJIDO ────────────────────────────────────────────────────────────────────

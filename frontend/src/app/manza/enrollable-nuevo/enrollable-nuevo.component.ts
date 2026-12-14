@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
+import { unionPorCodigo } from '../muestras-color/muestras-color.component';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
@@ -219,6 +220,7 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       this.sel = { accionamiento: '', sistema: '', tipo_cadena: '', altura: '',
                    color_cadena: '', tipo_motor: '', modelo_motor: '', mando: '', cargador: '', bateria: '', smart_home: '',
                    soporte: '', soporte_color: '', tapa: '', tapa_color: '', contrapeso: '', contrapeso_color: '' };
+      this.colorComponentes = '';
    }
 
    /* Al cambiar un paso se vacían los que dependen de él */
@@ -240,6 +242,7 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       if (orden.indexOf(paso) >= 0) { (dependientes[paso] || []).forEach(p => this.sel[p] = ''); }
       /* Si un paso solo tiene una opción, se elige sola */
       this.autoElegir();
+      this.aplicarColorComponentes(false);
       if (this.conRejilla) { this.comoSiempre(paso); }
       /* los tejidos dependen del sistema: se revisan después, porque el sistema puede haberse elegido solo (con rejilla el
          tipo de tejido no se ve y, si no se rellenara aquí, no se podría elegir tejido) */
@@ -375,6 +378,25 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
    get contrapesos(): any[] { return this.deSistema(this.opc ? this.opc.contrapesos : []); }
    get contrapesoSel(): any { return this.porId(this.contrapesos, this.sel.contrapeso); }
    get coloresContrapeso(): any[] { return this.coloresDe(this.contrapesoSel, this.opc ? this.opc.coloresContrapeso : []); }
+
+   /* ---------- Atajo «Color componentes» (rediseño, fase 4, decisión E) ----------
+      Un color (por código) que se copia a la cadena, el soporte, la tapa y el contrapeso si está en su lista; cada uno se
+      puede cambiar después. Las listas que salen más tarde (al elegir el soporte...) y están vacías también se rellenan. */
+   colorComponentes = '';
+   get coloresComponentes(): any[] {
+      return this.opc ? unionPorCodigo([this.opc.colores, this.opc.coloresSoporte, this.opc.coloresTapa, this.opc.coloresContrapeso]) : [];
+   }
+   elegirColorComponentes(): void { this.aplicarColorComponentes(true); }
+   private aplicarColorComponentes(pisar: boolean): void {
+      if (!this.colorComponentes) { return; }
+      const pares: [any[], string][] = [[this.coloresCadena, 'color_cadena'], [this.coloresSoporte, 'soporte_color'],
+         [this.coloresTapa, 'tapa_color'], [this.coloresContrapeso, 'contrapeso_color']];
+      pares.forEach(([lista, campo]) => {
+         if (!pisar && this.sel[campo]) { return; }
+         const x = lista.find(c => c.codigo === this.colorComponentes);
+         if (x) { this.sel[campo] = String(x.id); }
+      });
+   }
 
    /* Ancho máximo del tejido + color elegidos: el mayor de sus criterios */
    get anchoMaximo(): number {

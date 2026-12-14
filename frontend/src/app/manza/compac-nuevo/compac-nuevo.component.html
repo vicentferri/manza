@@ -49,6 +49,14 @@
       <!-- PERFILERÍA -->
       <div class="enx-seccion">
          <div class="enx-titulo">Perfilería</div>
+         <!-- Atajo «Color componentes» (rediseño, fase 4) -->
+         <div class="row" *ngIf="coloresComponentes.length > 0">
+            <div class="col-12 form-group">
+               <manza-muestras-color etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
+                  (cambio)="elegirColorComponentes()"></manza-muestras-color>
+               <div class="enx-nota">Se copia a la perfilería, la cadena, las tapas y la guía si lo tienen; cada uno se puede cambiar después.</div>
+            </div>
+         </div>
          <div *ngIf="!hayPerfil" class="text-muted small mb-2">No hay colores de perfilería visibles.</div>
          <div class="row" *ngIf="hayPerfil">
             <div class="col-md-3 col-6 form-group">
@@ -63,11 +71,7 @@
                </div>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="modoPerfil === 'color'">
-               <label>{{ "COLORPERFILERIA" | translate }}</label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorPerfil" [ngModelOptions]="{ standalone: true }">
-                  <option value="">Seleccionar</option>
-                  <option *ngFor="let c of coloresPerfil" [value]="c.id">{{ c.nombre }}</option>
-               </select>
+               <manza-muestras-color [etiqueta]="'COLORPERFILERIA' | translate" [opciones]="coloresPerfil" [(valor)]="colorPerfil" vacio="Sin colores"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="modoPerfil === 'ral'">
                <label>Color RAL</label>
@@ -81,11 +85,7 @@
          <div class="enx-titulo">Accionamiento</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
-               <label>{{ "COLORCADENA" | translate }}</label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorCadena" [ngModelOptions]="{ standalone: true }" (change)="cambiarColorCadena()" [disabled]="coloresCadena.length === 0">
-                  <option value="">{{ coloresCadena.length === 0 ? 'Sin colores de cadena' : 'Seleccionar' }}</option>
-                  <option *ngFor="let c of coloresCadena" [value]="c.id">{{ c.nombre }}</option>
-               </select>
+               <manza-muestras-color [etiqueta]="'COLORCADENA' | translate" [opciones]="coloresCadena" [(valor)]="colorCadena" (cambio)="cambiarColorCadena()" vacio="Sin colores de cadena"></manza-muestras-color>
             </div>
             <div class="col-md-2 col-6 form-group">
                <label>{{ "ALTURACADENA" | translate }} (cm)</label>
@@ -99,11 +99,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <label>{{ "COLORTAPAS" | translate }}</label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorTapa" [ngModelOptions]="{ standalone: true }" [disabled]="coloresTapa.length === 0">
-                  <option value="">{{ coloresTapa.length === 0 ? 'Sin colores de tapas' : 'Seleccionar' }}</option>
-                  <option *ngFor="let c of coloresTapa" [value]="c.id">{{ c.nombre }}</option>
-               </select>
+               <manza-muestras-color [etiqueta]="'COLORTAPAS' | translate" [opciones]="coloresTapa" [(valor)]="colorTapa" vacio="Sin colores de tapas"></manza-muestras-color>
             </div>
          </div>
       </div>
@@ -120,11 +116,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="guia">
-               <label>Color de la guía</label>
-               <select class="form-control form-control-sm" [(ngModel)]="colorGuia" [ngModelOptions]="{ standalone: true }" [disabled]="coloresGuia.length === 0">
-                  <option value="">{{ coloresGuia.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
-                  <option *ngFor="let c of coloresGuia" [value]="c.id">{{ c.nombre }}</option>
-               </select>
+               <manza-muestras-color etiqueta="Color de la guía" [opciones]="coloresGuia" [(valor)]="colorGuia" vacio="Sin colores"></manza-muestras-color>
             </div>
          </div>
       </div>
