@@ -430,5 +430,16 @@
     "Editando la línea": "A editar a linha",
     "cambia lo que necesites y guarda.": "altere o que precisar e guarde.",
     "Cancelar edición": "Cancelar edição",
-    "Guardar cambios": "Guardar alterações"
+    "Guardar cambios": "Guardar alterações",
+    "Pedido": "Pedido",
+    "Presupuesto": "Orçamento",
+    "Tipo de documento": "Tipo de documento",
+    "Nuevo pedido": "Novo pedido",
+    "Nuevo presupuesto": "Novo orçamento",
+    "Nuevo documento": "Novo documento",
+    "¿Borrar el pedido actual y empezar uno nuevo?": "Apagar o pedido atual e começar um novo?",
+    "¿Borrar el presupuesto actual y empezar uno nuevo?": "Apagar o orçamento atual e começar um novo?",
+    "Se eliminarán las líneas añadidas al documento actual.": "As linhas adicionadas ao documento atual serão eliminadas.",
+    "Cancelar": "Cancelar",
+    "Borrar y empezar": "Apagar e começar"
 }

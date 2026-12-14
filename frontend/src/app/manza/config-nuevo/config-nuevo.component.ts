@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, ViewContainerRef, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, ViewContainerRef, ViewChild, HostListener } from '@angular/core';
 import { SMAPIService } from '../config/smapi.service';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { ToastrService } from 'ngx-toastr';
@@ -248,6 +248,9 @@ export class ConfigNuevoComponent implements OnInit {
   btnPresupuesto = 0;
   btnPedido = 0;
   modoFinalizar = ''; // 'pedido', 'presupuesto' o '' (las dos opciones)
+  /* Tipo de documento elegido al principio (rediseño, fase 6, decisión B): Pedido al entrar */
+  tipoDoc: 'pedido' | 'presupuesto' = 'pedido';
+  nuevoPreguntando = false;
   // Último documento enviado desde la ventana de finalizar, para poder imprimirlo
   docEnviado: 'pedido' | 'presupuesto' | '' = '';
   idDocumento = 0;
@@ -918,6 +921,41 @@ export class ConfigNuevoComponent implements OnInit {
     this.CalculaTotalCesta();
   }
 
+  /* ---------- Pedido o Presupuesto al principio (rediseño, fase 6, decisión B) ---------- */
+  get etiquetaDoc(): string { return this.tipoDoc === 'pedido' ? 'Pedido en curso' : 'Presupuesto en curso'; }
+
+  /* Las líneas son las mismas para los dos (altaPedido y altaPresupuesto envían la misma cesta): solo cambia a dónde van */
+  cambiarTipoDoc(tipo: 'pedido' | 'presupuesto'): void {
+    if (tipo === this.tipoDoc) { return; }
+    this.tipoDoc = tipo;
+    const n = this.Cesta.length;
+    if (n > 0) {
+      this.toaster.info((n === 1 ? 'La línea pasa' : 'Las ' + n + ' líneas pasan') + (tipo === 'pedido' ? ' al pedido' : ' al presupuesto'), 'Configurador');
+    }
+  }
+
+  /* «Nuevo pedido / presupuesto»: confirmación en la página, sin confirm(); el foco va a Cancelar y Escape la cierra */
+  abrirNuevo(): void {
+    this.nuevoPreguntando = true;
+    setTimeout(() => { const b = document.querySelector('.cfg-v2 .cfg-dialogo-cancelar') as HTMLElement; if (b) { b.focus(); } }, 0);
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarNuevoConEscape(): void { this.nuevoPreguntando = false; }
+
+  NuevoDocumento(): void {
+    this.nuevoPreguntando = false;
+    this.Cesta = [];
+    this.editingItem = null;
+    this.detalleLineas = [];
+    this.lineaArmada = null;
+    this.ReferenciaTienda = '';
+    this.NumeroPedido = '';
+    this.TransmitOK = 0;
+    this.bConfigurador = 0;
+    this.CalculaTotalCesta();
+  }
+
   CancelarEdicion(): void {
     const linea = this.editingItem;
     this.editingItem = null;
@@ -984,6 +1022,8 @@ export class ConfigNuevoComponent implements OnInit {
   }
 
   BudgetLoaded(event: any): void {
+    this.tipoDoc = 'presupuesto';
+    this.editingItem = null;
     this.Cesta = [];
     this.ReferenciaTienda = event.refcliente;
 
