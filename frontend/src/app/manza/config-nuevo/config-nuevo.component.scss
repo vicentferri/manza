@@ -79,7 +79,8 @@ $cfg-mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
   }
 
   // ---------- Modo visual (rediseño, fase 3): foto y documentación a la izquierda ----------
-  .cfg-wrap.cfg-wrap-visual { max-width: 1440px; padding-top: 20px; padding-bottom: 48px; }
+  // A todo el ancho y con el mismo margen lateral que la barra del documento: la foto queda bajo el botón Pedido
+  .cfg-wrap.cfg-wrap-visual { max-width: none; padding: 20px clamp(14px, 3vw, 48px) 48px; }
 
   .cfg-visual {
     display: grid;
