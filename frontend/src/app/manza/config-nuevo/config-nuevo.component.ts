@@ -1701,7 +1701,14 @@ export class ConfigNuevoComponent implements OnInit {
     setTimeout(() => { this.applyEdicion(item); this.irA('cfg-producto'); }, 0);
   }
 
-  applyEdicion(item: any): void {
+  applyEdicion(item: any, intentos = 0): void {
+    /* Si la línea es de otro producto, su componente se acaba de crear y aún está cargando las opciones
+       (tejidos, perfiles…): sin ellas la edición pierde el tejido. Se espera a que terminen (máx. 15 s) */
+    const p = this.productoActivo;
+    if (p && p.cargando && intentos < 150) {
+      setTimeout(() => this.applyEdicion(item, intentos + 1), 100);
+      return;
+    }
     /* Como en el contenedor antiguo, los componentes nuevos solo reciben líneas con su selección (nacc, npj…):
        una línea en formato antiguo (de un presupuesto viejo) no se puede editar aquí */
     switch (item.TipoCortina) {
