@@ -1,10 +1,11 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, HostBinding } from '@angular/core';
+import { unionPorCodigo } from '../muestras-color/muestras-color.component';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA_SOLAR_MINI } from '../config/medidas';
-import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, DocumentoPerfil, documentosDe } from '../config/perfil-configurador.service';
+import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO } from '../config/perfil-configurador.service';
 
 /*
  * Solar Mini con las listas de la pantalla Productos (SOL_ACC_MINI_*, C:\dev\prod\sqlSolarMini).
@@ -41,6 +42,11 @@ export class CompacNuevoComponent implements OnChanges {
    @Input() codeCentro: string = '-1';
    @Input() SubCliente: string = '2';
    @Input() ReferenciaTienda: string = '';
+   /* el contenedor está editando una línea de «Pedido en curso»: el botón dice «Guardar cambios» (rediseño, fase 5) */
+   @Input() modoEdicion = false;
+   /* Configurador Visual o Express (rediseño, fase 7): en Express, rejilla compacta y todo en desplegables */
+   @Input() modo: 'visual' | 'express' = 'visual';
+   @HostBinding('class.enx-express') get esExpress(): boolean { return this.modo === 'express'; }
    @Output() onAdd = new EventEmitter<CortinaTipo>();
 
    /* las medidas van en pasos de 0,1 cm */
@@ -103,7 +109,6 @@ export class CompacNuevoComponent implements OnChanges {
 
    /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (Ver cotas, COMPONENTES) */
    perfilCfg: PerfilConfigurador = PERFIL_VACIO;
-   get documentos(): DocumentoPerfil[] { return documentosDe(this.perfilCfg, 4); }
 
    constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService,
       private perfilConfigurador: PerfilConfiguradorService) { }
@@ -228,16 +233,39 @@ export class CompacNuevoComponent implements OnChanges {
       if (!this.esJR) { this.anchoExterior = null; this.altoExterior = null; }
    }
 
+   /* ---------- Atajo «Color componentes» (rediseño, fase 4, decisión E) ----------
+      Un color (por código) que se copia a la perfilería (si no es RAL), la cadena, las tapas y la guía si está en su lista;
+      cada uno se puede cambiar después. La lista de la guía sale al elegir la guía: si está vacía, también se rellena. */
+   colorComponentes = '';
+   get coloresComponentes(): any[] {
+      return this.opc ? unionPorCodigo([this.opc.coloresPerfil, this.opc.coloresCadena, this.opc.coloresTapa, this.opc.coloresGuia]) : [];
+   }
+   elegirColorComponentes(): void { this.aplicarColorComponentes(true); }
+   private aplicarColorComponentes(pisar: boolean): void {
+      if (!this.colorComponentes) { return; }
+      const de = (lista: any[], actual: string) => {
+         if (!pisar && actual) { return actual; }
+         const x = (lista || []).find(c => c.codigo === this.colorComponentes);
+         return x ? String(x.id) : actual;
+      };
+      if (this.modoPerfil === 'color') { this.colorPerfil = de(this.coloresPerfil, this.colorPerfil); }
+      this.colorCadena = de(this.coloresCadena, this.colorCadena);
+      this.colorTapa = de(this.coloresTapa, this.colorTapa);
+      this.colorGuia = de(this.coloresGuia, this.colorGuia);
+   }
+
    /* Al cambiar de guía, su color se conserva solo si la nueva también lo admite */
    cambiarGuia(): void {
       if (this.colorGuia && !this.porId(this.coloresGuia, this.colorGuia)) { this.colorGuia = ''; }
       if (!this.colorGuia && this.coloresGuia.length === 1) { this.colorGuia = String(this.coloresGuia[0].id); }
+      this.aplicarColorComponentes(false);
    }
 
    cambiarModoPerfil(): void {
       this.colorPerfil = '';
       this.colorRal = '';
       this.autoElegir();
+      this.aplicarColorComponentes(false);
    }
 
    /* Si una lista solo tiene una opción, se elige sola; la perfilería empieza por la lista que tenga opciones */

@@ -1,16 +1,11 @@
 <div class="enx">
-   <div class="enx-aviso">
-      <i class="fa fa-flask"></i>
-      Configurador nuevo del panel japonés: las opciones salen de Configuración → Productos → Panel japonés.
-   </div>
-
    <div *ngIf="cargando" class="text-muted small mb-2"><i class="fa fa-spinner fa-spin"></i> Cargando opciones...</div>
    <div *ngIf="!cargando && !opc" class="enx-error mb-2">No se han podido cargar las opciones del panel japonés.</div>
 
    <ng-container *ngIf="opc">
       <!-- PASO 1: TIPO DE PEDIDO -->
       <div class="enx-seccion">
-         <div class="enx-titulo">1. Tipo de pedido</div>
+         <div class="enx-titulo">Tipo de pedido</div>
          <div *ngIf="modalidades.length === 0" class="enx-error mb-2">
             No hay tipos de pedido visibles. Revíselos en Configuración → Productos → Panel japonés.
          </div>
@@ -24,7 +19,7 @@
       <ng-container *ngIf="modalidad">
          <!-- BLOQUE 1: MECANISMO (completa y solo riel) -->
          <div class="enx-seccion" *ngIf="conMecanismo">
-            <div class="enx-titulo">2. Mecanismo</div>
+            <div class="enx-titulo">Mecanismo</div>
             <div class="row">
                <div class="col-md-2 col-6 form-group">
                   <label>Ancho del mecanismo (cm)</label>
@@ -63,11 +58,7 @@
             </div>
             <div class="row">
                <div class="col-md-3 col-6 form-group">
-                  <label>Color del mecanismo</label>
-                  <select class="form-control form-control-sm" [(ngModel)]="colorMecanismo" [ngModelOptions]="{ standalone: true }" [disabled]="coloresMecanismo.length === 0">
-                     <option value="">{{ coloresMecanismo.length === 0 ? 'Sin colores' : 'Seleccionar' }}</option>
-                     <option *ngFor="let c of coloresMecanismo" [value]="c.id">{{ c.nombre }}</option>
-                  </select>
+                  <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color del mecanismo" [opciones]="coloresMecanismo" [(valor)]="colorMecanismo" vacio="Sin colores"></manza-muestras-color>
                </div>
                <div class="col-md-3 col-6 form-group">
                   <label>Posición del mando</label>
@@ -102,7 +93,7 @@
 
          <!-- BLOQUE 2: LAMAS (completa y solo tejido) -->
          <div class="enx-seccion" *ngIf="conTejido">
-            <div class="enx-titulo">{{ esCompleta ? '3' : '2' }}. Lamas</div>
+            <div class="enx-titulo">Lamas</div>
             <div class="row">
                <div class="col-md-2 col-6 form-group">
                   <label>Número de lamas</label>
@@ -127,7 +118,7 @@
 
          <!-- BLOQUE 3: TEJIDO (completa y solo tejido) -->
          <div class="enx-seccion" *ngIf="conTejido">
-            <div class="enx-titulo">{{ esCompleta ? '4' : '3' }}. Tejido</div>
+            <div class="enx-titulo">Tejido</div>
             <div *ngIf="tejidosDisponibles.length === 0" class="enx-error mb-2">
                No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para el panel japonés. Márquelos en Configuración → Productos → Panel japonés → Tejido.
             </div>
@@ -222,7 +213,7 @@
          </div>
 
          <!-- PRECIO Y AÑADIR -->
-         <div class="enx-seccion">
+         <div class="enx-seccion enx-seccion-precio">
             <div class="enx-titulo">Precio</div>
             <div class="row align-items-end">
                <div class="col-md-2 col-6 form-group" *ngIf="conTejido && !conRejilla">
@@ -250,7 +241,7 @@
                <div class="col-md-3 col-6 form-group text-right">
                   <button type="button" class="btn btn-success" (click)="Agregar()" [disabled]="!precioVigente"
                      [title]="precioVigente ? '' : 'Calcule el precio antes de añadir'">
-                     <i class="fa fa-plus"></i> {{ "AGREGAR" | translate }}
+                     <i class="fa" [class.fa-plus]="!modoEdicion" [class.fa-check]="modoEdicion"></i> {{ (modoEdicion ? "Guardar cambios" : "AGREGAR") | translate }}
                   </button>
                </div>
             </div>

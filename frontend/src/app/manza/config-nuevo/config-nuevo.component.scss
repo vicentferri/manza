@@ -8,21 +8,52 @@
 // en la página; las de aquí ganan por especificidad en las propiedades que fijan, pero las que solo fija
 // el antiguo pueden colarse.
 
-$cfg-azul: #36a9e1;
-$cfg-azul-oscuro: #1a6fa3;
-$cfg-azul-suave: #e8f4fb;
-$cfg-oscuro: #16181d;
-$cfg-texto: #1f2329;
-$cfg-texto-suave: #6b7280;
-$cfg-fondo: #f3f4f8;
-$cfg-borde: #e3e6ec;
-$cfg-borde-campo: #d4d8e0;
+// Paleta y letras de la maqueta v4 (rediseño, fase 1)
+$cfg-azul: #1476a4;
+$cfg-azul-oscuro: #075c8f;
+$cfg-azul-noche: #084d76;
+$cfg-azul-suave: #e2eff5;
+$cfg-oscuro: #172b3a;
+$cfg-texto: #172b3a;
+$cfg-texto-suave: #4d6272;
+$cfg-fondo: #edf3f7;
+$cfg-nav: #f4f8fa;
+$cfg-borde: #cbd9e3;
+$cfg-borde-campo: #cbd9e3;
 $cfg-rojo: #c0392b;
+$cfg-ok: #1d7a52;
+$cfg-ambar: #f5a300;
+$cfg-teal-1: #23657b;
+$cfg-teal-2: #397a83;
 $cfg-radio: 10px;
 $cfg-radio-campo: 6px;
 $cfg-sombra: 0 1px 2px rgba(16, 24, 40, 0.05);
-$cfg-fuente: Inter, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-$cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+$cfg-fuente: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+$cfg-mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
+
+// Letras de la maqueta, servidas desde assets (decisión H: sin Google Fonts). Solo declaran las familias:
+// se aplican únicamente bajo .cfg-v2. Ver assets/fonts/cfg/LEEME.txt
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/assets/fonts/cfg/bricolage-grotesque-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/cfg/dm-mono-400-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/fonts/cfg/dm-mono-500-latin.woff2') format('woff2');
+}
 
 .cfg-v2 {
   // Bootstrap: a:not([href]):not([tabindex]) { color: inherit } ganaba a las reglas cfg- de una clase
@@ -47,173 +78,510 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
     padding: 0 24px;
   }
 
+  // ---------- Modo visual (rediseño, fase 3): foto y documentación a la izquierda ----------
+  // A todo el ancho y con el mismo margen lateral que la barra del documento: la foto queda bajo el botón Pedido
+  .cfg-wrap.cfg-wrap-visual { max-width: none; padding: 20px clamp(14px, 3vw, 48px) 48px; }
+
+  .cfg-visual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+
+    &.cfg-visual-con { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  }
+
+  .cfg-lado {
+    position: sticky;
+    top: calc(var(--cfg-alto-top) + 56px);
+    display: grid;
+    gap: 14px;
+  }
+
+  .cfg-foto {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid $cfg-borde;
+    border-radius: 16px;
+    background: #fff;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 70vh;
+      object-fit: cover;
+    }
+
+    figcaption {
+      padding: 8px 14px 10px;
+      color: $cfg-texto-suave;
+      font-size: 12px;
+    }
+  }
+
+  .cfg-docs {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid $cfg-borde;
+    border-radius: 14px;
+    background: #fff;
+
+    h4 {
+      margin: 0 0 2px;
+      color: $cfg-texto-suave;
+      font-size: 14px;
+      font-weight: 500;
+    }
+  }
+
+  a.cfg-doc,
+  button.cfg-doc {
+    display: flex;
+    width: 100%;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1.5px solid $cfg-borde;
+    border-radius: 9px;
+    color: $cfg-texto;
+    font-weight: 500;
+    text-decoration: none;
+
+    i { margin-right: 4px; }
+
+    small {
+      color: $cfg-texto-suave;
+      font-family: $cfg-mono;
+    }
+
+    &:hover {
+      border-color: $cfg-azul;
+      color: $cfg-azul;
+    }
+  }
+
+  .cfg-panel {
+    min-width: 0;
+    padding: 22px 24px 10px;
+    border: 1px solid $cfg-borde;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .cfg-panel-titulo {
+    margin: 0 0 4px;
+    color: $cfg-texto;
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  @media (max-width: 900px) {
+    .cfg-visual.cfg-visual-con { grid-template-columns: minmax(0, 1fr); }
+    .cfg-lado { position: static; }
+    .cfg-foto img { max-height: 220px; }
+  }
+
+  @media (max-width: 760px) {
+    .cfg-wrap.cfg-wrap-visual { padding-top: 12px; }
+    .cfg-panel { padding: 16px 14px 6px; }
+  }
+
   .cfg-mono {
     font-family: $cfg-mono;
     font-variant-numeric: tabular-nums;
   }
 
-  // ---------- Cabecera fija (topbar + subbar) ----------
-  .cfg-cabecera-fija {
-    position: sticky;
-    top: 0;
-    z-index: 1020;
-    box-shadow: 0 2px 6px rgba(16, 24, 40, 0.06);
+  // ---------- Cabecera (rediseño, fase 1: maqueta v4) ----------
+  // Barra superior fija (.cfg-top), promoción a todo el ancho (.cfg-promo) y barra del documento fija debajo
+  // (.cfg-barra: franja «Pidiendo como», documento en curso y pestañas de producto).
+  // --cfg-alto-top: alto de la barra superior; la barra del documento se pega justo debajo.
+  & {
+    --cfg-alto-top: 66px;
+    display: block;
+    min-height: 100vh;
+    background: $cfg-fondo;
+    color: $cfg-texto;
+    font-family: $cfg-fuente;
   }
 
-  // ---------- Barra superior ----------
-  .cfg-topbar {
-    background: $cfg-oscuro;
-    color: #fff;
-
-    .cfg-wrap {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      height: 44px;
-    }
+  .cfg-top {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    height: var(--cfg-alto-top);
+    padding: 0 clamp(14px, 2.5vw, 36px);
+    background: $cfg-nav;
+    color: $cfg-texto;
+    border-bottom: 1px solid $cfg-borde;
+    box-shadow: 0 2px 10px rgba(23, 66, 99, 0.07);
   }
 
   .cfg-marca {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 0.9rem;
-    font-weight: 700;
+    gap: 14px;
+    min-width: 260px;
     white-space: nowrap;
   }
 
-  .cfg-logo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    background: $cfg-azul;
-    color: $cfg-oscuro;
-    font-size: 0.74rem;
-    font-weight: 800;
+  .cfg-marca-txt {
+    display: grid;
+    gap: 4px;
+    min-width: 115px;
+    line-height: 1.15;
+
+    strong { color: #17394d; font-size: 13px; font-weight: 700; letter-spacing: 0.045em; text-transform: uppercase; }
+    small { color: #40596a; font-size: 11px; }
+
+    &.cfg-marca-cliente strong { color: $cfg-azul-oscuro; }
   }
 
-  .cfg-nav {
+  .cfg-marca-sep {
+    height: 34px;
+    border-left: 1px solid #b8c9d5;
+  }
+
+  // .cfg-top delante: empata con la copia de a:not([href]):not([tabindex]) del principio y gana por orden
+  .cfg-top .cfg-menu {
     display: flex;
-    gap: 4px;
     flex: 1;
+    justify-content: center;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
 
     a {
-      padding: 5px 10px;
-      border-radius: 6px;
-      color: #c9ced6;
-      font-size: 0.84rem;
-      font-weight: 500;
+      padding: 9px 11px;
+      border-radius: 8px;
+      color: #29475a;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      white-space: nowrap;
       cursor: pointer;
       text-decoration: none;
 
-      &:hover { color: #fff; }
-
-      &.activo {
-        background: #2a2e36;
-        color: #fff;
-        font-weight: 600;
-      }
+      &:hover { background: #e3edf3; color: #153d56; }
+      &.activo { background: #d5e8f3; color: #064f7b; }
     }
   }
 
-  .cfg-topbar-dcha {
+  .cfg-utilidad {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    white-space: nowrap;
 
-    // Selector de idioma ES / PT
-    .cfg-idioma {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      padding: 2px;
-      border: 1px solid #3a3f48;
-      border-radius: 999px;
-      background: #22262d;
-
-      i { margin: 0 5px 0 7px; color: #9aa3ad; font-size: 0.8rem; }
-
-      button {
-        min-width: 34px;
-        height: 24px;
-        padding: 0 8px;
-        border: 0;
-        border-radius: 999px;
-        background: transparent;
-        color: #c9ced6;
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        cursor: pointer;
-
-        &:hover { color: #fff; }
-
-        &.activo {
-          background: $cfg-azul;
-          color: $cfg-oscuro;
-        }
-      }
-    }
-
-    a {
-      color: #c9ced6;
-      font-size: 0.84rem;
+    a.cfg-salir {
+      padding: 8px 3px;
+      color: #85352f;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
       cursor: pointer;
-      white-space: nowrap;
+      text-decoration: none;
 
-      &:hover { color: #fff; text-decoration: none; }
+      &:hover { text-decoration: underline; }
     }
   }
 
-  // ---------- Subbarra del presupuesto ----------
-  .cfg-subbar {
+  // Selector segmentado (idioma; más adelante Pedido/Presupuesto y Visual/Express)
+  .cfg-seg {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid #b9cbd7;
+    border-radius: 10px;
+    background: #fff;
+
+    button {
+      min-height: 30px;
+      padding: 4px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: $cfg-texto;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.025em;
+      cursor: pointer;
+
+      &.activo { background: $cfg-azul-oscuro; color: #fff; font-weight: 700; }
+    }
+  }
+
+  // Botones de la maqueta: borde azul en mayúsculas; el principal relleno; borrar en rojo
+  .cfg-b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1.5px solid $cfg-azul-oscuro;
+    border-radius: 7px;
+    background: #fff;
+    color: $cfg-azul-oscuro;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: #eef5f9; }
+    &:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    &.cfg-b-lleno {
+      background: $cfg-azul-oscuro;
+      color: #fff;
+
+      &:hover:not(:disabled) { background: $cfg-azul-noche; }
+    }
+
+    &.cfg-b-peligro { border-color: $cfg-rojo; color: $cfg-rojo; }
+    &.cfg-b-peq { min-height: 30px; padding: 0 10px; font-size: 11px; letter-spacing: 0.03em; }
+  }
+
+  // Promoción: franja a todo el ancho con el degradado de la maqueta
+  .cfg-promo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 56px;
+    background: linear-gradient(100deg, $cfg-teal-1, $cfg-teal-2);
+    color: #fff;
+    text-align: center;
+
+    .cfg-promo-texto {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px 14px;
+      font-size: clamp(15px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+
+      p { margin: 0; }
+    }
+
+    .cfg-promo-banner {
+      width: 100%;
+      max-width: 1320px;
+      height: 56px;
+      overflow: hidden;
+      border-radius: 10px;
+
+      img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+    }
+
+    .cfg-promo-cerrar {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      transform: translateY(-50%);
+
+      &:hover { background: rgba(255, 255, 255, 0.28); }
+    }
+  }
+
+  // Barra del documento: fija bajo la barra superior
+  .cfg-barra {
+    position: sticky;
+    top: var(--cfg-alto-top);
+    z-index: 1020;
     background: #fff;
     border-bottom: 1px solid $cfg-borde;
-
-    .cfg-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 40px;
-    }
-
-    .cfg-btn {
-      height: 28px;
-      padding: 0 11px;
-      font-size: 0.82rem;
-    }
   }
 
-  .cfg-subbar-titulo,
-  .cfg-eyebrow {
-    margin-right: 6px;
+  .cfg-docbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 46px;
+    padding: 4px clamp(14px, 3vw, 48px);
+  }
+
+  .cfg-docbar-titulo {
+    margin-right: 4px;
     color: $cfg-texto-suave;
-    font-size: 0.7rem;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }
 
-  .cfg-subbar-info {
-    margin-left: auto;
+  .cfg-docbar-hueco { flex: 1; }
+
+  // Pedido | Presupuesto (fase 6): el mismo selector segmentado, algo más grande
+  .cfg-seg-doc button {
+    min-height: 32px;
+    padding: 4px 16px;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  // «Nuevo pedido / presupuesto»: confirmación en la página
+  .cfg-dialogo-fondo {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(16, 24, 40, 0.4);
+  }
+
+  // Ventana del vídeo de la documentación
+  .cfg-video {
+    width: 960px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #0f1720;
+    box-shadow: 0 20px 48px rgba(16, 24, 40, 0.35);
+  }
+
+  .cfg-video-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px 10px 18px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .cfg-video-cerrar {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    cursor: pointer;
+
+    &:hover, &:focus { background: rgba(255, 255, 255, 0.25); }
+  }
+
+  .cfg-video-marco {
+    position: relative;
+    padding-top: 56.25%;
+
+    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  }
+
+  .cfg-dialogo {
+    width: 440px;
+    max-width: 100%;
+    padding: 22px 24px 20px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 20px 48px rgba(16, 24, 40, 0.25);
+    color: $cfg-texto;
+
+    h2 { margin: 4px 0 8px; font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+    p { margin: 0 0 18px; color: $cfg-texto-suave; font-size: 14px; }
+  }
+
+  .cfg-dialogo-kicker {
     color: $cfg-texto-suave;
-    font-size: 0.82rem;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cfg-dialogo-botones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+
+    .cfg-b { min-height: 40px; }
+    .cfg-b-borrar { border-color: $cfg-rojo; background: $cfg-rojo; color: #fff; }
+    .cfg-b-borrar:hover:not(:disabled) { background: #a5301f; }
+  }
+
+  .cfg-docbar-info {
+    color: $cfg-texto-suave;
+    font-size: 13px;
 
     strong { color: $cfg-texto; }
   }
 
-  // Texto fijo entre los botones y el contador de la cesta, centrado en el hueco libre
-  .cfg-subbar-empresa {
-    flex: 1;
-    text-align: center;
-    color: $cfg-azul; // azul corporativo
-    font-family: $cfg-mono;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+  // Pestañas de producto, subrayadas en ámbar
+  .cfg-tipos {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px clamp(14px, 3vw, 48px) 0;
+    border-top: 1px solid $cfg-borde;
+
+    button {
+      min-height: 38px;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 6px 6px 0 0;
+      background: none;
+      color: $cfg-texto-suave;
+      font-size: 15px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover { color: $cfg-texto; }
+      &.activo { color: $cfg-texto; font-weight: 800; box-shadow: inset 0 -3px 0 $cfg-ambar; }
+    }
+  }
+
+  // Pantallas estrechas: el menú baja a una segunda línea; en móvil, todo en tres filas
+  @media (max-width: 1200px) {
+    & { --cfg-alto-top: 100px; }
+    .cfg-top { flex-wrap: wrap; gap: 0 12px; padding-bottom: 2px; }
+    .cfg-marca { min-width: 230px; }
+    .cfg-top .cfg-menu { order: 3; flex: 1 0 100%; a { padding: 7px 10px; } }
+  }
+
+  @media (max-width: 760px) {
+    & { --cfg-alto-top: 148px; }
+    .cfg-top { justify-content: flex-start; gap: 0 8px; }
+    .cfg-marca { order: 1; flex: 1 0 100%; min-width: 0; gap: 8px; }
+    .cfg-marca-txt { min-width: 90px; strong { font-size: 11px; } small { font-size: 10px; } }
+    .cfg-utilidad { order: 2; flex: 1 0 100%; justify-content: space-between; gap: 4px; }
+    .cfg-top .cfg-menu { order: 3; justify-content: flex-start; a { padding: 7px 8px; font-size: 10px; } }
   }
 
   // ---------- Botones ----------
@@ -277,82 +645,6 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
     }
 
     .cfg-eyebrow { color: $cfg-azul-oscuro; }
-  }
-
-  .cfg-productos {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 2px;
-    padding: 4px;
-    border-radius: 10px;
-    background: #e6e8ee;
-
-    button {
-      padding: 8px 16px;
-      border: 0;
-      border-radius: 7px;
-      background: transparent;
-      color: #3d434c;
-      font-size: 0.88rem;
-      font-weight: 500;
-      cursor: pointer;
-
-      &.activo {
-        background: #fff;
-        color: $cfg-azul-oscuro;
-        font-weight: 600;
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
-      }
-    }
-  }
-
-  // Selector de producto del configurador: a todo el ancho, en lugar del título
-  .cfg-productos.cfg-productos-grande {
-    display: flex;
-    width: 100%;
-    margin: 20px 0 24px;
-    padding: 5px;
-    border-radius: 12px;
-
-    button {
-      flex: 1;
-      padding: 12px 16px;
-      border-radius: 9px;
-      font-size: 0.95rem;
-    }
-  }
-
-  .cfg-promo {
-    margin: 20px 0 12px;
-
-    .cfg-promo-texto {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 6px;
-      font-size: 0.85rem;
-      font-weight: 600;
-
-      p { margin: 0; }
-    }
-
-    .cfg-promo-banner {
-      width: 100%;
-      height: 60px;
-      overflow: hidden;
-      border-radius: 12px;
-      background: linear-gradient(90deg, #134961 0%, #3f7270 100%);
-      box-shadow: 0 2px 8px rgba(19, 73, 97, 0.18);
-
-      img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: center;
-      }
-    }
   }
 
   // ---------- Layout del producto: formulario + resumen ----------
@@ -647,7 +939,8 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
   cfg-resumen {
     display: block;
     position: sticky;
-    top: 98px;
+    // debajo de la barra superior y de la barra del documento con las pestañas (rediseño, fase 1)
+    top: calc(var(--cfg-alto-top) + 112px);
   }
 
   .cfg-resumen-cabecera {
@@ -740,8 +1033,6 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
   @media (max-width: 991px) {
     .cfg-layout { grid-template-columns: minmax(0, 1fr); }
     cfg-resumen { position: static; }
-    .cfg-topbar .cfg-wrap { height: auto; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
-    .cfg-nav { order: 3; flex-basis: 100%; overflow-x: auto; }
     .cfg-grid.cfg-cols-3,
     .cfg-grid.cfg-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -952,137 +1243,225 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
     p { margin-bottom: 16px; }
   }
 
-  // ---------- Cesta: panel lateral ----------
-  .cfg-cajon-fondo {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 1039;
-    background: rgba(16, 24, 40, 0.35);
+  // ---------- Modo Express (rediseño, fase 7) ----------
+  .cfg-modo button { text-transform: uppercase; }
+
+  .cfg-teclas {
+    margin: 10px 0 0;
+    color: #5d7280;
+    font-size: 12px;
+
+    kbd {
+      padding: 1px 6px;
+      border: 1px solid #b9cbd7;
+      border-radius: 4px;
+      background: #fff;
+      color: $cfg-texto;
+      font-size: 11px;
+      box-shadow: 0 1px 0 #b9cbd7;
+    }
   }
 
-  .cfg-cajon {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1040;
-    display: flex;
-    flex-direction: column;
-    width: 460px;
-    max-width: 100vw;
-    background: $cfg-fondo;
-    box-shadow: -8px 0 24px rgba(16, 24, 40, 0.18);
-    font-family: $cfg-fuente;
-    transform: translateX(105%);
-    transition: transform 0.25s ease;
-
-    &.abierto { transform: translateX(0); }
-
-    // Las líneas, en versión compacta
-    .cfg-cesta-lista {
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-    }
-
-    .cfg-linea-fila {
-      grid-template-columns: 36px minmax(0, 1fr) auto;
-      grid-template-areas:
-        "icono info importe"
-        ". uds botones";
-      gap: 10px 12px;
-      padding: 16px 18px;
-    }
-
-    .cfg-linea-icono { grid-area: icono; width: 36px; height: 36px; font-size: 0.95rem; }
-    .cfg-linea-info { grid-area: info; }
-    .cfg-linea-importe { grid-area: importe; align-self: start; }
-    .cfg-linea-uds { grid-area: uds; justify-self: start; }
-    .cfg-linea-botones { grid-area: botones; justify-self: end; }
-
-    .cfg-linea-cuerpo {
-      grid-template-columns: minmax(0, 1fr);
-      margin: 0 18px 16px;
-    }
-
-    .cfg-linea-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cfg-linea-precio { border-left: 0; border-top: 1px solid $cfg-borde; }
+  // ---------- «Pedido en curso» (rediseño, fase 5): tabla de líneas bajo el configurador ----------
+  .cfg-resumen-cesta {
+    .cfg-btn-bloque + .cfg-btn-bloque { margin-top: 10px; }
   }
 
-  .cfg-cajon-cabecera {
+  .cfg-pedido {
+    margin: 28px 0 40px;
+    scroll-margin-top: 160px;
+  }
+
+  .cfg-pedido-cab {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 20px;
-    background: $cfg-oscuro;
-    color: #fff;
+    gap: 10px 16px;
+    margin-bottom: 12px;
 
-    h3 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    h2 { margin: 0; color: $cfg-texto; font-size: 1.4rem; font-weight: 700; }
   }
 
-  .cfg-cajon-cerrar {
-    border: 0;
-    background: none;
-    color: #fff;
-    font-size: 1.6rem;
-    line-height: 1;
-    opacity: 0.8;
-    cursor: pointer;
-
-    &:hover { opacity: 1; }
-  }
-
-  .cfg-cajon-borradores {
+  .cfg-pedido-borradores {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 12px 20px;
+  }
+
+  .cfg-tabla {
+    overflow-x: auto;
+    border: 1px solid $cfg-borde;
+    border-radius: 14px;
     background: #fff;
-    border-bottom: 1px solid $cfg-borde;
 
-    .cfg-btn { height: 32px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    th {
+      padding: 12px 14px;
+      border-bottom: 1px solid $cfg-borde;
+      background: $cfg-nav;
+      color: $cfg-texto-suave;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-align: left;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e3ebf1;
+      color: $cfg-texto;
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
   }
 
-  .cfg-cajon-cuerpo {
-    flex: 1;
-    overflow-y: auto;
+  .cfg-t-num { width: 44px; color: $cfg-texto-suave; }
+  .cfg-t-der { text-align: right !important; white-space: nowrap; }
+  .cfg-t-acc { width: 1%; text-align: right; white-space: nowrap; }
+  .cfg-t-vacia { padding: 30px !important; color: $cfg-texto-suave !important; text-align: center; }
+
+  .cfg-t-prod {
+    small { display: block; margin-top: 2px; color: $cfg-texto-suave; font-size: 12.5px; }
+  }
+
+  .cfg-t-detalle {
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $cfg-azul;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    i { width: 10px; font-size: 10px; }
+  }
+
+  .cfg-t-importe {
+    span { font-weight: 600; }
+    small { display: block; color: $cfg-texto-suave; font-family: $cfg-mono; font-size: 11.5px; }
+  }
+
+  .cfg-t-fila { transition: background-color 0.6s; }
+  .cfg-t-editando td { background: rgba(245, 163, 0, 0.16); }
+  .cfg-t-nueva td { background: $cfg-azul-suave; }
+
+  // Detalle: la tarjeta de siempre, sin su borde
+  .cfg-t-det td {
+    padding: 0 14px 14px;
+    background: $cfg-nav;
+
+    .cfg-linea { border: 1px solid #e3ebf1; border-radius: 10px; background: #fff; }
+  }
+
+  .cfg-ico {
+    min-width: 40px;
+    min-height: 36px;
+    margin-left: 4px;
+    padding: 0 10px;
+    border: 1px solid $cfg-borde;
+    border-radius: 8px;
     background: #fff;
+    color: $cfg-texto;
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { border-color: $cfg-azul; color: $cfg-azul; }
+    &:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    &.cfg-ico-x.armado { border-color: $cfg-rojo; background: $cfg-rojo; color: #fff; }
   }
 
-  .cfg-cajon-pie {
-    padding: 16px 20px 20px;
-    background: #fff;
-    border-top: 1px solid $cfg-borde;
-    box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.06);
-  }
-
-  // FINALIZAR PEDIDO y FINALIZAR PRESUPUESTO, uno debajo del otro (resumen y cesta)
-  .cfg-resumen-cesta,
-  .cfg-cajon-pie {
-    .cfg-btn-bloque + .cfg-btn-bloque { margin-top: 10px; }
-  }
-
-  .cfg-cajon-fila {
+  .cfg-pedido-pie {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 8px;
-    color: $cfg-texto-suave;
-    font-size: 0.85rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px 14px;
+    margin-top: 16px;
 
-    strong { color: $cfg-texto; }
+    .cfg-b { min-height: 44px; padding: 0 20px; font-size: 13px; }
   }
 
-  .cfg-cajon-total {
-    margin-bottom: 14px;
+  .cfg-pedido-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-right: 8px;
 
-    > div { text-align: right; }
-    strong { display: block; font-family: $cfg-mono; font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
-    small { color: #4b5563; font-family: $cfg-mono; font-size: 0.8rem; font-weight: 500; }
+    span { color: $cfg-texto-suave; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+    strong { font-size: 2rem; font-weight: 600; line-height: 1.1; }
+    small { color: $cfg-texto-suave; font-family: $cfg-mono; font-size: 12px; }
+  }
+
+  .cfg-oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  // Franja ámbar mientras se edita una línea
+  .cfg-editando {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border: 1px solid rgba(245, 163, 0, 0.55);
+    border-left: 4px solid $cfg-ambar;
+    border-radius: 8px;
+    background: rgba(245, 163, 0, 0.12);
+    color: $cfg-texto;
+    font-size: 14px;
+    font-weight: 500;
+
+    i { margin-right: 4px; color: #b07400; }
+  }
+
+  // Móvil: cada línea es una tarjeta compacta
+  @media (max-width: 760px) {
+    .cfg-tabla {
+      border: 0;
+      background: none;
+
+      thead { display: none; }
+      table, tbody, tr, td { display: block; }
+
+      .cfg-t-fila {
+        position: relative;
+        margin-top: 10px;
+        padding: 12px 14px 10px 44px;
+        border: 1px solid $cfg-borde;
+        border-radius: 12px;
+        background: #fff;
+      }
+
+      td { padding: 2px 0; border: 0; }
+      .cfg-t-num { position: absolute; top: 12px; left: 14px; width: auto; padding: 0; }
+      .cfg-t-der { display: flex; justify-content: space-between; text-align: left !important; }
+      .cfg-t-der::before { content: attr(data-et); color: $cfg-texto-suave; font-family: $cfg-fuente; font-size: 12px; }
+      .cfg-t-importe { align-items: baseline; small { margin-left: 8px; } }
+      .cfg-t-acc { width: auto; padding-top: 8px; text-align: left; }
+      .cfg-ico:first-child { margin-left: 0; }
+      .cfg-t-vacia { border: 1px solid $cfg-borde; border-radius: 12px; background: #fff; }
+      .cfg-t-det td { padding: 8px 0 0; background: none; }
+    }
+
+    .cfg-pedido-pie {
+      .cfg-pedido-total { width: 100%; }
+      .cfg-b { flex: 1 1 100%; }
+    }
   }
 
   // Botón de la cesta en la cabecera del resumen
@@ -1309,8 +1688,8 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
   }
 
   /* "Pedir como cliente" (PLAN_PEDIR_COMO_CLIENTE.md) */
-  .cfg-como { position: relative; margin-right: 12px; }
-  .cfg-como-boton.activo { background: #f0ad4e; border-color: #f0ad4e; color: #fff; }
+  .cfg-como { position: relative; }
+  .cfg-como-boton.activo { background: $cfg-ambar; border-color: $cfg-ambar; color: #2b1c00; }
   .cfg-pedir-como {
     position: absolute; right: 0; top: calc(100% + 6px); z-index: 1050; width: 380px;
     background: #fff; color: #212529; border: 1px solid #dee2e6; border-radius: 6px; padding: 12px;
@@ -1324,9 +1703,11 @@ $cfg-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospac
   .cfg-pedir-como-tienda:hover { background: #f5f8fb; }
   .cfg-pedir-como-tienda.activo { background: #fff4e5; }
   .cfg-franja-como {
-    background: #f0ad4e; color: #fff; padding: 6px 16px; text-align: center; font-size: 0.9rem;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px;
+    padding: 6px 16px; background: #fdf0d2; color: #5c3d00; border-bottom: 1px solid #f1d590; font-size: 13px;
+    i { color: $cfg-ambar; }
   }
-  .cfg-franja-como .cfg-btn { background: #fff; color: #8a5a12; border-color: #fff; padding: 2px 10px; }
+  .cfg-franja-como .cfg-b { background: #fff; }
 
   // ---------- config/config.component.css ----------
 

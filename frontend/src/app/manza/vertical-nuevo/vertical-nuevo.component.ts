@@ -1,10 +1,10 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, HostBinding } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
-import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, DocumentoPerfil, documentosDe } from '../config/perfil-configurador.service';
+import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO } from '../config/perfil-configurador.service';
 
 /*
  * Vertical con las listas de la pantalla Productos (SOL_ACC_VER_*, C:\dev\prod\sqlVertical). Solo lo pinta
@@ -44,6 +44,11 @@ export class VerticalNuevoComponent implements OnChanges {
    @Input() codeCentro: string = '-1';
    @Input() SubCliente: string = '2';
    @Input() ReferenciaTienda: string = '';
+   /* el contenedor está editando una línea de «Pedido en curso»: el botón dice «Guardar cambios» (rediseño, fase 5) */
+   @Input() modoEdicion = false;
+   /* Configurador Visual o Express (rediseño, fase 7): en Express, rejilla compacta y todo en desplegables */
+   @Input() modo: 'visual' | 'express' = 'visual';
+   @HostBinding('class.enx-express') get esExpress(): boolean { return this.modo === 'express'; }
    @Output() onAdd = new EventEmitter<CortinaTipo>();
 
    readonly pasoMedida = PASO_MEDIDA;
@@ -94,7 +99,6 @@ export class VerticalNuevoComponent implements OnChanges {
 
    /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (Ver cotas, COMPONENTES) */
    perfilCfg: PerfilConfigurador = PERFIL_VACIO;
-   get documentos(): DocumentoPerfil[] { return documentosDe(this.perfilCfg, 3); }
 
    constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService,
       private perfilConfigurador: PerfilConfiguradorService) { }

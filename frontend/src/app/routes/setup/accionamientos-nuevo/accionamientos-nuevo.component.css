@@ -407,3 +407,8 @@
     width: 70px;
     margin-right: 4px;
 }
+
+/* Foto de ambiente de un producto (acc-foto-ambiente) */
+.acc-foto-marco { border: 1px solid #c8ced3; border-radius: 6px; background: #f4f6f8; overflow: hidden; }
+.acc-foto-marco img { display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover; }
+.acc-foto-vacia { padding: 60px 0; text-align: center; color: #8a939b; }

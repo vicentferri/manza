@@ -1,10 +1,11 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, HostBinding } from '@angular/core';
+import { unionPorCodigo } from '../muestras-color/muestras-color.component';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
-import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, DocumentoPerfil, documentosDe } from '../config/perfil-configurador.service';
+import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO } from '../config/perfil-configurador.service';
 
 /*
  * Cajón ZIP con las listas de la pantalla Productos (SOL_ACC_ZIP_*, C:\dev\prod\sqlCajonZip). Producto propio
@@ -44,6 +45,11 @@ export class ZipNuevoComponent implements OnChanges {
    @Input() codeCentro: string = '-1';
    @Input() SubCliente: string = '2';
    @Input() ReferenciaTienda: string = '';
+   /* el contenedor está editando una línea de «Pedido en curso»: el botón dice «Guardar cambios» (rediseño, fase 5) */
+   @Input() modoEdicion = false;
+   /* Configurador Visual o Express (rediseño, fase 7): en Express, rejilla compacta y todo en desplegables */
+   @Input() modo: 'visual' | 'express' = 'visual';
+   @HostBinding('class.enx-express') get esExpress(): boolean { return this.modo === 'express'; }
    @Output() onAdd = new EventEmitter<CortinaTipo>();
 
    readonly pasoMedida = PASO_MEDIDA;
@@ -100,7 +106,6 @@ export class ZipNuevoComponent implements OnChanges {
 
    /* Perfil del cliente (sqlPerfiles): fichas en PDF del producto (Ver cotas, COMPONENTES) */
    perfilCfg: PerfilConfigurador = PERFIL_VACIO;
-   get documentos(): DocumentoPerfil[] { return documentosDe(this.perfilCfg, 6); }
 
    constructor(private service: SMAPIService, private acc: AccConfiguradorService, private toaster: ToastrService,
       private perfilConfigurador: PerfilConfiguradorService) { }
@@ -228,7 +233,26 @@ export class ZipNuevoComponent implements OnChanges {
       this.contrapeso = ajusta(this.contrapesos, this.contrapeso);
       this.colorContrapeso = ajusta(this.coloresContrapeso, this.colorContrapeso);
       if (this.lacado && !this.porId(this.lacados, this.lacado)) { this.lacado = ''; }
+      this.aplicarColorComponentes(false);
       this.autoElegirTejido();
+   }
+
+   /* ---------- Atajo «Color componentes» (rediseño, fase 4, decisión E) ----------
+      Un color (por código) que se copia al cajón (si no es RAL), la guía y el contrapeso si está en su lista; cada uno se
+      puede cambiar después. Las listas que salen más tarde (al elegir guía o contrapeso) y están vacías también se rellenan. */
+   colorComponentes = '';
+   get coloresComponentes(): any[] { return this.opc ? unionPorCodigo([this.opc.colores]) : []; }
+   elegirColorComponentes(): void { this.aplicarColorComponentes(true); }
+   private aplicarColorComponentes(pisar: boolean): void {
+      if (!this.colorComponentes) { return; }
+      const de = (lista: any[], actual: string) => {
+         if (!pisar && actual) { return actual; }
+         const x = (lista || []).find(c => c.codigo === this.colorComponentes);
+         return x ? String(x.id) : actual;
+      };
+      if (this.modoCajon === 'color') { this.colorCajon = de(this.coloresCajon, this.colorCajon); }
+      this.colorGuia = de(this.coloresGuia, this.colorGuia);
+      this.colorContrapeso = de(this.coloresContrapeso, this.colorContrapeso);
    }
 
    get hayColorCajon(): boolean { return !!this.modeloSel && (this.coloresCajon.length > 0 || this.lacados.length > 0); }
@@ -239,16 +263,6 @@ export class ZipNuevoComponent implements OnChanges {
       this.colorCajon = '';
       this.lacado = '';
       this.ajustar();
-   }
-
-   /* Color con su muestra: para pintar el cuadradito del hex junto al select */
-   hexDe(lista: any[], id: string): string {
-      const c = this.porId(lista, id);
-      return c && c.hex ? c.hex : '';
-   }
-
-   etiquetaColor(c: any): string {
-      return c.nombre + (c.ral ? ' (' + c.ral + ')' : '');
    }
 
    // ─── TEJIDO ────────────────────────────────────────────────────────────────────

@@ -264,7 +264,7 @@ async function opciones(req, res) {
       lista('SOL_ACC_SISTEMA').then(conPerfil(s, 'sistemas')),
       q(`select id, accionamiento_id, codigo, nombre from dbo.SOL_ACC_TIPO_CADENA where activo = 1 order by orden, nombre`).then(conPerfil(s, 'tipos_cadena')),
       q(`select id, codigo, valor, nombre from dbo.SOL_ACC_ALTURA where activo = 1 order by orden, valor`).then(conPerfil(s, 'alturas')),
-      lista('SOL_ACC_COLOR_CADENA').then(conPerfil(s, 'colores_cadena')),
+      lista('SOL_ACC_COLOR_CADENA', ', hex').then(conPerfil(s, 'colores_cadena')),
       q(`select id, accionamiento_id, codigo, nombre from dbo.SOL_ACC_TIPO_MOTOR where activo = 1 order by orden, nombre`).then(conPerfil(s, 'tipos_motor')),
       q(`select id, tipo_motor_id, codigo, nombre from dbo.SOL_ACC_MODELO_MOTOR where activo = 1 order by orden, nombre`).then(conPerfil(s, 'modelos_motor')),
       lista('SOL_ACC_MANDO').then(conPerfil(s, 'mandos')),
@@ -281,9 +281,9 @@ async function opciones(req, res) {
       lista('SOL_ACC_SOPORTE').then(conPerfil(s, 'soportes')),
       lista('SOL_ACC_TAPA').then(conPerfil(s, 'tapas')),
       lista('SOL_ACC_CONTRAPESO').then(conPerfil(s, 'contrapesos')),
-      lista('SOL_ACC_COLOR_SOPORTE').then(conPerfil(s, 'colores_soporte')),
-      lista('SOL_ACC_COLOR_TAPA').then(conPerfil(s, 'colores_tapa')),
-      lista('SOL_ACC_COLOR_CONTRAPESO').then(conPerfil(s, 'colores_contrapeso')),
+      lista('SOL_ACC_COLOR_SOPORTE', ', hex').then(conPerfil(s, 'colores_soporte')),
+      lista('SOL_ACC_COLOR_TAPA', ', hex').then(conPerfil(s, 'colores_tapa')),
+      lista('SOL_ACC_COLOR_CONTRAPESO', ', hex').then(conPerfil(s, 'colores_contrapeso')),
       q('select soporte_id, sistema_id from dbo.SOL_ACC_SOPORTE_SISTEMA'),
       q('select tapa_id, sistema_id from dbo.SOL_ACC_TAPA_SISTEMA'),
       /* script 37: contrapesos de cada sistema */
@@ -652,11 +652,11 @@ async function mini_opciones(req, res) {
     const lista = (tabla, extra = '') => q(`select id, codigo, nombre${extra} from dbo.${tabla} where activo = 1 order by orden, nombre`);
     const [junquillos, coloresPerfil, coloresRal, coloresCadena, coloresTapa, tejidos, guias, coloresGuia, guiaColor] = await Promise.all([
       lista('SOL_ACC_MINI_JUNQUILLO').then(conPerfil(s, 'mini_junquillos')),
-      lista('SOL_ACC_MINI_COLOR_PERFIL').then(conPerfil(s, 'mini_colores_perfil')),
+      lista('SOL_ACC_MINI_COLOR_PERFIL', ', hex').then(conPerfil(s, 'mini_colores_perfil')),
       /* hex y tipo: muestra del color en el configurador (sqlColoresRal/01) */
       lista('SOL_ACC_MINI_COLOR_RAL', ', hex, tipo').then(conPerfil(s, 'mini_colores_ral')),
-      lista('SOL_ACC_MINI_COLOR_CADENA').then(conPerfil(s, 'mini_colores_cadena')),
-      lista('SOL_ACC_MINI_COLOR_TAPA').then(conPerfil(s, 'mini_colores_tapa')),
+      lista('SOL_ACC_MINI_COLOR_CADENA', ', hex').then(conPerfil(s, 'mini_colores_cadena')),
+      lista('SOL_ACC_MINI_COLOR_TAPA', ', hex').then(conPerfil(s, 'mini_colores_tapa')),
       /* una fila por tejido + color + criterio; el configurador elige el criterio según el ancho */
       q(`select m.idrow as id, m.nombre, m.color, m.criterio, m.grupo, m.impresion_digital, t.descripcion as tipo
          from dbo.SOL_ACC_MINI_TEJIDO mt
@@ -665,7 +665,7 @@ async function mini_opciones(req, res) {
          order by t.descripcion, m.nombre, m.color, m.criterio`),
       /* sqlSolarMini/14: guías (para cualquier junquillo) y los colores que admite cada una */
       lista('SOL_ACC_MINI_GUIA').then(conPerfil(s, 'mini_guias')),
-      lista('SOL_ACC_MINI_COLOR_GUIA').then(conPerfil(s, 'mini_colores_guia')),
+      lista('SOL_ACC_MINI_COLOR_GUIA', ', hex').then(conPerfil(s, 'mini_colores_guia')),
       q('select guia_id, color_id from dbo.SOL_ACC_MINI_GUIA_COLOR')
     ]);
     /* cada guía con los ids de sus colores activos (y visibles para el perfil) */
@@ -1222,7 +1222,8 @@ async function ver_opciones(req, res) {
       q(`select id, tipo_id, codigo, isnull(nombre, cast(cast(valor as float) as varchar(20)) + ' mm') as nombre, valor
          from dbo.SOL_ACC_VER_ANCHO_LAMA where activo = 1 order by orden, valor`).then(conPerfil(s, 'ver_anchos_lama')),
       porTipo('SOL_ACC_VER_POSICION_MECANISMO').then(conPerfil(s, 'ver_posiciones_mecanismo')),
-      porTipo('SOL_ACC_VER_COLOR_RIEL').then(conPerfil(s, 'ver_colores_riel')),
+      /* con hex (sqlColoresMuestra/01); porTipo con extra ordena por valor, que el riel no tiene */
+      q('select id, tipo_id, codigo, nombre, hex from dbo.SOL_ACC_VER_COLOR_RIEL where activo = 1 order by orden, nombre').then(conPerfil(s, 'ver_colores_riel')),
       porTipo('SOL_ACC_VER_ACCIONAMIENTO').then(conPerfil(s, 'ver_accionamientos')),
       porTipo('SOL_ACC_VER_SOPORTE').then(conPerfil(s, 'ver_soportes')),
       porTipo('SOL_ACC_VER_RECOGIDA').then(conPerfil(s, 'ver_recogidas')),
@@ -1563,7 +1564,8 @@ async function pj_opciones(req, res) {
       /* vías: el nombre es opcional; si no lo hay, "3 vías" */
       q(`select id, codigo, cast(valor as int) as valor, isnull(nombre, cast(cast(valor as int) as varchar(10)) + ' vías') as nombre
          from dbo.SOL_ACC_PJ_VIAS where activo = 1 order by orden, valor`).then(conPerfil(s, 'pj_vias')),
-      lista('SOL_ACC_PJ_COLOR_MECANISMO').then(conPerfil(s, 'pj_colores_mecanismo')),
+      /* con hex (sqlColoresMuestra/01); aquí lista() no admite columnas extra */
+      q('select id, codigo, nombre, hex from dbo.SOL_ACC_PJ_COLOR_MECANISMO where activo = 1 order by orden, nombre').then(conPerfil(s, 'pj_colores_mecanismo')),
       lista('SOL_ACC_PJ_POSICION_MANDO').then(conPerfil(s, 'pj_posiciones_mando')),
       lista('SOL_ACC_PJ_RECOGIDA').then(conPerfil(s, 'pj_recogidas')),
       lista('SOL_ACC_PJ_CONTRAPESO').then(conPerfil(s, 'pj_contrapesos')),
@@ -1841,7 +1843,7 @@ async function hc_opciones(req, res) {
     const q = async (consulta) => (await pool.request().query(consulta)).recordset;
     const lista = (tabla) => q(`select id, codigo, nombre from dbo.${tabla} where activo = 1 order by orden, nombre`);
     const [perfiles, accionamientos, tejidos] = await Promise.all([
-      lista('SOL_ACC_HC_COLOR_PERFIL').then(conPerfil(s, 'hc_colores_perfil')),
+      q('select id, codigo, nombre, hex from dbo.SOL_ACC_HC_COLOR_PERFIL where activo = 1 order by orden, nombre').then(conPerfil(s, 'hc_colores_perfil')),
       lista('SOL_ACC_HC_ACCIONAMIENTO').then(conPerfil(s, 'hc_accionamientos')),
       q(`select m.idrow as id, m.nombre, m.color, m.cod_solupyme, t.descripcion as tipo
          from dbo.SOL_ACC_HC_TEJIDO x

@@ -1,0 +1,50 @@
+<div class="acc-bloque" *ngIf="info; else cargandoFoto">
+    <div class="acc-bloque-titulo"><strong>Foto de ambiente</strong></div>
+    <div class="acc-ayuda mb-2">
+        Sale a la izquierda del formulario en el <strong>configurador nuevo</strong>, igual para todos los clientes.
+        Sin foto (y sin documentos del perfil), el formulario ocupa todo el ancho.
+        Al subirla se reduce a JPG de 1600 px como máximo.
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="acc-foto-marco">
+                <img *ngIf="urlFoto" [src]="urlFoto" alt="Foto de ambiente" />
+                <div *ngIf="!urlFoto" class="acc-foto-vacia"><i class="fa fa-picture-o"></i> Sin foto</div>
+            </div>
+            <div class="small text-muted mt-1" *ngIf="info.version">
+                {{ info.nombre }} · {{ info.ancho }} × {{ info.alto }} px · {{ (info.bytes / 1024) | number:'1.0-0' }} KB
+            </div>
+            <div class="mt-2">
+                <input #fichero type="file" accept="image/*,.tif,.tiff" class="d-none" (change)="subir($event)" />
+                <button type="button" class="btn btn-primary btn-sm mr-2" [disabled]="subiendo" (click)="elegirFichero(fichero)">
+                    <i class="fa" [ngClass]="subiendo ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
+                    {{ info.version ? 'Cambiar foto' : 'Subir foto' }}
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="info.version" (click)="quitar()">
+                    <i class="fa fa-trash"></i> Quitar
+                </button>
+            </div>
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <div class="form-group">
+                <label class="small mb-1"><strong>Pie de foto</strong></label>
+                <input type="text" class="form-control form-control-sm" maxlength="200" [(ngModel)]="pie"
+                    [ngModelOptions]="{ standalone: true }" placeholder="Estor enrollable · ejemplo de ambiente" />
+            </div>
+            <div class="form-group">
+                <label class="small mb-1"><strong>Pie de foto (portugués)</strong></label>
+                <input type="text" class="form-control form-control-sm" maxlength="200" [(ngModel)]="piePt"
+                    [ngModelOptions]="{ standalone: true }" placeholder="Estore de rolo · exemplo de ambiente" />
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" *ngIf="info.version" [disabled]="!pieCambiado || guardando" (click)="guardarPie()">
+                <i class="fa" [ngClass]="guardando ? 'fa-spinner fa-spin' : 'fa-save'"></i> Guardar pie
+            </button>
+            <div class="small text-muted" *ngIf="!info.version">El pie se guarda al subir la foto.</div>
+        </div>
+    </div>
+</div>
+<ng-template #cargandoFoto>
+    <div class="text-muted small"><i class="fa fa-spinner fa-spin"></i> Cargando...</div>
+</ng-template>

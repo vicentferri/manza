@@ -235,6 +235,16 @@ var ContrapesosImagenesController = require('../controllers/sm/contrapesos_image
 smapi.get('/contrapesos_imagenes/version/:id', ContrapesosImagenesController.version);
 smapi.get('/contrapesos_imagenes/imagen/:id', ContrapesosImagenesController.imagen);
 
+/* Fotos de ambiente de los productos del configurador nuevo (SOL_ACC_PRODUCTO_FOTO, ver sqlFotosAmbiente/01).
+   info e imagen van sin sesión: el configurador las pide desde <img> */
+var ProductosFotosController = require('../controllers/sm/productos_fotos');
+smapi.get('/productos_fotos/todas', ProductosFotosController.todas);
+smapi.get('/productos_fotos/info/:tipo', ProductosFotosController.info);
+smapi.get('/productos_fotos/imagen/:tipo', ProductosFotosController.imagen);
+smapi.post('/productos_fotos/imagen/:tipo', NuevoSistema, ProductosFotosController.subir);
+smapi.post('/productos_fotos/pie/:tipo', NuevoSistema, ProductosFotosController.pie);
+smapi.delete('/productos_fotos/imagen/:tipo', NuevoSistema, ProductosFotosController.borrar);
+
 smapi.get('/tejidos_atributos', TejidosController.tejidos_atributos);
 smapi.post('/tejidos_atributos_put', TejidosController.put_tejidos_atributos);
 smapi.post('/tejidos_atributod_del', TejidosController.del_tejido_atributos);

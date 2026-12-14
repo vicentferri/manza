@@ -1,0 +1,25 @@
+<label class="mc-etiqueta" *ngIf="etiqueta">
+   {{ etiqueta }}<span class="mc-nombre" *ngIf="elegida && !comoLista"> · {{ nombreDe(elegida) }}</span>
+</label>
+
+<ng-container *ngIf="!comoLista; else lista">
+   <div class="mc" role="radiogroup" [attr.aria-label]="etiqueta" *ngIf="opciones?.length > 0; else sinOpciones">
+      <button *ngFor="let c of opciones; let i = index" type="button" class="mc-b" role="radio"
+         [class.mc-on]="esElegida(c)" [class.mc-sin]="!c.hex"
+         [style.background-color]="c.hex || null"
+         [attr.aria-checked]="esElegida(c)" [attr.aria-label]="nombreDe(c)" [title]="nombreDe(c)"
+         [attr.tabindex]="tabDe(c, i)" [disabled]="disabled"
+         (click)="elegir(c)" (keydown)="tecla($event, i)">
+         <span *ngIf="!c.hex" class="mc-txt">{{ c.nombre }}</span>
+      </button>
+   </div>
+   <ng-template #sinOpciones><div class="mc-vacio">{{ vacio }}</div></ng-template>
+</ng-container>
+
+<ng-template #lista>
+   <select class="form-control form-control-sm mc-select" [ngModel]="valor" (ngModelChange)="elegirLista($event)"
+      [ngModelOptions]="{ standalone: true }" [disabled]="disabled || !opciones?.length" [attr.aria-label]="etiqueta">
+      <option value="">{{ opciones?.length ? 'Seleccionar' : vacio }}</option>
+      <option *ngFor="let c of opciones" [value]="c[campo]">{{ nombreDe(c) }}</option>
+   </select>
+</ng-template>

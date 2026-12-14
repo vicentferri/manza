@@ -1,97 +1,160 @@
 <!-- Contenedor del configurador NUEVO (separación del configurador, fase 3): copia de config/config.component.html sin los componentes del antiguo -->
-<!-- CABECERA-->
-<div class="cfg-cabecera-fija">
-<header class="cfg-topbar">
-  <div class="cfg-wrap">
-    <div class="cfg-marca">
-      <span class="cfg-logo">{{ logo }}</span>
-      <span>{{ nombreCentro }}</span>
-    </div>
+<!-- CABECERA (rediseño, fase 1: maqueta v4) -->
+<!-- Barra superior fija: marca (cliente efectivo) · menú · utilidades -->
+<header class="cfg-top">
+  <div class="cfg-marca">
+    <ng-container *ngIf="marcaCliente as m">
+      <span class="cfg-marca-txt cfg-marca-cliente"><strong>{{ m.titulo }}</strong><small>{{ m.sub }}</small></span>
+      <span class="cfg-marca-sep" aria-hidden="true"></span>
+    </ng-container>
+    <span class="cfg-marca-txt">
+      <strong>SOLARMANES</strong>
+      <small>{{ marcaCliente ? ("Proveedor" | translate) + ' 205502' : usuarioInterno }}</small>
+    </span>
+  </div>
 
-    <nav class="cfg-nav">
-      <a [class.activo]="bConfigurador == 2" (click)="VerPresupuestos()">{{ "PRESUPUESTOS" | translate }}</a>
-      <a [class.activo]="bConfigurador == 3" (click)="VerPedidos()">{{ "PEDIDOS" | translate }}</a>
-      <a [class.activo]="bConfigurador == 0 && !cestaAbierta" (click)="VerConfigurador()">{{ "CONFIGURADOR" | translate }}</a>
-      <a [class.activo]="cestaAbierta" (click)="VerPedido()">{{ "Ver cesta" | translate }}</a>
-      <!-- Documentos de la barra según el perfil (p. ej. la tarifa en PDF de Leroy) -->
-      <a *ngFor="let d of documentosBarra" [href]="d.url" target="_blank" rel="noopener">{{
-        d.etiqueta | translate }}</a>
-    </nav>
+  <nav class="cfg-menu" aria-label="Menú principal">
+    <a [class.activo]="bConfigurador == 0" (click)="VerConfigurador()">{{ "CONFIGURADOR" | translate }}</a>
+    <a [class.activo]="bConfigurador == 3" (click)="VerPedidos()">{{ "PEDIDOS" | translate }}</a>
+    <a [class.activo]="bConfigurador == 2" (click)="VerPresupuestos()">{{ "PRESUPUESTOS" | translate }}</a>
+    <!-- Documentos de la barra según el perfil (p. ej. la tarifa en PDF de Leroy) -->
+    <a *ngFor="let d of documentosBarra" [href]="d.url" target="_blank" rel="noopener">{{ d.etiqueta | translate }}</a>
+    <!-- Baja hasta la tabla «Pedido en curso» (fase 5) -->
+    <a (click)="VerPedido()">{{ etiquetaDoc | translate }}</a>
+  </nav>
 
-    <div class="cfg-topbar-dcha">
-      <!-- Pedir como cliente: solo internos con permiso -->
-      <div class="cfg-como" *ngIf="puedePedirComo">
-        <button type="button" class="cfg-btn cfg-como-boton" [class.activo]="comoActual" (click)="panelComo = !panelComo">
-          <i class="fas fa-store"></i> Pedir como: {{ comoActual ? comoActual.descripcion : 'Solarmanes' }} ▾
-        </button>
-        <app-pedir-como *ngIf="panelComo" [actual]="comoActual" (elegir)="elegirComo($event)" (cerrar)="panelComo = false"></app-pedir-como>
-      </div>
-      <div class="cfg-idioma" role="group" aria-label="Idioma">
-        <i class="fas fa-globe"></i>
-        <button type="button" [class.activo]="Idioma == 'es'" (click)="Idioma = 'es'; ChangeIdioma()" title="Español">ES</button>
-        <button type="button" [class.activo]="Idioma == 'pt'" (click)="Idioma = 'pt'; ChangeIdioma()" title="Português">PT</button>
-      </div>
-      <a (click)="Exit()">{{ "Cerrar sesión" | translate }}</a>
+  <div class="cfg-utilidad">
+    <!-- Pedir como cliente: solo internos con permiso -->
+    <div class="cfg-como" *ngIf="puedePedirComo">
+      <button type="button" class="cfg-b cfg-b-peq cfg-como-boton" [class.activo]="comoActual" (click)="panelComo = !panelComo">
+        <i class="fas fa-store"></i> {{ "Pedir como" | translate }}: {{ comoActual ? comoActual.descripcion : 'Solarmanes' }} ▾
+      </button>
+      <app-pedir-como *ngIf="panelComo" [actual]="comoActual" (elegir)="elegirComo($event)" (cerrar)="panelComo = false"></app-pedir-como>
     </div>
+    <!-- Configurador Visual o Express (fase 7) -->
+    <div class="cfg-seg cfg-modo" role="group" [attr.aria-label]="'Tipo de configurador' | translate" [hidden]="!enConfigurador">
+      <button type="button" [class.activo]="modoCfg == 'visual'" [attr.aria-pressed]="modoCfg == 'visual'" (click)="cambiarModoCfg('visual')">{{ "Visual" | translate }}</button>
+      <button type="button" [class.activo]="modoCfg == 'express'" [attr.aria-pressed]="modoCfg == 'express'" (click)="cambiarModoCfg('express')">{{ "Express" | translate }}</button>
+    </div>
+    <div class="cfg-seg cfg-idioma" role="group" aria-label="Idioma">
+      <button type="button" [class.activo]="Idioma == 'es'" (click)="Idioma = 'es'; ChangeIdioma()" title="Español">ES</button>
+      <button type="button" [class.activo]="Idioma == 'pt'" (click)="Idioma = 'pt'; ChangeIdioma()" title="Português">PT</button>
+    </div>
+    <a class="cfg-salir" (click)="Exit()">{{ "Cerrar sesión" | translate }}</a>
   </div>
 </header>
-<!-- Franja mientras un interno pide como un cliente -->
-<div class="cfg-franja-como" *ngIf="comoActual">
-  <i class="fas fa-store"></i>
-  Pidiendo como <strong>{{ comoActual.tienda ? comoActual.tienda.nombre : comoActual.descripcion + ' (sin tienda)' }}</strong>
-  · {{ comoActual.descripcion }}<span *ngIf="comoActual.tienda"> · centro {{ comoActual.tienda.centro }}</span>
-  <button type="button" class="cfg-btn ml-2" (click)="elegirComo(null)">Volver a Solarmanes</button>
+
+<!-- Promoción: franja a todo el ancho, solo en el configurador; el aspa la oculta hasta recargar -->
+<div class="cfg-promo" *ngIf="Promocion && !promoCerrada" [hidden]="!enConfigurador">
+  <div class="cfg-promo-texto" *ngIf="Promocion_Mensaje">
+    <span>{{ Promocion_Mensaje }}</span>
+    <app-ticker [maxDate]="Promocion_Hasta"></app-ticker>
+  </div>
+  <div class="cfg-promo-banner" *ngIf="Promocion_Banner">
+    <img [src]="Promocion_Banner" alt="Banner promoción" />
+  </div>
+  <button type="button" class="cfg-promo-cerrar" (click)="promoCerrada = true" aria-label="Cerrar promoción">✕</button>
 </div>
 
-<div class="cfg-subbar">
-  <div class="cfg-wrap">
-    <span class="cfg-subbar-titulo">{{ "Presupuesto en curso" | translate }}</span>
-    <button type="button" class="cfg-btn" (click)="Nueva()">{{ "NUEVA" | translate }}</button>
-    <button type="button" class="cfg-btn cfg-btn-peligro" (click)="BorrarPedido()">{{ "BORRAR" | translate }}</button>
-    <!-- Se finaliza desde el resumen lateral del producto o desde la cesta; aquí solo en el enrollable, el Solar Mini y el Cajón ZIP nuevos -->
-    <button type="button" class="cfg-btn cfg-btn-azul" (click)="ShowBtns(); staticModal2.show()"
-      *ngIf="Cesta.length > 0 && bConfigurador == 0 && ((TipoCortina == 1 && accNuevo) || (TipoCortina == 4 && miniNuevo) || (TipoCortina == 6 && zipNuevo) || (TipoCortina == 3 && verNuevo) || (TipoCortina == 2 && pjNuevo))">{{ "FINALIZAR" | translate }}</button>
+<!-- Barra del documento (fija bajo la superior): pidiendo como · documento en curso · pestañas de producto -->
+<div class="cfg-barra">
+  <!-- Franja mientras un interno pide como un cliente -->
+  <div class="cfg-franja-como" *ngIf="comoActual">
+    <i class="fas fa-store"></i>
+    {{ "Pidiendo como" | translate }} <strong>{{ comoActual.tienda ? comoActual.tienda.nombre : comoActual.descripcion + ' (sin tienda)' }}</strong>
+    · {{ comoActual.descripcion }}<span *ngIf="comoActual.tienda"> · centro {{ comoActual.tienda.centro }}</span>
+    <button type="button" class="cfg-b cfg-b-peq" (click)="elegirComo(null)">{{ "Volver a Solarmanes" | translate }}</button>
+  </div>
 
-    <span class="cfg-subbar-empresa">SOLARMANES 205502</span>
-
-    <div class="cfg-subbar-info">
+  <div class="cfg-docbar">
+    <!-- Pedido o Presupuesto, elegido al principio (rediseño, fase 6) -->
+    <div class="cfg-seg cfg-seg-doc" role="group" [attr.aria-label]="'Tipo de documento' | translate">
+      <button type="button" [class.activo]="tipoDoc == 'pedido'" [attr.aria-pressed]="tipoDoc == 'pedido'" (click)="cambiarTipoDoc('pedido')">{{ "Pedido" | translate }}</button>
+      <button type="button" [class.activo]="tipoDoc == 'presupuesto'" [attr.aria-pressed]="tipoDoc == 'presupuesto'" (click)="cambiarTipoDoc('presupuesto')">{{ "Presupuesto" | translate }}</button>
+    </div>
+    <button type="button" class="cfg-b" (click)="abrirNuevo()">{{ (tipoDoc == 'pedido' ? "Nuevo pedido" : "Nuevo presupuesto") | translate }}</button>
+    <span class="cfg-docbar-hueco"></span>
+    <div class="cfg-docbar-info">
       <strong class="cfg-mono">{{ NumeroCortinas }}</strong> {{ "CORTINAS" | translate }} ·
       <strong class="cfg-mono">{{ TotalCesta | number:'1.2-2' }} €</strong>
       <span *ngIf="TotalCestaC1">({{ TotalCestaC1 }})</span>
     </div>
+    <!-- Abre la ventana de finalizar del tipo elegido (fase 6) -->
+    <button type="button" class="cfg-b cfg-b-lleno" (click)="ShowBtns(tipoDoc); staticModal2.show()"
+      *ngIf="Cesta.length > 0 && bConfigurador == 0">{{ "FINALIZAR" | translate }}</button>
   </div>
-</div>
+
+  <!-- Pestañas de producto: los del perfil con motor NUEVO que tiene el usuario (prod_N), en su orden y con su nombre -->
+  <nav class="cfg-tipos" aria-label="Tipo de producto" [hidden]="!enConfigurador">
+    <button type="button" *ngFor="let p of productosVisibles" [class.activo]="TipoCortina == p.tipo" (click)="Tipo(p.tipo)">
+      {{ p.nombre | translate }}
+    </button>
+  </nav>
 </div>
 <!-- CABECERA-->
 
+<!-- «Nuevo pedido / presupuesto»: confirmación en la página (fase 6) -->
+<div class="cfg-dialogo-fondo" *ngIf="nuevoPreguntando" (click)="nuevoPreguntando = false">
+  <div class="cfg-dialogo" role="alertdialog" aria-modal="true" aria-labelledby="cfg-nuevo-titulo" (click)="$event.stopPropagation()">
+    <div class="cfg-dialogo-kicker">{{ "Nuevo documento" | translate }}</div>
+    <h2 id="cfg-nuevo-titulo">{{ (tipoDoc == 'pedido' ? "¿Borrar el pedido actual y empezar uno nuevo?" : "¿Borrar el presupuesto actual y empezar uno nuevo?") | translate }}</h2>
+    <p>{{ "Se eliminarán las líneas añadidas al documento actual." | translate }}</p>
+    <div class="cfg-dialogo-botones">
+      <button type="button" class="cfg-b cfg-dialogo-cancelar" (click)="nuevoPreguntando = false">{{ "Cancelar" | translate }}</button>
+      <button type="button" class="cfg-b cfg-b-borrar" (click)="NuevoDocumento()">{{ "Borrar y empezar" | translate }}</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vídeo de la documentación: ventana en la página; al cerrar se quita el iframe y deja de sonar -->
+<div class="cfg-dialogo-fondo" *ngIf="videoUrl" (click)="videoUrl = null">
+  <div class="cfg-video" role="dialog" aria-modal="true" [attr.aria-label]="videoTitulo | translate" (click)="$event.stopPropagation()">
+    <div class="cfg-video-cab">
+      <span>{{ videoTitulo | translate }}</span>
+      <button type="button" class="cfg-video-cerrar" (click)="videoUrl = null" [attr.aria-label]="'Cerrar' | translate"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="cfg-video-marco">
+      <iframe [src]="videoUrl" [title]="videoTitulo | translate" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </div>
+</div>
+
 <!-- CONFIGURADOR -->
 <div class="cfg-page" [hidden]="bConfigurador == 1 || bConfigurador == 2 || bConfigurador == 3">
-  <div class="cfg-wrap">
+  <div class="cfg-wrap cfg-wrap-visual">
 
-    <!-- PROMOCION-->
-    <div class="cfg-promo" [hidden]="!Promocion">
-      <div class="cfg-promo-texto" *ngIf="Promocion_Mensaje">
-        <span>{{ Promocion_Mensaje }}</span>
-        <app-ticker [maxDate]="Promocion_Hasta"></app-ticker>
-      </div>
-      <div class="cfg-promo-banner" *ngIf="Promocion_Banner">
-        <img [src]="Promocion_Banner" alt="Banner promoción" />
-      </div>
-    </div>
-    <!-- PROMOCION-->
-
-    <!-- Tipo de producto -->
-    <nav class="cfg-productos cfg-productos-grande">
-      <!-- Los productos del perfil con motor NUEVO que tiene el usuario (prod_N), en su orden y con su nombre -->
-      <ng-container *ngFor="let p of productosVisibles">
-        <button type="button" [class.activo]="TipoCortina == p.tipo" (click)="Tipo(p.tipo)">
-          {{ p.nombre | translate }}
-        </button>
-      </ng-container>
-    </nav>
+    <!-- La promoción y las pestañas de producto están en la cabecera (rediseño, fase 1) -->
 
     <!-- Productos (se vuelven a crear al cambiar de cliente con "pedir como") -->
     <ng-container *ngIf="mostrarProductos">
+    <!-- Modo visual (rediseño, fase 3): foto de ambiente y documentación a la izquierda; sin ninguna de las dos, a todo el ancho -->
+    <div class="cfg-visual" [class.cfg-visual-con]="conColumnaVisual">
+    <aside class="cfg-lado" *ngIf="conColumnaVisual">
+      <figure class="cfg-foto" *ngIf="fotoActual as f">
+        <img [src]="f.url" [alt]="nombreProducto | translate" />
+        <figcaption *ngIf="f.pie">{{ f.pie }}</figcaption>
+      </figure>
+      <div class="cfg-docs" *ngIf="documentosProducto.length > 0">
+        <h4>{{ "Documentación" | translate }}</h4>
+        <ng-container *ngFor="let d of documentosProducto">
+          <button *ngIf="esVideo(d); else docPdf" type="button" class="cfg-doc" (click)="abrirVideo(d)">
+            <span><i class="fa-brands fa-youtube"></i> {{ d.etiqueta | translate }}</span><small>{{ "VÍDEO" | translate }}</small>
+          </button>
+          <ng-template #docPdf>
+            <a class="cfg-doc" [href]="d.url" target="_blank" rel="noopener">
+              <span><i class="fa fa-download"></i> {{ d.etiqueta | translate }}</span><small>PDF</small>
+            </a>
+          </ng-template>
+        </ng-container>
+      </div>
+    </aside>
+    <div class="cfg-panel" id="cfg-producto" [class.cfg-panel-express]="modoCfg == 'express'" (keydown.enter)="introExpress($event)">
+    <!-- Editando una línea de «Pedido en curso» (fase 5) -->
+    <div class="cfg-editando" *ngIf="editingItem" role="status">
+      <span><i class="fas fa-pen"></i> {{ "Editando la línea" | translate }} {{ numeroEditando }}: {{ "cambia lo que necesites y guarda." | translate }}</span>
+      <button type="button" class="cfg-b cfg-b-peq" (click)="CancelarEdicion()">{{ "Cancelar edición" | translate }}</button>
+    </div>
+    <h3 class="cfg-panel-titulo" *ngIf="nombreProducto">{{ nombreProducto | translate }}</h3>
     <!-- Configurador nuevo de accionamientos: solo clientes con el interruptor (SOL_ACC_CLIENTE) -->
     <manza-enrollable-nuevo
       *ngIf="TipoCortina == 1 && productos.prod_1 && accNuevo"
@@ -99,44 +162,140 @@
       [codeCentro]="codeCentro"
       [SubCliente]="SubCliente"
       [ReferenciaTienda]="ReferenciaTienda"
-      (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-enrollable-nuevo>
 
     <!-- Panel japonés con las listas de Productos: solo clientes con su interruptor (SOL_ACC_PJ_CLIENTE) -->
     <manza-japones-nuevo *ngIf="TipoCortina == 2 && productos.prod_2 && pjNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-japones-nuevo>
 
     <!-- Vertical con las listas de Productos: solo clientes con su interruptor (SOL_ACC_VER_CLIENTE) -->
     <manza-vertical-nuevo *ngIf="TipoCortina == 3 && productos.prod_3 && verNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-vertical-nuevo>
 
     <!-- Solar Mini con las listas de Productos: solo clientes con su interruptor (SOL_ACC_MINI_CLIENTE) -->
     <manza-compac-nuevo *ngIf="TipoCortina == 4 && productos.prod_4 && miniNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-compac-nuevo>
 
     <!-- CAJÓN ZIP con las listas de Productos: solo clientes con su interruptor (SOL_ACC_ZIP_CLIENTE) -->
     <manza-zip-nuevo *ngIf="TipoCortina == 6 && productos.prod_6 && zipNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-zip-nuevo>
 
     <!-- HoneyComb nueva (sql/sqlHoney/31-36): listas de Productos, precio del generador y alta en el servidor -->
     <manza-honeycomb-nuevo *ngIf="TipoCortina == 7 && productos.prod_7 && hcNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-honeycomb-nuevo>
+    <p class="cfg-teclas" *ngIf="modoCfg == 'express'"><kbd>Tab</kbd> {{ "siguiente campo" | translate }} · <kbd>Intro</kbd> {{ "añade la línea y vuelve a las medidas" | translate }}</p>
+    </div>
+    </div>
     </ng-container>
+
+    <!-- PEDIDO EN CURSO (rediseño, fase 5, decisión C): tabla de líneas bajo el configurador, en lugar del panel lateral -->
+    <section class="cfg-pedido" id="cfg-pedido" *ngIf="mostrarProductos">
+      <div class="cfg-pedido-cab">
+        <h2>{{ etiquetaDoc | translate }}</h2>
+        <div class="cfg-pedido-borradores">
+          <button type="button" class="cfg-b cfg-b-peq" (click)="GuardarBorrador()">
+            <i class="fas fa-save"></i> {{ "GUARDAR BORRADOR" | translate }}
+          </button>
+          <button type="button" class="cfg-b cfg-b-peq" (click)="RecuperarBorrador()" [disabled]="!hayBorrador">
+            <i class="fas fa-folder-open"></i> {{ "RECUPERAR BORRADOR" | translate }}
+          </button>
+          <span class="cfg-borrador-ok" *ngIf="hayBorrador"><i class="fas fa-circle"></i> {{ "BORRADOR GUARDADO" | translate }}</span>
+        </div>
+      </div>
+
+      <div class="cfg-tabla">
+        <table>
+          <thead>
+            <tr>
+              <th class="cfg-t-num">#</th>
+              <th>{{ "Producto" | translate }}</th>
+              <th class="cfg-t-der">{{ "Medidas" | translate }} (cm)</th>
+              <th class="cfg-t-der">{{ "Uds." | translate }}</th>
+              <th class="cfg-t-der">{{ "Importe" | translate }}</th>
+              <th class="cfg-t-acc"><span class="cfg-oculto">{{ "Acciones" | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngIf="Cesta.length === 0">
+              <td colspan="6" class="cfg-t-vacia">{{ "Añade tu primera línea desde el configurador." | translate }}</td>
+            </tr>
+            <ng-container *ngFor="let item of Cesta; let i = index">
+              <tr class="cfg-t-fila" [class.cfg-t-editando]="item === editingItem" [class.cfg-t-nueva]="item === lineaResaltada">
+                <td class="cfg-t-num cfg-mono" data-et="#">{{ i + 1 }}</td>
+                <td class="cfg-t-prod">
+                  <strong>{{ nombreLinea(item) | translate }}</strong>
+                  <span *ngIf="tejidoLinea(item)"> · {{ tejidoLinea(item) | frase }}</span>
+                  <small *ngIf="extraLinea(item)">{{ extraLinea(item) | frase }}</small>
+                  <button type="button" class="cfg-t-detalle" (click)="cambiarDetalleLinea(item)" [attr.aria-expanded]="verDetalleLinea(item)">
+                    <i class="fas" [class.fa-chevron-right]="!verDetalleLinea(item)" [class.fa-chevron-down]="verDetalleLinea(item)"></i>
+                    {{ (verDetalleLinea(item) ? "Ocultar detalle" : "Ver detalle") | translate }}
+                  </button>
+                </td>
+                <td class="cfg-t-der cfg-mono" [attr.data-et]="'Medidas' | translate">{{ medidasLinea(item) }}</td>
+                <td class="cfg-t-der cfg-mono" [attr.data-et]="'Uds.' | translate">{{ unidadesLinea(item) }}</td>
+                <td class="cfg-t-der cfg-t-importe" [attr.data-et]="'Importe' | translate">
+                  <span class="cfg-mono">{{ importeLinea(item) | number : "1.2-2" }} €</span>
+                  <small *ngIf="c1Linea(item)">{{ c1Linea(item) }}</small>
+                </td>
+                <td class="cfg-t-acc">
+                  <button type="button" class="cfg-ico" (click)="EditLine(item)" [disabled]="!editableLinea(item)"
+                    [title]="editableLinea(item) ? '' : ('Línea en formato antiguo: no se puede editar aquí' | translate)"
+                    [attr.aria-label]="('Editar línea' | translate) + ' ' + (i + 1)">{{ "Editar" | translate }}</button>
+                  <button type="button" class="cfg-ico" (click)="DuplicarLinea(item)"
+                    [attr.aria-label]="('Duplicar línea' | translate) + ' ' + (i + 1)">{{ "Duplicar" | translate }}</button>
+                  <button type="button" class="cfg-ico cfg-ico-x" [class.armado]="lineaArmada === item" (click)="BorrarLinea(item)"
+                    [attr.aria-label]="('Eliminar línea' | translate) + ' ' + (i + 1)">{{ lineaArmada === item ? ("¿Seguro?" | translate) : "✕" }}</button>
+                </td>
+              </tr>
+              <!-- Detalle: la tarjeta de siempre, sin botones -->
+              <tr class="cfg-t-det" *ngIf="verDetalleLinea(item)">
+                <td colspan="6">
+                  <ng-container [ngSwitch]="item.TipoCortina">
+                    <app-preview-1 *ngSwitchCase="1" [item]="item" [esLeroy]="esLeroy" [soloLectura]="true"></app-preview-1>
+                    <ng-container *ngSwitchCase="2">
+                      <app-preview-2 *ngIf="!item.npj" [item]="item" [esLeroy]="esLeroy" [soloLectura]="true"></app-preview-2>
+                      <app-preview-2-nuevo *ngIf="item.npj" [item]="item" [soloLectura]="true"></app-preview-2-nuevo>
+                    </ng-container>
+                    <ng-container *ngSwitchCase="3">
+                      <app-preview-3 *ngIf="!item.nver" [item]="item" [esLeroy]="esLeroy" [soloLectura]="true"></app-preview-3>
+                      <app-preview-3-nuevo *ngIf="item.nver" [item]="item" [soloLectura]="true"></app-preview-3-nuevo>
+                    </ng-container>
+                    <app-preview-4 *ngSwitchCase="4" [item]="item" [Cliente]="Cliente" [esLeroy]="esLeroy" [soloLectura]="true"></app-preview-4>
+                    <app-preview-7 *ngSwitchCase="7" [item]="item" [esLeroy]="esLeroy" [soloLectura]="true"></app-preview-7>
+                    <app-preview-6 *ngSwitchCase="6" [item]="item" [soloLectura]="true"></app-preview-6>
+                  </ng-container>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cfg-pedido-pie" *ngIf="Cesta.length > 0">
+        <div class="cfg-pedido-total">
+          <span>{{ "Total del documento" | translate }}</span>
+          <strong class="cfg-mono">{{ TotalCesta | number : "1.2-2" }} €</strong>
+          <small *ngIf="TotalCestaC1">{{ TotalCestaC1 }}</small>
+        </div>
+        <button type="button" class="cfg-b cfg-b-lleno" (click)="ShowBtns(tipoDoc); staticModal2.show()">{{ (tipoDoc == 'pedido' ? "FINALIZAR PEDIDO" : "GUARDAR PRESUPUESTO") | translate }}</button>
+      </div>
+    </section>
 
   </div>
 </div>
@@ -144,95 +303,6 @@
 
 <!-- PROMOCION-->
 
-<!-- CESTA: panel lateral sobre el configurador -->
-<div class="cfg-cajon-fondo" *ngIf="cestaAbierta" (click)="CerrarCesta()"></div>
-<aside class="cfg-cajon" [class.abierto]="cestaAbierta">
-  <div class="cfg-cajon-cabecera">
-    <h3>
-      {{ "Cesta" | translate }}
-      <span class="cfg-contador">{{ NumeroCortinas }}</span>
-    </h3>
-    <button type="button" class="cfg-cajon-cerrar" (click)="CerrarCesta()" aria-label="Cerrar">&times;</button>
-  </div>
-
-  <div class="cfg-cajon-borradores">
-    <button type="button" class="cfg-btn" (click)="GuardarBorrador()">
-      <i class="fas fa-save"></i>{{ "GUARDAR BORRADOR" | translate }}
-    </button>
-    <button type="button" class="cfg-btn" (click)="RecuperarBorrador()" [disabled]="!hayBorrador">
-      <i class="fas fa-folder-open"></i>{{ "RECUPERAR BORRADOR" | translate }}
-    </button>
-    <span class="cfg-borrador-ok" *ngIf="hayBorrador">
-      <i class="fas fa-circle"></i>{{ "BORRADOR GUARDADO" | translate }}
-    </span>
-  </div>
-
-  <div class="cfg-cajon-cuerpo">
-    <!-- Cesta vacía -->
-    <div *ngIf="Cesta.length === 0" class="cfg-vacio">
-      <i class="fas fa-shopping-cart"></i>
-      <p>{{ "CESTA VACÍA" | translate }}</p>
-    </div>
-
-    <!-- Líneas -->
-    <div class="cfg-cesta-lista" *ngIf="Cesta.length > 0">
-      <ng-container *ngFor="let item of Cesta; let i = index">
-        <ng-container [ngSwitch]="item.TipoCortina">
-          <app-preview-1 *ngSwitchCase="1" [item]="item" [esLeroy]="esLeroy"
-            (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-          </app-preview-1>
-          <ng-container *ngSwitchCase="2">
-            <app-preview-2 *ngIf="!item.npj" [item]="item" [esLeroy]="esLeroy"
-              (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-            </app-preview-2>
-            <!-- Panel japonés del configurador nuevo (sqlPanelJapones) -->
-            <app-preview-2-nuevo *ngIf="item.npj" [item]="item"
-              (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-            </app-preview-2-nuevo>
-          </ng-container>
-          <ng-container *ngSwitchCase="3">
-            <app-preview-3 *ngIf="!item.nver" [item]="item" [esLeroy]="esLeroy"
-              (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-            </app-preview-3>
-            <!-- Vertical del configurador nuevo (sqlVertical) -->
-            <app-preview-3-nuevo *ngIf="item.nver" [item]="item"
-              (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-            </app-preview-3-nuevo>
-          </ng-container>
-          <app-preview-4 *ngSwitchCase="4" [item]="item" [Cliente]="Cliente" [esLeroy]="esLeroy"
-            (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-          </app-preview-4>
-          <app-preview-7 *ngSwitchCase="7" [item]="item" [esLeroy]="esLeroy"
-            (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-          </app-preview-7>
-          <app-preview-6 *ngSwitchCase="6" [item]="item"
-            (onDelete)="DeleteLine($event)" (onEdit)="EditLine($event)">
-          </app-preview-6>
-        </ng-container>
-      </ng-container>
-    </div>
-  </div>
-
-  <!-- Total y finalizar -->
-  <div class="cfg-cajon-pie" *ngIf="Cesta.length > 0">
-    <div class="cfg-cajon-fila cfg-cajon-total">
-      <span>Total</span>
-      <div>
-        <strong>{{ TotalCesta | number : "1.2-2" }} €</strong>
-        <small *ngIf="TotalCestaC1">{{ TotalCestaC1 }}</small>
-      </div>
-    </div>
-    <button type="button" class="cfg-btn cfg-btn-primario cfg-btn-bloque"
-      (click)="CerrarCesta(); ShowBtns('pedido'); staticModal2.show()">
-      {{ "FINALIZAR PEDIDO" | translate }}
-    </button>
-    <button type="button" class="cfg-btn cfg-btn-bloque"
-      (click)="CerrarCesta(); ShowBtns('presupuesto'); staticModal2.show()">
-      {{ "FINALIZAR PRESUPUESTO" | translate }}
-    </button>
-  </div>
-</aside>
-<!-- CESTA -->
 
 <!-- PRESUPUESTOS -->
 <div class="cfg-page" [hidden]="bConfigurador != 2">

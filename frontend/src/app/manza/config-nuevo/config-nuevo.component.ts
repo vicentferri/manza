@@ -3,7 +3,7 @@ import { SMAPIService } from '../config/smapi.service';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { ToastrService } from 'ngx-toastr';
 import { ModalDirective } from 'ngx-bootstrap/modal';
-import { DomSanitizer } from "@angular/platform-browser";
+import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
 import { Router } from '@angular/router';
 import { DesgloseComponent } from '../desglose/desglose.component';
 import { HaruService } from '../../services/haru.service';
@@ -17,7 +17,7 @@ import { JaponesNuevoComponent } from '../japones-nuevo/japones-nuevo.component'
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import {
   PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO, ProductoPerfil, DocumentoPerfil,
-  productoDe, motorNuevo
+  productoDe, motorNuevo, documentosDe
 } from '../config/perfil-configurador.service';
 import { PedirComo } from '../pedir-como/pedir-como.component';
 import { ImpresionDocumentoComponent } from '../../shared/impresion-documento/impresion-documento.component';
@@ -112,6 +112,74 @@ export class ConfigNuevoComponent implements OnInit {
     return (this.perfilCfg.parametros && this.perfilCfg.parametros['logo']) || (this.esLeroy ? 'LM' : 'SM');
   }
 
+  /* Marca de la barra superior (rediseño, decisión J): el cliente efectivo. null = interno sin «Pedir como»
+     (solo sale SOLARMANES con el usuario); si no, el cliente y su tienda, y al lado SOLARMANES / Proveedor */
+  get marcaCliente(): { titulo: string, sub: string } | null {
+    if (this.comoActual) {
+      return { titulo: this.comoActual.descripcion, sub: this.comoActual.tienda ? this.comoActual.tienda.nombre : '' };
+    }
+    if (this.isInterno || this.Cliente == '4') { return null; }
+    return { titulo: this.esLeroy ? 'LEROY MERLIN' : (this.nombreCentroEmp || this.nombreCentro), sub: this.nombreCentro };
+  }
+
+  /* Nombre del usuario interno bajo SOLARMANES */
+  get usuarioInterno(): string {
+    return this.nombreCentroEmp || this.UserName || '';
+  }
+
+  /* Pantalla del configurador (no las listas de pedidos o presupuestos): promoción y pestañas de producto */
+  get enConfigurador(): boolean {
+    return !(this.bConfigurador == 1 || this.bConfigurador == 2 || this.bConfigurador == 3);
+  }
+
+  /* Promoción cerrada con el aspa (hasta recargar la página) */
+  promoCerrada = false;
+
+  /* ---------- Columna izquierda: foto de ambiente y documentación (rediseño, fase 3) ---------- */
+
+  /* Fotos de ambiente por tipo de producto (sqlFotosAmbiente/01), se suben en Configuración → Productos */
+  fotosProducto: { [tipo: number]: { version: number; pie: string; pie_pt: string } } = {};
+
+  private cargarFotosProducto(): void {
+    this.accConfigurador.fotosProductos().subscribe(
+      lista => {
+        const fotos = {};
+        (lista || []).forEach(f => { fotos[f.tipo] = f; });
+        this.fotosProducto = fotos;
+      },
+      () => { this.fotosProducto = {}; }
+    );
+  }
+
+  get fotoActual(): { url: string; pie: string } | null {
+    const f = this.fotosProducto[this.TipoCortina];
+    if (!f) { return null; }
+    const pie = String(this.Idioma).toLowerCase() === 'pt' ? (f.pie_pt || f.pie) : f.pie;
+    return { url: this.accConfigurador.urlFotoProducto(this.TipoCortina, f.version), pie: pie || '' };
+  }
+
+  /* Documentos del perfil para el producto elegido (Cotas, Componentes, Instrucciones...) */
+  get documentosProducto(): DocumentoPerfil[] {
+    /* El enrollable nuevo es siempre subtipo 1: los del subtipo 2 (Cajón ZIP del enrollable antiguo) no van aquí;
+       en el configurador nuevo el cajón es un producto propio (tipo 6) con sus documentos (sqlPerfiles/18) */
+    if (Number(this.TipoCortina) === 1) {
+      return documentosDe(this.perfilCfg, this.TipoCortina, 1);
+    }
+    return documentosDe(this.perfilCfg, this.TipoCortina);
+  }
+
+  /* Con foto o con documentos sale la columna izquierda; si no, el formulario ocupa todo el ancho */
+  get conColumnaVisual(): boolean {
+    /* en Express no hay foto ni documentación: el producto a todo el ancho (fase 7) */
+    return this.modoCfg !== 'express' && (!!this.fotoActual || this.documentosProducto.length > 0);
+  }
+
+  /* Nombre del producto elegido, el del perfil (Solar Mini o Compac según el cliente) */
+  get nombreProducto(): string {
+    const p = this.productosVisibles.find(x => x.tipo == this.TipoCortina);
+    return p ? p.nombre : '';
+  }
+
   /* Documentos de la barra superior (p. ej. la tarifa en PDF de Leroy) */
   get documentosBarra(): DocumentoPerfil[] {
     if (this.perfilCfg.documentos && this.perfilCfg.documentos.length > 0) {
@@ -176,8 +244,6 @@ export class ConfigNuevoComponent implements OnInit {
   TransmitOK = 0;
   isCopied1 = false;
   bConfigurador = 0;
-  // Panel lateral de la cesta, que se abre sobre el configurador
-  cestaAbierta = false;
   bEjecucion = 0;
   NumeroCortinas = 0;
   esCadena = 0;
@@ -188,6 +254,11 @@ export class ConfigNuevoComponent implements OnInit {
   btnPresupuesto = 0;
   btnPedido = 0;
   modoFinalizar = ''; // 'pedido', 'presupuesto' o '' (las dos opciones)
+  /* Tipo de documento elegido al principio (rediseño, fase 6, decisión B): Pedido al entrar */
+  tipoDoc: 'pedido' | 'presupuesto' = 'pedido';
+  /* Configurador Visual o Express (rediseño, fase 7); se recuerda en el navegador */
+  modoCfg: 'visual' | 'express' = 'visual';
+  nuevoPreguntando = false;
   // Último documento enviado desde la ventana de finalizar, para poder imprimirlo
   docEnviado: 'pedido' | 'presupuesto' | '' = '';
   idDocumento = 0;
@@ -276,10 +347,12 @@ export class ConfigNuevoComponent implements OnInit {
 
   ngOnInit(): any {
     this.hayBorrador = !!localStorage.getItem('pedido_borrador');
+    this.modoCfg = localStorage.getItem('cfg_modo') === 'express' ? 'express' : 'visual';
     this.GetIdioma();
     this.Logged = this.CheckIfLogged();
     this.restaurarComo();
     this.cargarPerfil();
+    this.cargarFotosProducto();
   }
 
   /* ---------- Pedir como cliente ---------- */
@@ -361,6 +434,12 @@ export class ConfigNuevoComponent implements OnInit {
       const enUsuario = !!this.productosUsuario['prod_' + tipo];
       this.productos['prod_' + tipo] = enPerfil ? (enUsuario && enPerfil.visible) : enUsuario;
     });
+    /* Si el producto elegido no está entre los visibles (p. ej. el enrollable en ANTIGUO y solo el Cajón ZIP
+       en NUEVO), se abre el primero visible: si no, el formulario saldría vacío */
+    const visibles = this.productosVisibles;
+    if (visibles.length > 0 && !visibles.some(p => p.tipo == this.TipoCortina)) {
+      this.Tipo(visibles[0].tipo);
+    }
   }
 
   ChangeUser() {
@@ -725,36 +804,248 @@ export class ConfigNuevoComponent implements OnInit {
     }
   }
 
-  // La cesta ya no es una pantalla aparte: se abre el panel lateral sobre el configurador
+  /* «Pedido en curso» (rediseño, fase 5): la cesta es una tabla bajo el configurador; «Ver cesta» baja hasta ella */
   VerPedido() {
     this.bConfigurador = 0;
-    this.cestaAbierta = true;
-    this.editingItem = null;
     this.CalculaTotalCesta();
-  }
-
-  CerrarCesta() {
-    this.cestaAbierta = false;
-  }
-
-  @HostListener('document:keydown.escape')
-  CerrarCestaConEscape() {
-    this.cestaAbierta = false;
+    setTimeout(() => this.irA('cfg-pedido'), 0);
   }
 
   VerConfigurador() {
     this.bConfigurador = 0;
-    this.cestaAbierta = false;
   }
 
   VerPedidos() {
     this.bConfigurador = 3;
-    this.cestaAbierta = false;
   }
 
   VerPresupuestos() {
     this.bConfigurador = 2;
-    this.cestaAbierta = false;
+  }
+
+  /* ---------- «Pedido en curso» (rediseño, fase 5, decisión C) ---------- */
+  detalleLineas: any[] = [];
+  lineaArmada: any = null;
+  private relojArmada: any = null;
+  lineaResaltada: any = null;
+
+  private irA(id: string): void {
+    const el = document.getElementById(id);
+    if (!el) { return; }
+    /* justo bajo la cabecera fija (barra superior + barra del documento con las pestañas) */
+    const barra = document.querySelector('.cfg-v2 .cfg-barra');
+    const alto = barra ? barra.getBoundingClientRect().bottom : 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.pageYOffset - alto - 12, behavior: 'smooth' });
+  }
+
+  get numeroEditando(): number { return this.editingItem ? this.Cesta.indexOf(this.editingItem) + 1 : 0; }
+
+  /* Nombre del producto (el del perfil, si lo tiene) */
+  nombreLinea(item: any): string {
+    const p = this.productosVisibles.find(x => x.tipo == item.TipoCortina);
+    if (p) { return p.nombre; }
+    return ({ 1: 'Enrollable', 2: 'Panel japonés', 3: 'Vertical', 4: 'Solar Mini', 6: 'Cajón ZIP', 7: 'HoneyComb' } as any)[item.TipoCortina] || '';
+  }
+
+  /* Tejido y color de la línea (el Solar Mini antiguo los guarda en com_) */
+  tejidoLinea(item: any): string {
+    const tipo = item.tej_tipo_text || item.com_tej_tipo_text || '';
+    const color = item.tej_color_text || item.com_tej_color_text || '';
+    return [tipo, color].filter(x => !!x).join(' · ');
+  }
+
+  /* Lo que lleva aparte del tejido: modalidad, accionamiento, perfil... */
+  extraLinea(item: any): string {
+    const pj = item.pj || {}, ver = item.ver || {}, zip = item.zip || {};
+    switch (Number(item.TipoCortina)) {
+      case 1: return [item.acc_tipo_text, item.acc_marca_text, item.acc_posicion_text].filter(x => !!x).join(' · ');
+      case 2: return item.npj ? [pj.modalidad, pj.vias].filter(x => !!x).join(' · ') : '';
+      case 3: return item.nver ? [ver.tipo, ver.modalidad, ver.accionamiento].filter(x => !!x).join(' · ') : '';
+      case 4: return [item.com_acc_tipo_text || item.acc_tipo_text, item.com_acc_posicion_text].filter(x => !!x).join(' · ');
+      case 6: return [zip.modelo, zip.tipoMotor].filter(x => !!x).join(' · ');
+      case 7: return [item.color_perfil_text, item.hc_accionamiento_text].filter(x => !!x).join(' · ');
+    }
+    return '';
+  }
+
+  /* Como en las tarjetas: solo tejido del panel son lamas; la vertical inclinada, espacio y alturas */
+  medidasLinea(item: any): string {
+    const pj = item.pj || {}, ver = item.ver || {};
+    if (item.npj && pj.modalidadCodigo === 'SOLO_TEJIDO') { return pj.numLamas + ' × ' + pj.anchoPortatela + ' × ' + pj.altoLama; }
+    if (item.nver && ver.tipoCodigo === 'INCLINADA') { return item.ancho + ' · ' + ver.altoMin + '-' + ver.altoMax; }
+    if (item.ancho > 0 && item.alto > 0) { return item.ancho + ' × ' + item.alto; }
+    if (item.ancho > 0) { return String(item.ancho); }
+    return item.alto > 0 ? String(item.alto) : '';
+  }
+
+  unidadesLinea(item: any): string {
+    const pj = item.pj || {}, ver = item.ver || {};
+    const n = Number(item.cantidad || item.PJ_Cantidad_1 || item.PV_Cantidad_1 || 0);
+    if (item.npj && pj.modalidadCodigo === 'SOLO_RIEL') { return n + (n === 1 ? ' riel' : ' rieles'); }
+    if (item.nver && ver.modalidadCodigo === 'SOLO_TEJIDO') { return n + (n === 1 ? ' lama' : ' lamas'); }
+    if (item.nver && ver.modalidadCodigo === 'SOLO_MECANISMO') { return n + (n === 1 ? ' riel' : ' rieles'); }
+    return String(n);
+  }
+
+  importeLinea(item: any): number { return item && item.getTotal ? Number(item.getTotal()) || 0 : 0; }
+  c1Linea(item: any): string { return item && item.precios ? item.precios['T' + item.TipoCortina + '_PVP_C1'] || '' : ''; }
+
+  /* Las líneas en formato antiguo (de presupuestos viejos) no se pueden cargar en los productos nuevos */
+  editableLinea(item: any): boolean {
+    switch (Number(item.TipoCortina)) {
+      case 1: return !!item.nacc;
+      case 2: return !!item.npj;
+      case 3: return !!item.nver;
+      case 4: return !!item.nmini;
+      case 6: return !!item.nzip;
+      case 7: return true;
+    }
+    return false;
+  }
+
+  verDetalleLinea(item: any): boolean { return this.detalleLineas.indexOf(item) >= 0; }
+  cambiarDetalleLinea(item: any): void {
+    const i = this.detalleLineas.indexOf(item);
+    if (i >= 0) { this.detalleLineas.splice(i, 1); } else { this.detalleLineas.push(item); }
+  }
+
+  /* Duplicar: una copia justo debajo (decisión del usuario: directa, sin pasar por el formulario) */
+  DuplicarLinea(item: any): void {
+    const copia = new CortinaTipo(item.codeCentro);
+    Object.assign(copia, JSON.parse(JSON.stringify(item)));
+    this.Cesta.splice(this.Cesta.indexOf(item) + 1, 0, copia);
+    this.resaltar(copia);
+    this.CalculaTotalCesta();
+  }
+
+  /* ✕ con doble clic: el primero pide «¿Seguro?» unos segundos, el segundo borra */
+  BorrarLinea(item: any): void {
+    if (this.lineaArmada !== item) {
+      this.lineaArmada = item;
+      clearTimeout(this.relojArmada);
+      this.relojArmada = setTimeout(() => this.lineaArmada = null, 2500);
+      return;
+    }
+    clearTimeout(this.relojArmada);
+    this.lineaArmada = null;
+    const pos = this.Cesta.indexOf(item);
+    if (pos > -1) { this.Cesta.splice(pos, 1); }
+    if (this.editingItem === item) { this.editingItem = null; }
+    const d = this.detalleLineas.indexOf(item);
+    if (d >= 0) { this.detalleLineas.splice(d, 1); }
+    this.CalculaTotalCesta();
+  }
+
+  /* ---------- Pedido o Presupuesto al principio (rediseño, fase 6, decisión B) ---------- */
+  get etiquetaDoc(): string { return this.tipoDoc === 'pedido' ? 'Pedido en curso' : 'Presupuesto en curso'; }
+
+  /* Las líneas son las mismas para los dos (altaPedido y altaPresupuesto envían la misma cesta): solo cambia a dónde van */
+  cambiarTipoDoc(tipo: 'pedido' | 'presupuesto'): void {
+    if (tipo === this.tipoDoc) { return; }
+    this.tipoDoc = tipo;
+    const n = this.Cesta.length;
+    if (n > 0) {
+      this.toaster.info((n === 1 ? 'La línea pasa' : 'Las ' + n + ' líneas pasan') + (tipo === 'pedido' ? ' al pedido' : ' al presupuesto'), 'Configurador');
+    }
+  }
+
+  /* «Nuevo pedido / presupuesto»: confirmación en la página, sin confirm(); el foco va a Cancelar y Escape la cierra */
+  abrirNuevo(): void {
+    this.nuevoPreguntando = true;
+    setTimeout(() => { const b = document.querySelector('.cfg-v2 .cfg-dialogo-cancelar') as HTMLElement; if (b) { b.focus(); } }, 0);
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarNuevoConEscape(): void { this.nuevoPreguntando = false; this.videoUrl = null; }
+
+  /* ---------- Vídeo de la documentación (p. ej. el de montaje de la HoneyComb, sqlPerfiles/17) ----------
+     Un documento con dirección de YouTube se abre en una ventana de la página (youtube-nocookie);
+     al cerrarla se quita el iframe para que deje de sonar */
+  videoUrl: SafeResourceUrl = null;
+  videoTitulo = '';
+
+  esVideo(d: DocumentoPerfil): boolean {
+    return /youtube\.com|youtu\.be/i.test(d.url || '');
+  }
+
+  abrirVideo(d: DocumentoPerfil): void {
+    const m = /(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(d.url || '');
+    if (!m) { window.open(d.url, '_blank', 'noopener'); return; }
+    this.videoTitulo = d.etiqueta;
+    this.videoUrl = this.domSanitizer.bypassSecurityTrustResourceUrl('https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&rel=0');
+    setTimeout(() => { const b = document.querySelector('.cfg-v2 .cfg-video-cerrar') as HTMLElement; if (b) { b.focus(); } }, 0);
+  }
+
+  NuevoDocumento(): void {
+    this.nuevoPreguntando = false;
+    this.Cesta = [];
+    this.editingItem = null;
+    this.detalleLineas = [];
+    this.lineaArmada = null;
+    this.ReferenciaTienda = '';
+    this.NumeroPedido = '';
+    this.TransmitOK = 0;
+    this.bConfigurador = 0;
+    this.CalculaTotalCesta();
+  }
+
+  /* ---------- Modo Express (rediseño, fase 7) ---------- */
+  cambiarModoCfg(modo: 'visual' | 'express'): void {
+    this.modoCfg = modo;
+    localStorage.setItem('cfg_modo', modo);
+  }
+
+  private get productoActivo(): any {
+    switch (Number(this.TipoCortina)) {
+      case 1: return this.enrollableNuevoRef;
+      case 2: return this.japonesNuevoRef;
+      case 3: return this.verticalNuevoRef;
+      case 4: return this.compacNuevoRef;
+      case 6: return this.zipNuevoRef;
+      case 7: return this.honeycombNuevoRef;
+    }
+    return null;
+  }
+
+  /* Intro en un campo (Express): calcula el precio si hace falta y añade la línea (o guarda los cambios);
+     después vacía las medidas, deja Cantidad en 1 y pone el foco en la primera medida vacía. Lo demás se queda para la siguiente */
+  introExpress(ev: KeyboardEvent): void {
+    const campo = ev.target as HTMLElement;
+    if (this.modoCfg !== 'express' || !campo || campo.tagName !== 'INPUT') { return; }
+    const p = this.productoActivo;
+    if (!p || p.calculando) { return; }
+    ev.preventDefault();
+    const anadir = () => {
+      if (!p.precioVigente) { return; }
+      p.Agregar();
+      ['ancho', 'alto', 'anchoCristal', 'altoCristal', 'anchoExterior', 'altoExterior'].forEach(k => { if (k in p) { p[k] = null; } });
+      p.cantidad = 1;
+      setTimeout(() => {
+        const c = Array.from(document.querySelectorAll('.cfg-v2 .cfg-panel input[type="number"]'))
+          .find((x: HTMLInputElement) => !x.value && !x.disabled && x.offsetParent !== null) as HTMLInputElement;
+        if (c) { c.focus(); c.select(); }
+      }, 0);
+    };
+    if (p.precioVigente) { anadir(); return; }
+    p.CalcularPrecio();
+    if (!p.calculando) { return; } // no ha podido calcular: el producto ya ha dicho qué falta
+    const inicio = Date.now();
+    const espera = setInterval(() => {
+      if (p.calculando && Date.now() - inicio < 15000) { return; }
+      clearInterval(espera);
+      anadir();
+    }, 100);
+  }
+
+  CancelarEdicion(): void {
+    const linea = this.editingItem;
+    this.editingItem = null;
+    if (linea) { setTimeout(() => this.irA('cfg-pedido'), 0); }
+  }
+
+  private resaltar(item: any): void {
+    this.lineaResaltada = item;
+    setTimeout(() => { if (this.lineaResaltada === item) { this.lineaResaltada = null; } }, 1800);
   }
 
   Exit() {
@@ -771,6 +1062,7 @@ export class ConfigNuevoComponent implements OnInit {
       this.TransmitOK = 0;
       this.Cesta = [];
       this.NumeroPedido = "";
+      this.editingItem = null;
     }
     this.CalculaTotalCesta();
   }
@@ -811,6 +1103,8 @@ export class ConfigNuevoComponent implements OnInit {
   }
 
   BudgetLoaded(event: any): void {
+    this.tipoDoc = 'presupuesto';
+    this.editingItem = null;
     this.Cesta = [];
     this.ReferenciaTienda = event.refcliente;
 
@@ -1427,17 +1721,23 @@ export class ConfigNuevoComponent implements OnInit {
   }
 
   EditLine(item: any): void {
-    this.cestaAbierta = false;
     this.editingItem = item;
     this.TipoCortina = item.TipoCortina;
     if (item.TipoCortina === 1) {
       this.SubTipoCortina = item.SubTipoCortina || 1;
     }
     this.bConfigurador = 0;
-    setTimeout(() => this.applyEdicion(item), 0);
+    setTimeout(() => { this.applyEdicion(item); this.irA('cfg-producto'); }, 0);
   }
 
-  applyEdicion(item: any): void {
+  applyEdicion(item: any, intentos = 0): void {
+    /* Si la línea es de otro producto, su componente se acaba de crear y aún está cargando las opciones
+       (tejidos, perfiles…): sin ellas la edición pierde el tejido. Se espera a que terminen (máx. 15 s) */
+    const p = this.productoActivo;
+    if (p && p.cargando && intentos < 150) {
+      setTimeout(() => this.applyEdicion(item, intentos + 1), 100);
+      return;
+    }
     /* Como en el contenedor antiguo, los componentes nuevos solo reciben líneas con su selección (nacc, npj…):
        una línea en formato antiguo (de un presupuesto viejo) no se puede editar aquí */
     switch (item.TipoCortina) {
@@ -1453,6 +1753,8 @@ export class ConfigNuevoComponent implements OnInit {
   NewPage(): void { }
 
   Tipo(value: number) {
+    /* otro producto: la línea que se editaba no se puede guardar con él */
+    if (value != this.TipoCortina) { this.editingItem = null; }
     this.TipoCortina = value;
   }
 
@@ -1508,10 +1810,12 @@ export class ConfigNuevoComponent implements OnInit {
       } else {
         this.Cesta.push(item);
       }
+      this.editingItem = null;
       this.VerPedido();
     } else {
       this.Cesta.push(item);
     }
+    this.resaltar(item);
     this.CalculaTotalCesta();
   }
 
