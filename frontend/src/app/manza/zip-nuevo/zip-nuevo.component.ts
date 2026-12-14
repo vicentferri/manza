@@ -45,6 +45,8 @@ export class ZipNuevoComponent implements OnChanges {
    @Input() codeCentro: string = '-1';
    @Input() SubCliente: string = '2';
    @Input() ReferenciaTienda: string = '';
+   /* el contenedor está editando una línea de «Pedido en curso»: el botón dice «Guardar cambios» (rediseño, fase 5) */
+   @Input() modoEdicion = false;
    @Output() onAdd = new EventEmitter<CortinaTipo>();
 
    readonly pasoMedida = PASO_MEDIDA;

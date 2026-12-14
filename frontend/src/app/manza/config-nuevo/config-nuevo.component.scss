@@ -1141,137 +1141,206 @@ $cfg-mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
     p { margin-bottom: 16px; }
   }
 
-  // ---------- Cesta: panel lateral ----------
-  .cfg-cajon-fondo {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 1039;
-    background: rgba(16, 24, 40, 0.35);
+  // ---------- «Pedido en curso» (rediseño, fase 5): tabla de líneas bajo el configurador ----------
+  .cfg-resumen-cesta {
+    .cfg-btn-bloque + .cfg-btn-bloque { margin-top: 10px; }
   }
 
-  .cfg-cajon {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1040;
-    display: flex;
-    flex-direction: column;
-    width: 460px;
-    max-width: 100vw;
-    background: $cfg-fondo;
-    box-shadow: -8px 0 24px rgba(16, 24, 40, 0.18);
-    font-family: $cfg-fuente;
-    transform: translateX(105%);
-    transition: transform 0.25s ease;
-
-    &.abierto { transform: translateX(0); }
-
-    // Las líneas, en versión compacta
-    .cfg-cesta-lista {
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-    }
-
-    .cfg-linea-fila {
-      grid-template-columns: 36px minmax(0, 1fr) auto;
-      grid-template-areas:
-        "icono info importe"
-        ". uds botones";
-      gap: 10px 12px;
-      padding: 16px 18px;
-    }
-
-    .cfg-linea-icono { grid-area: icono; width: 36px; height: 36px; font-size: 0.95rem; }
-    .cfg-linea-info { grid-area: info; }
-    .cfg-linea-importe { grid-area: importe; align-self: start; }
-    .cfg-linea-uds { grid-area: uds; justify-self: start; }
-    .cfg-linea-botones { grid-area: botones; justify-self: end; }
-
-    .cfg-linea-cuerpo {
-      grid-template-columns: minmax(0, 1fr);
-      margin: 0 18px 16px;
-    }
-
-    .cfg-linea-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cfg-linea-precio { border-left: 0; border-top: 1px solid $cfg-borde; }
+  .cfg-pedido {
+    margin: 28px 0 40px;
+    scroll-margin-top: 160px;
   }
 
-  .cfg-cajon-cabecera {
+  .cfg-pedido-cab {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 20px;
-    background: $cfg-oscuro;
-    color: #fff;
+    gap: 10px 16px;
+    margin-bottom: 12px;
 
-    h3 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    h2 { margin: 0; color: $cfg-texto; font-size: 1.4rem; font-weight: 700; }
   }
 
-  .cfg-cajon-cerrar {
-    border: 0;
-    background: none;
-    color: #fff;
-    font-size: 1.6rem;
-    line-height: 1;
-    opacity: 0.8;
-    cursor: pointer;
-
-    &:hover { opacity: 1; }
-  }
-
-  .cfg-cajon-borradores {
+  .cfg-pedido-borradores {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 12px 20px;
+  }
+
+  .cfg-tabla {
+    overflow-x: auto;
+    border: 1px solid $cfg-borde;
+    border-radius: 14px;
     background: #fff;
-    border-bottom: 1px solid $cfg-borde;
 
-    .cfg-btn { height: 32px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    th {
+      padding: 12px 14px;
+      border-bottom: 1px solid $cfg-borde;
+      background: $cfg-nav;
+      color: $cfg-texto-suave;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-align: left;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e3ebf1;
+      color: $cfg-texto;
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
   }
 
-  .cfg-cajon-cuerpo {
-    flex: 1;
-    overflow-y: auto;
+  .cfg-t-num { width: 44px; color: $cfg-texto-suave; }
+  .cfg-t-der { text-align: right !important; white-space: nowrap; }
+  .cfg-t-acc { width: 1%; text-align: right; white-space: nowrap; }
+  .cfg-t-vacia { padding: 30px !important; color: $cfg-texto-suave !important; text-align: center; }
+
+  .cfg-t-prod {
+    small { display: block; margin-top: 2px; color: $cfg-texto-suave; font-size: 12.5px; }
+  }
+
+  .cfg-t-detalle {
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $cfg-azul;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    i { width: 10px; font-size: 10px; }
+  }
+
+  .cfg-t-importe {
+    span { font-weight: 600; }
+    small { display: block; color: $cfg-texto-suave; font-family: $cfg-mono; font-size: 11.5px; }
+  }
+
+  .cfg-t-fila { transition: background-color 0.6s; }
+  .cfg-t-editando td { background: rgba(245, 163, 0, 0.16); }
+  .cfg-t-nueva td { background: $cfg-azul-suave; }
+
+  // Detalle: la tarjeta de siempre, sin su borde
+  .cfg-t-det td {
+    padding: 0 14px 14px;
+    background: $cfg-nav;
+
+    .cfg-linea { border: 1px solid #e3ebf1; border-radius: 10px; background: #fff; }
+  }
+
+  .cfg-ico {
+    min-width: 40px;
+    min-height: 36px;
+    margin-left: 4px;
+    padding: 0 10px;
+    border: 1px solid $cfg-borde;
+    border-radius: 8px;
     background: #fff;
+    color: $cfg-texto;
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { border-color: $cfg-azul; color: $cfg-azul; }
+    &:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    &.cfg-ico-x.armado { border-color: $cfg-rojo; background: $cfg-rojo; color: #fff; }
   }
 
-  .cfg-cajon-pie {
-    padding: 16px 20px 20px;
-    background: #fff;
-    border-top: 1px solid $cfg-borde;
-    box-shadow: 0 -4px 12px rgba(16, 24, 40, 0.06);
-  }
-
-  // FINALIZAR PEDIDO y FINALIZAR PRESUPUESTO, uno debajo del otro (resumen y cesta)
-  .cfg-resumen-cesta,
-  .cfg-cajon-pie {
-    .cfg-btn-bloque + .cfg-btn-bloque { margin-top: 10px; }
-  }
-
-  .cfg-cajon-fila {
+  .cfg-pedido-pie {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 8px;
-    color: $cfg-texto-suave;
-    font-size: 0.85rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px 14px;
+    margin-top: 16px;
 
-    strong { color: $cfg-texto; }
+    .cfg-b { min-height: 44px; padding: 0 20px; font-size: 13px; }
   }
 
-  .cfg-cajon-total {
-    margin-bottom: 14px;
+  .cfg-pedido-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-right: 8px;
 
-    > div { text-align: right; }
-    strong { display: block; font-family: $cfg-mono; font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
-    small { color: #4b5563; font-family: $cfg-mono; font-size: 0.8rem; font-weight: 500; }
+    span { color: $cfg-texto-suave; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+    strong { font-size: 2rem; font-weight: 600; line-height: 1.1; }
+    small { color: $cfg-texto-suave; font-family: $cfg-mono; font-size: 12px; }
+  }
+
+  .cfg-oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  // Franja ámbar mientras se edita una línea
+  .cfg-editando {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border: 1px solid rgba(245, 163, 0, 0.55);
+    border-left: 4px solid $cfg-ambar;
+    border-radius: 8px;
+    background: rgba(245, 163, 0, 0.12);
+    color: $cfg-texto;
+    font-size: 14px;
+    font-weight: 500;
+
+    i { margin-right: 4px; color: #b07400; }
+  }
+
+  // Móvil: cada línea es una tarjeta compacta
+  @media (max-width: 760px) {
+    .cfg-tabla {
+      border: 0;
+      background: none;
+
+      thead { display: none; }
+      table, tbody, tr, td { display: block; }
+
+      .cfg-t-fila {
+        position: relative;
+        margin-top: 10px;
+        padding: 12px 14px 10px 44px;
+        border: 1px solid $cfg-borde;
+        border-radius: 12px;
+        background: #fff;
+      }
+
+      td { padding: 2px 0; border: 0; }
+      .cfg-t-num { position: absolute; top: 12px; left: 14px; width: auto; padding: 0; }
+      .cfg-t-der { display: flex; justify-content: space-between; text-align: left !important; }
+      .cfg-t-der::before { content: attr(data-et); color: $cfg-texto-suave; font-family: $cfg-fuente; font-size: 12px; }
+      .cfg-t-importe { align-items: baseline; small { margin-left: 8px; } }
+      .cfg-t-acc { width: auto; padding-top: 8px; text-align: left; }
+      .cfg-ico:first-child { margin-left: 0; }
+      .cfg-t-vacia { border: 1px solid $cfg-borde; border-radius: 12px; background: #fff; }
+      .cfg-t-det td { padding: 8px 0 0; background: none; }
+    }
+
+    .cfg-pedido-pie {
+      .cfg-pedido-total { width: 100%; }
+      .cfg-b { flex: 1 1 100%; }
+    }
   }
 
   // Botón de la cesta en la cabecera del resumen

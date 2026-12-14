@@ -413,5 +413,22 @@
     "Proveedor": "Fornecedor",
     "Pedir como": "Pedir como",
     "Pidiendo como": "A pedir como",
-    "Volver a Solarmanes": "Voltar a Solarmanes"
+    "Volver a Solarmanes": "Voltar a Solarmanes",
+    "Pedido en curso": "Pedido em curso",
+    "Uds.": "Uds.",
+    "Importe": "Valor",
+    "Acciones": "Ações",
+    "Añade tu primera línea desde el configurador.": "Adicione a primeira linha a partir do configurador.",
+    "Editar": "Editar",
+    "Duplicar": "Duplicar",
+    "¿Seguro?": "Tem a certeza?",
+    "Editar línea": "Editar linha",
+    "Duplicar línea": "Duplicar linha",
+    "Eliminar línea": "Eliminar linha",
+    "Línea en formato antiguo: no se puede editar aquí": "Linha em formato antigo: não pode ser editada aqui",
+    "Total del documento": "Total do documento",
+    "Editando la línea": "A editar a linha",
+    "cambia lo que necesites y guarda.": "altere o que precisar e guarde.",
+    "Cancelar edición": "Cancelar edição",
+    "Guardar cambios": "Guardar alterações"
 }

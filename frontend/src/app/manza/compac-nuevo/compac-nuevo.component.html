@@ -221,7 +221,7 @@
             <div class="col-md-3 col-6 form-group text-right">
                <button type="button" class="btn btn-success" (click)="Agregar()" [disabled]="!precioVigente"
                   [title]="precioVigente ? '' : 'Calcule el precio antes de añadir'">
-                  <i class="fa fa-plus"></i> {{ "AGREGAR" | translate }}
+                  <i class="fa" [class.fa-plus]="!modoEdicion" [class.fa-check]="modoEdicion"></i> {{ (modoEdicion ? "Guardar cambios" : "AGREGAR") | translate }}
                </button>
             </div>
          </div>
