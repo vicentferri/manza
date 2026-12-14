@@ -160,6 +160,11 @@ export class ConfigNuevoComponent implements OnInit {
 
   /* Documentos del perfil para el producto elegido (Cotas, Componentes, Instrucciones...) */
   get documentosProducto(): DocumentoPerfil[] {
+    /* El enrollable nuevo es siempre subtipo 1: los del subtipo 2 (Cajón ZIP del enrollable antiguo) no van aquí;
+       en el configurador nuevo el cajón es un producto propio (tipo 6) con sus documentos (sqlPerfiles/18) */
+    if (Number(this.TipoCortina) === 1) {
+      return documentosDe(this.perfilCfg, this.TipoCortina, 1);
+    }
     return documentosDe(this.perfilCfg, this.TipoCortina);
   }
 
@@ -429,6 +434,12 @@ export class ConfigNuevoComponent implements OnInit {
       const enUsuario = !!this.productosUsuario['prod_' + tipo];
       this.productos['prod_' + tipo] = enPerfil ? (enUsuario && enPerfil.visible) : enUsuario;
     });
+    /* Si el producto elegido no está entre los visibles (p. ej. el enrollable en ANTIGUO y solo el Cajón ZIP
+       en NUEVO), se abre el primero visible: si no, el formulario saldría vacío */
+    const visibles = this.productosVisibles;
+    if (visibles.length > 0 && !visibles.some(p => p.tipo == this.TipoCortina)) {
+      this.Tipo(visibles[0].tipo);
+    }
   }
 
   ChangeUser() {
