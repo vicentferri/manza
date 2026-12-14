@@ -1197,6 +1197,25 @@ $cfg-mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
     p { margin-bottom: 16px; }
   }
 
+  // ---------- Modo Express (rediseño, fase 7) ----------
+  .cfg-modo button { text-transform: uppercase; }
+
+  .cfg-teclas {
+    margin: 10px 0 0;
+    color: #5d7280;
+    font-size: 12px;
+
+    kbd {
+      padding: 1px 6px;
+      border: 1px solid #b9cbd7;
+      border-radius: 4px;
+      background: #fff;
+      color: $cfg-texto;
+      font-size: 11px;
+      box-shadow: 0 1px 0 #b9cbd7;
+    }
+  }
+
   // ---------- «Pedido en curso» (rediseño, fase 5): tabla de líneas bajo el configurador ----------
   .cfg-resumen-cesta {
     .cfg-btn-bloque + .cfg-btn-bloque { margin-top: 10px; }

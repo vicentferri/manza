@@ -29,7 +29,7 @@
          <!-- Atajo «Color componentes» (rediseño, fase 4): copia el color a cadena, soporte, tapa y contrapeso si lo tienen -->
          <div class="row" *ngIf="coloresComponentes.length > 0">
             <div class="col-12 form-group">
-               <manza-muestras-color etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
                   (cambio)="elegirColorComponentes()"></manza-muestras-color>
                <div class="enx-nota">Se copia a la cadena, el soporte, la tapa y el contrapeso si lo tienen; cada uno se puede cambiar después.</div>
             </div>
@@ -83,7 +83,7 @@
                <input type="number" class="form-control form-control-sm" min="1" step="0.5" [(ngModel)]="longitud" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="sel.tipo_cadena && coloresCadena.length > 0">
-               <manza-muestras-color etiqueta="Color de cadena" [opciones]="coloresCadena" [(valor)]="sel.color_cadena" (cambio)="cambiar('color_cadena')" vacio="Sin colores"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color de cadena" [opciones]="coloresCadena" [(valor)]="sel.color_cadena" (cambio)="cambiar('color_cadena')" vacio="Sin colores"></manza-muestras-color>
             </div>
          </div>
 
@@ -216,7 +216,7 @@
             </select>
          </div>
          <div class="col-md-3 col-6 form-group" *ngIf="sel.soporte && coloresSoporte.length > 0">
-            <manza-muestras-color etiqueta="Color del soporte" [opciones]="coloresSoporte" [(valor)]="sel.soporte_color" (cambio)="cambiar('soporte_color')" vacio="Sin colores"></manza-muestras-color>
+            <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color del soporte" [opciones]="coloresSoporte" [(valor)]="sel.soporte_color" (cambio)="cambiar('soporte_color')" vacio="Sin colores"></manza-muestras-color>
          </div>
       </div>
       <div class="row">
@@ -228,7 +228,7 @@
             </select>
          </div>
          <div class="col-md-3 col-6 form-group" *ngIf="sel.tapa && coloresTapa.length > 0">
-            <manza-muestras-color etiqueta="Color de la tapa" [opciones]="coloresTapa" [(valor)]="sel.tapa_color" (cambio)="cambiar('tapa_color')" vacio="Sin colores"></manza-muestras-color>
+            <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color de la tapa" [opciones]="coloresTapa" [(valor)]="sel.tapa_color" (cambio)="cambiar('tapa_color')" vacio="Sin colores"></manza-muestras-color>
          </div>
       </div>
       <div class="row">
@@ -241,7 +241,7 @@
             <app-contrapeso-imagen *ngIf="fotoContrapeso" [cliente]="Cliente" [contrapeso]="fotoContrapeso" [contrapesos]="fotosContrapeso"></app-contrapeso-imagen>
          </div>
          <div class="col-md-3 col-6 form-group" *ngIf="sel.contrapeso && coloresContrapeso.length > 0">
-            <manza-muestras-color etiqueta="Color del contrapeso" [opciones]="coloresContrapeso" [(valor)]="sel.contrapeso_color" (cambio)="cambiar('contrapeso_color')" vacio="Sin colores"></manza-muestras-color>
+            <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color del contrapeso" [opciones]="coloresContrapeso" [(valor)]="sel.contrapeso_color" (cambio)="cambiar('contrapeso_color')" vacio="Sin colores"></manza-muestras-color>
          </div>
       </div>
    </div>
@@ -264,7 +264,7 @@
    </div>
 
    <!-- PRECIO Y AÑADIR -->
-   <div class="enx-seccion">
+   <div class="enx-seccion enx-seccion-precio">
       <div class="enx-titulo">Precio</div>
       <div class="row align-items-end">
          <div class="col-md-3 col-6 form-group" *ngIf="!conRejilla">

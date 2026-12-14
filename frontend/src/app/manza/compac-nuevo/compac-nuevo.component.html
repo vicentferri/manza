@@ -52,7 +52,7 @@
          <!-- Atajo «Color componentes» (rediseño, fase 4) -->
          <div class="row" *ngIf="coloresComponentes.length > 0">
             <div class="col-12 form-group">
-               <manza-muestras-color etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
                   (cambio)="elegirColorComponentes()"></manza-muestras-color>
                <div class="enx-nota">Se copia a la perfilería, la cadena, las tapas y la guía si lo tienen; cada uno se puede cambiar después.</div>
             </div>
@@ -71,7 +71,7 @@
                </div>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="modoPerfil === 'color'">
-               <manza-muestras-color [etiqueta]="'COLORPERFILERIA' | translate" [opciones]="coloresPerfil" [(valor)]="colorPerfil" vacio="Sin colores"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" [etiqueta]="'COLORPERFILERIA' | translate" [opciones]="coloresPerfil" [(valor)]="colorPerfil" vacio="Sin colores"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="modoPerfil === 'ral'">
                <label>Color RAL</label>
@@ -85,7 +85,7 @@
          <div class="enx-titulo">Accionamiento</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
-               <manza-muestras-color [etiqueta]="'COLORCADENA' | translate" [opciones]="coloresCadena" [(valor)]="colorCadena" (cambio)="cambiarColorCadena()" vacio="Sin colores de cadena"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" [etiqueta]="'COLORCADENA' | translate" [opciones]="coloresCadena" [(valor)]="colorCadena" (cambio)="cambiarColorCadena()" vacio="Sin colores de cadena"></manza-muestras-color>
             </div>
             <div class="col-md-2 col-6 form-group">
                <label>{{ "ALTURACADENA" | translate }} (cm)</label>
@@ -99,7 +99,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <manza-muestras-color [etiqueta]="'COLORTAPAS' | translate" [opciones]="coloresTapa" [(valor)]="colorTapa" vacio="Sin colores de tapas"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" [etiqueta]="'COLORTAPAS' | translate" [opciones]="coloresTapa" [(valor)]="colorTapa" vacio="Sin colores de tapas"></manza-muestras-color>
             </div>
          </div>
       </div>
@@ -116,7 +116,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="guia">
-               <manza-muestras-color etiqueta="Color de la guía" [opciones]="coloresGuia" [(valor)]="colorGuia" vacio="Sin colores"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color de la guía" [opciones]="coloresGuia" [(valor)]="colorGuia" vacio="Sin colores"></manza-muestras-color>
             </div>
          </div>
       </div>
@@ -192,7 +192,7 @@
       </div>
 
       <!-- PRECIO Y AÑADIR -->
-      <div class="enx-seccion">
+      <div class="enx-seccion enx-seccion-precio">
          <div class="enx-titulo">Precio</div>
          <div class="row align-items-end">
             <!-- con rejilla del cliente (Leroy) no hay T1/T2: su tarifa de siempre -->

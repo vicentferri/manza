@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, HostBinding } from '@angular/core';
 import { unionPorCodigo } from '../muestras-color/muestras-color.component';
 import { ToastrService } from 'ngx-toastr';
 import { CortinaTipo } from '../config/CortinaTipo';
@@ -47,6 +47,9 @@ export class ZipNuevoComponent implements OnChanges {
    @Input() ReferenciaTienda: string = '';
    /* el contenedor está editando una línea de «Pedido en curso»: el botón dice «Guardar cambios» (rediseño, fase 5) */
    @Input() modoEdicion = false;
+   /* Configurador Visual o Express (rediseño, fase 7): en Express, rejilla compacta y todo en desplegables */
+   @Input() modo: 'visual' | 'express' = 'visual';
+   @HostBinding('class.enx-express') get esExpress(): boolean { return this.modo === 'express'; }
    @Output() onAdd = new EventEmitter<CortinaTipo>();
 
    readonly pasoMedida = PASO_MEDIDA;

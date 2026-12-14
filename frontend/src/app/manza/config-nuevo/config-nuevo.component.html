@@ -31,6 +31,11 @@
       </button>
       <app-pedir-como *ngIf="panelComo" [actual]="comoActual" (elegir)="elegirComo($event)" (cerrar)="panelComo = false"></app-pedir-como>
     </div>
+    <!-- Configurador Visual o Express (fase 7) -->
+    <div class="cfg-seg cfg-modo" role="group" [attr.aria-label]="'Tipo de configurador' | translate" [hidden]="!enConfigurador">
+      <button type="button" [class.activo]="modoCfg == 'visual'" [attr.aria-pressed]="modoCfg == 'visual'" (click)="cambiarModoCfg('visual')">{{ "Visual" | translate }}</button>
+      <button type="button" [class.activo]="modoCfg == 'express'" [attr.aria-pressed]="modoCfg == 'express'" (click)="cambiarModoCfg('express')">{{ "Express" | translate }}</button>
+    </div>
     <div class="cfg-seg cfg-idioma" role="group" aria-label="Idioma">
       <button type="button" [class.activo]="Idioma == 'es'" (click)="Idioma = 'es'; ChangeIdioma()" title="Español">ES</button>
       <button type="button" [class.activo]="Idioma == 'pt'" (click)="Idioma = 'pt'; ChangeIdioma()" title="Português">PT</button>
@@ -123,7 +128,7 @@
         </a>
       </div>
     </aside>
-    <div class="cfg-panel" id="cfg-producto">
+    <div class="cfg-panel" id="cfg-producto" [class.cfg-panel-express]="modoCfg == 'express'" (keydown.enter)="introExpress($event)">
     <!-- Editando una línea de «Pedido en curso» (fase 5) -->
     <div class="cfg-editando" *ngIf="editingItem" role="status">
       <span><i class="fas fa-pen"></i> {{ "Editando la línea" | translate }} {{ numeroEditando }}: {{ "cambia lo que necesites y guarda." | translate }}</span>
@@ -137,43 +142,44 @@
       [codeCentro]="codeCentro"
       [SubCliente]="SubCliente"
       [ReferenciaTienda]="ReferenciaTienda"
-      [modoEdicion]="!!editingItem" (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-enrollable-nuevo>
 
     <!-- Panel japonés con las listas de Productos: solo clientes con su interruptor (SOL_ACC_PJ_CLIENTE) -->
     <manza-japones-nuevo *ngIf="TipoCortina == 2 && productos.prod_2 && pjNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      [modoEdicion]="!!editingItem" (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-japones-nuevo>
 
     <!-- Vertical con las listas de Productos: solo clientes con su interruptor (SOL_ACC_VER_CLIENTE) -->
     <manza-vertical-nuevo *ngIf="TipoCortina == 3 && productos.prod_3 && verNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      [modoEdicion]="!!editingItem" (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-vertical-nuevo>
 
     <!-- Solar Mini con las listas de Productos: solo clientes con su interruptor (SOL_ACC_MINI_CLIENTE) -->
     <manza-compac-nuevo *ngIf="TipoCortina == 4 && productos.prod_4 && miniNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      [modoEdicion]="!!editingItem" (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-compac-nuevo>
 
     <!-- CAJÓN ZIP con las listas de Productos: solo clientes con su interruptor (SOL_ACC_ZIP_CLIENTE) -->
     <manza-zip-nuevo *ngIf="TipoCortina == 6 && productos.prod_6 && zipNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      [modoEdicion]="!!editingItem" (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-zip-nuevo>
 
     <!-- HoneyComb nueva (sql/sqlHoney/31-36): listas de Productos, precio del generador y alta en el servidor -->
     <manza-honeycomb-nuevo *ngIf="TipoCortina == 7 && productos.prod_7 && hcNuevo"
       [Cliente]="Cliente" [codeCentro]="codeCentro"
       [SubCliente]="SubCliente" [ReferenciaTienda]="ReferenciaTienda"
-      [modoEdicion]="!!editingItem" (onAdd)="AgregarDesdeHijo($event)">
+      [modoEdicion]="!!editingItem" [modo]="modoCfg" (onAdd)="AgregarDesdeHijo($event)">
     </manza-honeycomb-nuevo>
+    <p class="cfg-teclas" *ngIf="modoCfg == 'express'"><kbd>Tab</kbd> {{ "siguiente campo" | translate }} · <kbd>Intro</kbd> {{ "añade la línea y vuelve a las medidas" | translate }}</p>
     </div>
     </div>
     </ng-container>

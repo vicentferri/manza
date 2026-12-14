@@ -51,7 +51,7 @@
                </div>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="hayColorCajon && modoCajon === 'color'">
-               <manza-muestras-color etiqueta="Color" [opciones]="coloresCajon" [(valor)]="colorCajon" vacio="Sin colores"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color" [opciones]="coloresCajon" [(valor)]="colorCajon" vacio="Sin colores"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group" *ngIf="hayColorCajon && modoCajon === 'ral'">
                <label>Color RAL</label>
@@ -61,7 +61,7 @@
          <!-- Atajo «Color componentes» (rediseño, fase 4) -->
          <div class="row" *ngIf="coloresComponentes.length > 0">
             <div class="col-12 form-group">
-               <manza-muestras-color etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color componentes" campo="codigo" [opciones]="coloresComponentes" [(valor)]="colorComponentes"
                   (cambio)="elegirColorComponentes()"></manza-muestras-color>
                <div class="enx-nota">Se copia al cajón, la guía y el contrapeso si lo tienen; cada uno se puede cambiar después.</div>
             </div>
@@ -171,7 +171,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <manza-muestras-color etiqueta="Color de la guía" [opciones]="coloresGuia" [(valor)]="colorGuia" vacio="Sin colores"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color de la guía" [opciones]="coloresGuia" [(valor)]="colorGuia" vacio="Sin colores"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group">
                <label>{{ "CONTRAPESO" | translate }}</label>
@@ -181,7 +181,7 @@
                </select>
             </div>
             <div class="col-md-3 col-6 form-group">
-               <manza-muestras-color etiqueta="Color del contrapeso" [opciones]="coloresContrapeso" [(valor)]="colorContrapeso" vacio="Sin colores"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color del contrapeso" [opciones]="coloresContrapeso" [(valor)]="colorContrapeso" vacio="Sin colores"></manza-muestras-color>
             </div>
          </div>
       </div>
@@ -224,7 +224,7 @@
       </div>
 
       <!-- PRECIO Y AÑADIR -->
-      <div class="enx-seccion">
+      <div class="enx-seccion enx-seccion-precio">
          <div class="enx-titulo">Precio</div>
          <div class="row align-items-end">
             <!-- con rejilla del cliente (Leroy) no hay T1/T2: su tarifa de siempre -->

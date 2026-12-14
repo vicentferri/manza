@@ -441,5 +441,10 @@
     "¿Borrar el presupuesto actual y empezar uno nuevo?": "Apagar o orçamento atual e começar um novo?",
     "Se eliminarán las líneas añadidas al documento actual.": "As linhas adicionadas ao documento atual serão eliminadas.",
     "Cancelar": "Cancelar",
-    "Borrar y empezar": "Apagar e começar"
+    "Borrar y empezar": "Apagar e começar",
+  "Tipo de configurador": "Tipo de configurador",
+  "Visual": "Visual",
+  "Express": "Express",
+  "siguiente campo": "campo seguinte",
+  "añade la línea y vuelve a las medidas": "adiciona a linha e volta às medidas"
 }

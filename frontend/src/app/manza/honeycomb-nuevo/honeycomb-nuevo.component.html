@@ -56,7 +56,7 @@
          <div class="enx-titulo">Perfil y accionamiento</div>
          <div class="row">
             <div class="col-md-3 col-6 form-group">
-               <manza-muestras-color [etiqueta]="'COLOR_PERFIL' | translate" [opciones]="coloresPerfil" [(valor)]="colorPerfil" vacio="Sin colores de perfil"></manza-muestras-color>
+               <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" [etiqueta]="'COLOR_PERFIL' | translate" [opciones]="coloresPerfil" [(valor)]="colorPerfil" vacio="Sin colores de perfil"></manza-muestras-color>
             </div>
             <div class="col-md-3 col-6 form-group">
                <label>{{ "ACCIONAMIENTO" | translate }}</label>
@@ -69,7 +69,7 @@
       </div>
 
       <!-- PRECIO Y AÑADIR -->
-      <div class="enx-seccion">
+      <div class="enx-seccion enx-seccion-precio">
          <div class="enx-titulo">Precio</div>
          <div class="row align-items-end">
             <div class="col-md-3 col-6 form-group">

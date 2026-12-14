@@ -83,7 +83,7 @@
                      </select>
                   </div>
                   <div class="col-md-3 col-6 form-group">
-                     <manza-muestras-color etiqueta="Color del riel" [opciones]="coloresRiel" [(valor)]="colorRiel" vacio="Sin colores"></manza-muestras-color>
+                     <manza-muestras-color [modo]="modo === 'express' ? 'lista' : 'muestras'" etiqueta="Color del riel" [opciones]="coloresRiel" [(valor)]="colorRiel" vacio="Sin colores"></manza-muestras-color>
                   </div>
                   <div class="col-md-3 col-6 form-group">
                      <label>Accionamiento</label>
@@ -192,7 +192,7 @@
          </div>
 
          <!-- PRECIO Y AÑADIR -->
-         <div class="enx-seccion">
+         <div class="enx-seccion enx-seccion-precio">
             <div class="enx-titulo">Precio</div>
             <div class="row align-items-end">
                <div class="col-md-3 col-6 form-group">

@@ -165,7 +165,8 @@ export class ConfigNuevoComponent implements OnInit {
 
   /* Con foto o con documentos sale la columna izquierda; si no, el formulario ocupa todo el ancho */
   get conColumnaVisual(): boolean {
-    return !!this.fotoActual || this.documentosProducto.length > 0;
+    /* en Express no hay foto ni documentación: el producto a todo el ancho (fase 7) */
+    return this.modoCfg !== 'express' && !!this.fotoActual || this.documentosProducto.length > 0;
   }
 
   /* Nombre del producto elegido, el del perfil (Solar Mini o Compac según el cliente) */
@@ -250,6 +251,8 @@ export class ConfigNuevoComponent implements OnInit {
   modoFinalizar = ''; // 'pedido', 'presupuesto' o '' (las dos opciones)
   /* Tipo de documento elegido al principio (rediseño, fase 6, decisión B): Pedido al entrar */
   tipoDoc: 'pedido' | 'presupuesto' = 'pedido';
+  /* Configurador Visual o Express (rediseño, fase 7); se recuerda en el navegador */
+  modoCfg: 'visual' | 'express' = 'visual';
   nuevoPreguntando = false;
   // Último documento enviado desde la ventana de finalizar, para poder imprimirlo
   docEnviado: 'pedido' | 'presupuesto' | '' = '';
@@ -339,6 +342,7 @@ export class ConfigNuevoComponent implements OnInit {
 
   ngOnInit(): any {
     this.hayBorrador = !!localStorage.getItem('pedido_borrador');
+    this.modoCfg = localStorage.getItem('cfg_modo') === 'express' ? 'express' : 'visual';
     this.GetIdioma();
     this.Logged = this.CheckIfLogged();
     this.restaurarComo();
@@ -954,6 +958,54 @@ export class ConfigNuevoComponent implements OnInit {
     this.TransmitOK = 0;
     this.bConfigurador = 0;
     this.CalculaTotalCesta();
+  }
+
+  /* ---------- Modo Express (rediseño, fase 7) ---------- */
+  cambiarModoCfg(modo: 'visual' | 'express'): void {
+    this.modoCfg = modo;
+    localStorage.setItem('cfg_modo', modo);
+  }
+
+  private get productoActivo(): any {
+    switch (Number(this.TipoCortina)) {
+      case 1: return this.enrollableNuevoRef;
+      case 2: return this.japonesNuevoRef;
+      case 3: return this.verticalNuevoRef;
+      case 4: return this.compacNuevoRef;
+      case 6: return this.zipNuevoRef;
+      case 7: return this.honeycombNuevoRef;
+    }
+    return null;
+  }
+
+  /* Intro en un campo (Express): calcula el precio si hace falta y añade la línea (o guarda los cambios);
+     después vacía las medidas, deja Cantidad en 1 y pone el foco en la primera medida vacía. Lo demás se queda para la siguiente */
+  introExpress(ev: KeyboardEvent): void {
+    const campo = ev.target as HTMLElement;
+    if (this.modoCfg !== 'express' || !campo || campo.tagName !== 'INPUT') { return; }
+    const p = this.productoActivo;
+    if (!p || p.calculando) { return; }
+    ev.preventDefault();
+    const anadir = () => {
+      if (!p.precioVigente) { return; }
+      p.Agregar();
+      ['ancho', 'alto', 'anchoCristal', 'altoCristal', 'anchoExterior', 'altoExterior'].forEach(k => { if (k in p) { p[k] = null; } });
+      p.cantidad = 1;
+      setTimeout(() => {
+        const c = Array.from(document.querySelectorAll('.cfg-v2 .cfg-panel input[type="number"]'))
+          .find((x: HTMLInputElement) => !x.value && !x.disabled && x.offsetParent !== null) as HTMLInputElement;
+        if (c) { c.focus(); c.select(); }
+      }, 0);
+    };
+    if (p.precioVigente) { anadir(); return; }
+    p.CalcularPrecio();
+    if (!p.calculando) { return; } // no ha podido calcular: el producto ya ha dicho qué falta
+    const inicio = Date.now();
+    const espera = setInterval(() => {
+      if (p.calculando && Date.now() - inicio < 15000) { return; }
+      clearInterval(espera);
+      anadir();
+    }, 100);
   }
 
   CancelarEdicion(): void {
