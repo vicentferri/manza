@@ -3,7 +3,7 @@ import { SMAPIService } from '../config/smapi.service';
 import { CortinaTipo } from '../config/CortinaTipo';
 import { ToastrService } from 'ngx-toastr';
 import { ModalDirective } from 'ngx-bootstrap/modal';
-import { DomSanitizer } from "@angular/platform-browser";
+import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
 import { Router } from '@angular/router';
 import { DesgloseComponent } from '../desglose/desglose.component';
 import { HaruService } from '../../services/haru.service';
@@ -166,7 +166,7 @@ export class ConfigNuevoComponent implements OnInit {
   /* Con foto o con documentos sale la columna izquierda; si no, el formulario ocupa todo el ancho */
   get conColumnaVisual(): boolean {
     /* en Express no hay foto ni documentación: el producto a todo el ancho (fase 7) */
-    return this.modoCfg !== 'express' && !!this.fotoActual || this.documentosProducto.length > 0;
+    return this.modoCfg !== 'express' && (!!this.fotoActual || this.documentosProducto.length > 0);
   }
 
   /* Nombre del producto elegido, el del perfil (Solar Mini o Compac según el cliente) */
@@ -945,7 +945,25 @@ export class ConfigNuevoComponent implements OnInit {
   }
 
   @HostListener('document:keydown.escape')
-  cerrarNuevoConEscape(): void { this.nuevoPreguntando = false; }
+  cerrarNuevoConEscape(): void { this.nuevoPreguntando = false; this.videoUrl = null; }
+
+  /* ---------- Vídeo de la documentación (p. ej. el de montaje de la HoneyComb, sqlPerfiles/17) ----------
+     Un documento con dirección de YouTube se abre en una ventana de la página (youtube-nocookie);
+     al cerrarla se quita el iframe para que deje de sonar */
+  videoUrl: SafeResourceUrl = null;
+  videoTitulo = '';
+
+  esVideo(d: DocumentoPerfil): boolean {
+    return /youtube\.com|youtu\.be/i.test(d.url || '');
+  }
+
+  abrirVideo(d: DocumentoPerfil): void {
+    const m = /(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(d.url || '');
+    if (!m) { window.open(d.url, '_blank', 'noopener'); return; }
+    this.videoTitulo = d.etiqueta;
+    this.videoUrl = this.domSanitizer.bypassSecurityTrustResourceUrl('https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&rel=0');
+    setTimeout(() => { const b = document.querySelector('.cfg-v2 .cfg-video-cerrar') as HTMLElement; if (b) { b.focus(); } }, 0);
+  }
 
   NuevoDocumento(): void {
     this.nuevoPreguntando = false;

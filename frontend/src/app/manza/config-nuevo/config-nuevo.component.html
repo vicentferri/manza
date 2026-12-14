@@ -106,6 +106,19 @@
   </div>
 </div>
 
+<!-- Vídeo de la documentación: ventana en la página; al cerrar se quita el iframe y deja de sonar -->
+<div class="cfg-dialogo-fondo" *ngIf="videoUrl" (click)="videoUrl = null">
+  <div class="cfg-video" role="dialog" aria-modal="true" [attr.aria-label]="videoTitulo | translate" (click)="$event.stopPropagation()">
+    <div class="cfg-video-cab">
+      <span>{{ videoTitulo | translate }}</span>
+      <button type="button" class="cfg-video-cerrar" (click)="videoUrl = null" [attr.aria-label]="'Cerrar' | translate"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="cfg-video-marco">
+      <iframe [src]="videoUrl" [title]="videoTitulo | translate" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </div>
+</div>
+
 <!-- CONFIGURADOR -->
 <div class="cfg-page" [hidden]="bConfigurador == 1 || bConfigurador == 2 || bConfigurador == 3">
   <div class="cfg-wrap cfg-wrap-visual">
@@ -123,9 +136,16 @@
       </figure>
       <div class="cfg-docs" *ngIf="documentosProducto.length > 0">
         <h4>{{ "Documentación" | translate }}</h4>
-        <a *ngFor="let d of documentosProducto" class="cfg-doc" [href]="d.url" target="_blank" rel="noopener">
-          <span><i class="fa fa-download"></i> {{ d.etiqueta | translate }}</span><small>PDF</small>
-        </a>
+        <ng-container *ngFor="let d of documentosProducto">
+          <button *ngIf="esVideo(d); else docPdf" type="button" class="cfg-doc" (click)="abrirVideo(d)">
+            <span><i class="fa-brands fa-youtube"></i> {{ d.etiqueta | translate }}</span><small>{{ "VÍDEO" | translate }}</small>
+          </button>
+          <ng-template #docPdf>
+            <a class="cfg-doc" [href]="d.url" target="_blank" rel="noopener">
+              <span><i class="fa fa-download"></i> {{ d.etiqueta | translate }}</span><small>PDF</small>
+            </a>
+          </ng-template>
+        </ng-container>
       </div>
     </aside>
     <div class="cfg-panel" id="cfg-producto" [class.cfg-panel-express]="modoCfg == 'express'" (keydown.enter)="introExpress($event)">
