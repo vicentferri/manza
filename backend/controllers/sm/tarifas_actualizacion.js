@@ -78,6 +78,26 @@ async function validar(req, res) {
   }
 }
 
+/* POST /tarifas_act/resolver { idrows: [...] } — actualización por lista: dice cuáles de los idrow
+   pegados existen en el generador (SOL_TARIFAS_SIMULATE). No escribe nada; la pantalla calcula las
+   no encontradas, las repetidas y las líneas no válidas */
+async function resolver(req, res) {
+  const xml = xmlTarifas((req.body || {}).idrows);
+  if (!xml) return res.status(400).send({ message: 'La lista no tiene ningún idrow válido' });
+  try {
+    const pool = await sql.connect();
+    const r = await pool.request().input('tarifas', sql.NVarChar(sql.MAX), xml).query(`
+      declare @x xml = @tarifas;
+      select t.idrow, t.nombre, t.tipoproducto, t.activa
+      from (select distinct x.t.value('@id', 'int') as idrow from @x.nodes('/t') x(t)) l
+      join dbo.SOL_TARIFAS_SIMULATE t on t.idrow = l.idrow
+      order by t.idrow`);
+    res.status(200).send({ tarifas: r.recordset });
+  } catch (err) {
+    error500(err, res);
+  }
+}
+
 const ERRORES_CREAR = {
   '-1': 'El nombre de la actualización tiene que tener al menos 3 caracteres',
   '-2': 'Ya hay una actualización con ese nombre',
@@ -351,6 +371,7 @@ async function zip(req, res) {
 
 module.exports = {
   validar,
+  resolver,
   crear,
   estado,
   historial,

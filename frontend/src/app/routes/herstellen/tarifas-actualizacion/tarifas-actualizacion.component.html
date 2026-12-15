@@ -4,14 +4,68 @@
   <div class="modal-dialog modal-xl" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Actualización múltiple de tarifas</h5>
+        <h5 class="modal-title">Actualización múltiple de tarifas{{ porLista ? ' · por lista' : '' }}</h5>
       </div>
 
       <div class="modal-body">
 
+        <!-- 0. Lista de idrow (solo en la actualización por lista) -->
+        <div *ngIf="paso === 'lista'">
+          <div class="row">
+            <div class="col-md-4">
+              <label>Idrow de las tarifas, uno por línea</label>
+              <textarea class="form-control form-control-sm lista-idrow" [(ngModel)]="textoLista" (ngModelChange)="listaCambiada()"
+                placeholder="Pega aquí la columna de idrow copiada de Excel&#10;1226&#10;2603&#10;3008&#10;…"></textarea>
+              <small class="text-muted d-block">Si pegas varias columnas, la primera tiene que ser el idrow.
+                La cabecera («idrow») se ignora.</small>
+              <label class="btn btn-secondary btn-sm mt-2 mb-0">
+                Cargar Excel / CSV / TXT
+                <input #ficheroLista type="file" accept=".xlsx,.xls,.csv,.txt" hidden (change)="cargarFicheroLista($event)" />
+              </label>
+              <small class="text-muted d-block">Del Excel se lee la primera columna de la primera hoja.</small>
+            </div>
+
+            <div class="col-md-8">
+              <p *ngIf="!lista" class="text-muted mt-4">Pega la lista y pulsa <b>Comprobar</b>: verás qué idrow son tarifas
+                del generador antes de seguir. No se actualiza nada hasta el último paso.</p>
+
+              <div *ngIf="lista">
+                <div class="resumen-cifras">
+                  <span>Líneas: <b>{{ lista.lineas }}</b></span>
+                  <span class="text-success">Encontradas: <b>{{ lista.encontradas.length }}</b></span>
+                  <span [class.text-danger]="lista.noEncontradas.length">No encontradas: <b>{{ lista.noEncontradas.length }}</b></span>
+                  <span [class.text-warning]="lista.repetidas.length">Repetidas: <b>{{ lista.repetidas.length }}</b></span>
+                  <span [class.text-danger]="lista.invalidas.length">No válidas: <b>{{ lista.invalidas.length }}</b></span>
+                </div>
+                <div *ngIf="lista.cabecera" class="text-muted small">Cabecera ignorada: «{{ lista.cabecera }}».</div>
+                <div *ngIf="lista.noEncontradas.length" class="alert alert-danger py-1 mb-1 small">
+                  <b>No son tarifas del generador</b> (no se actualizarán): {{ lista.noEncontradas.join(', ') }}</div>
+                <div *ngIf="lista.invalidas.length" class="alert alert-danger py-1 mb-1 small">
+                  <b>No son un idrow</b> (se ignoran): {{ lista.invalidas.join(' · ') }}</div>
+                <div *ngIf="lista.repetidas.length" class="alert alert-warning py-1 mb-1 small">
+                  <b>Repetidas</b> (se actualizan una sola vez): {{ lista.repetidas.join(', ') }}</div>
+                <div *ngIf="lista.inactivas" class="alert alert-warning py-1 mb-1 small">
+                  {{ lista.inactivas }} de las encontradas están <b>inactivas</b> en el generador (marcadas abajo). Se actualizarán igual.</div>
+
+                <div class="tabla-scroll">
+                  <table class="table table-sm table-bordered">
+                    <thead><tr><th>Id</th><th>Tarifa</th><th>Producto</th><th>Activa</th></tr></thead>
+                    <tbody>
+                      <tr *ngFor="let t of lista.encontradas" [class.table-warning]="!t.activa">
+                        <td>{{ t.idrow }}</td><td>{{ t.nombre }}</td><td>{{ producto(t.tipoproducto) }}</td>
+                        <td>{{ t.activa ? 'Sí' : 'No' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- 1. Nombre -->
         <div *ngIf="paso === 'nombre'">
-          <p>Has seleccionado <b>{{ ids.length }}</b> tarifa(s). Se actualizarán los precios de los artículos
+          <p>{{ porLista ? 'Has pasado' : 'Has seleccionado' }} <b>{{ ids.length }}</b> tarifa(s). Se actualizarán los precios de los artículos
             (Ult.P.Compra), el coste y el criterio de la tela (maestro de tejidos o letra del grupo) y el precio
             minuto de montaje, y se regenerará su mapa de precios.</p>
           <label>Nombre de la actualización</label>
@@ -111,6 +165,11 @@
           <div *ngIf="estado.actualizacion.estado === 'INTERRUMPIDA'" class="alert alert-danger py-2">
             La actualización se interrumpió: las tarifas que quedaron pendientes no se han tocado.
           </div>
+          <div *ngIf="noActualizadas.length" class="text-right mb-1">
+            <button class="btn btn-secondary btn-sm" (click)="copiarNoActualizadas()"
+              title="Copia sus idrow, uno por línea, para corregirlas y pegarlas en otra actualización por lista">
+              Copiar idrow de las no actualizadas</button>
+          </div>
           <div *ngIf="noActualizadas.length" class="tabla-scroll tabla-corta">
             <table class="table table-sm table-bordered">
               <thead><tr><th>Id</th><th>Tarifa</th><th>Estado</th><th>Motivo</th></tr></thead>
@@ -130,6 +189,13 @@
         <button class="btn btn-secondary btn-sm" (click)="cerrarActualizacion()">
           {{ paso === 'final' || paso === 'proceso' ? 'Cerrar' : 'Cancelar' }}
         </button>
+        <button *ngIf="paso === 'lista'" class="btn btn-secondary btn-sm" [disabled]="cargando || !textoLista.trim()"
+          (click)="comprobarLista()">{{ cargando ? 'Comprobando…' : 'Comprobar' }}</button>
+        <button *ngIf="paso === 'lista'" class="btn btn-primary btn-sm" [disabled]="cargando || !lista || !lista.encontradas.length"
+          (click)="continuarLista()">
+          Continuar con {{ lista ? lista.encontradas.length : 0 }} tarifa(s)
+        </button>
+        <button *ngIf="paso === 'nombre' && porLista" class="btn btn-secondary btn-sm" (click)="paso = 'lista'">Atrás</button>
         <button *ngIf="paso === 'nombre'" class="btn btn-primary btn-sm" [disabled]="cargando" (click)="revisar()">
           {{ cargando ? 'Revisando…' : 'Revisar' }}
         </button>

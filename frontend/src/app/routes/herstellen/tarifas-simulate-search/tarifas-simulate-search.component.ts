@@ -1693,6 +1693,11 @@ export class TarifasSimulateSearchComponent implements OnInit {
     this.actualizacion.abrirActualizacion(ids);
   }
 
+  /* La misma actualización, pero con las tarifas pegadas como lista de idrow (para muchas tarifas) */
+  AbrirActualizacionPorLista() {
+    this.actualizacion.abrirPorLista();
+  }
+
   AbrirHistorialActualizaciones() {
     const filas = Utils.getSelectedRows(this.mySGrid, "");
     if (filas.length != 1) {

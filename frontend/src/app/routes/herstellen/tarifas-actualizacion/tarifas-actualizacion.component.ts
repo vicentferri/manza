@@ -4,12 +4,15 @@ import { ModalDirective } from 'ngx-bootstrap/modal';
 import { ToastrService } from 'ngx-toastr';
 import { HaruService } from '../../../services/haru.service';
 import { environment } from '../../../../environments/environment';
+import * as XLSX from 'xlsx';
 
 /*
  * Actualización múltiple de tarifas del generador, con historial y ZIP.
  * La abre el buscador de tarifas (tarifasimul-search):
  *   - abrirActualizacion(ids): pide el nombre, enseña el resumen previo (se actualizarán / excluidas,
  *     avisos, artículos que cambian), lanza la actualización, enseña el progreso y el resumen final.
+ *   - abrirPorLista(): igual, pero las tarifas se pegan (idrow, una por línea, p. ej. una columna de
+ *     Excel) o se cargan de un Excel/CSV/TXT; antes de seguir se comprueba qué idrow existen.
  *   - abrirHistorial(idrow, nombre): actualizaciones de una tarifa; al elegir una, tabla antigua,
  *     tabla nueva (celdas que cambian marcadas) y artículos que cambiaron.
  * Backend: controllers/sm/tarifas_actualizacion.js · BD: sql/sqlTarifasActualizacion.
@@ -31,7 +34,7 @@ export class TarifasActualizacionComponent implements OnDestroy {
   readonly PRODUCTOS: any = { 1: 'Enrollable', 2: 'Panel japonés', 3: 'Vertical', 4: 'Línea blanca', 5: 'Noche y día', 7: 'HoneyComb' };
 
   /* ---------- Actualización ---------- */
-  paso: 'nombre' | 'resumen' | 'proceso' | 'final' = 'nombre';
+  paso: 'lista' | 'nombre' | 'resumen' | 'proceso' | 'final' = 'nombre';
   ids: number[] = [];
   nombre = '';
   cargando = false;
@@ -43,6 +46,12 @@ export class TarifasActualizacionComponent implements OnDestroy {
   actId: number | null = null;
   estado: any = null;             // respuesta de /tarifas_act/:id
   private temporizador: any = null;
+
+  /* ---------- Actualización por lista ---------- */
+  porLista = false;
+  textoLista = '';
+  lista: any = null;              // resultado de comprobarLista()
+  @ViewChild('ficheroLista', { static: false }) ficheroLista: any;
 
   /* ---------- Historial ---------- */
   historialIdrow: number | null = null;
@@ -62,6 +71,7 @@ export class TarifasActualizacionComponent implements OnDestroy {
 
   abrirActualizacion(ids: number[]) {
     this.pararSondeo();
+    this.porLista = false;
     this.ids = (ids || []).map(Number).filter(n => n > 0);
     this.paso = 'nombre';
     this.nombre = '';
@@ -70,6 +80,118 @@ export class TarifasActualizacionComponent implements OnDestroy {
     this.actId = null;
     this.abierta = null;
     this.modalActualizacion.show();
+  }
+
+  /* ===================== Actualización por lista ===================== */
+
+  abrirPorLista() {
+    this.abrirActualizacion([]);
+    this.porLista = true;
+    this.textoLista = '';
+    this.lista = null;
+    this.paso = 'lista';
+  }
+
+  /* Saca los idrow del texto pegado. Por línea se coge la primera celda (si se pegan varias columnas
+     de Excel, la primera tiene que ser el idrow); si todo viene en una sola línea, se separa por
+     espacios, comas o punto y coma. Acepta 1.226 (miles de Excel) y 1226,00 / 1226.00 */
+  private leerLista(texto: string): { ids: number[], invalidas: string[], cabecera: string } {
+    let celdas = String(texto || '').split(/\r?\n/).map(l => l.split('\t')[0].trim()).filter(c => c);
+    /* Primera celda con letras (p. ej. «idrow»): cabecera de la columna, se ignora */
+    const cabecera = celdas.length > 1 && /[a-zñáéíóú]/i.test(celdas[0]) ? celdas.shift() as string : '';
+    if (celdas.length === 1) { celdas = celdas[0].split(/[\s,;]+/).filter(c => c); }
+    const ids: number[] = [];
+    const invalidas: string[] = [];
+    celdas.forEach(c => {
+      let v = c.replace(/^["']|["']$/g, '').trim();
+      if (/^\d{1,3}(\.\d{3})+$/.test(v)) { v = v.replace(/\./g, ''); }
+      v = v.replace(/[.,]0+$/, '');
+      if (/^\d+$/.test(v) && Number(v) > 0) { ids.push(Number(v)); } else { invalidas.push(c); }
+    });
+    return { ids, invalidas, cabecera };
+  }
+
+  comprobarLista() {
+    const leido = this.leerLista(this.textoLista);
+    if (!leido.ids.length) {
+      this.toaster.warning('La lista no tiene ningún idrow válido', 'Actualización por lista');
+      return;
+    }
+    const vistos = new Set<number>();
+    const repetidas = new Set<number>();
+    leido.ids.forEach(id => { if (vistos.has(id)) { repetidas.add(id); } vistos.add(id); });
+    const unicos = Array.from(vistos);
+    this.cargando = true;
+    this.service.HTTP_Post('/sm/tarifas_act/resolver', JSON.stringify({ idrows: unicos })).subscribe(
+      (data: any) => {
+        this.cargando = false;
+        const encontradas: any[] = data.tarifas || [];
+        const existe = new Set(encontradas.map(t => Number(t.idrow)));
+        this.lista = {
+          lineas: leido.ids.length + leido.invalidas.length,
+          encontradas,
+          inactivas: encontradas.filter(t => !t.activa).length,
+          cabecera: leido.cabecera,
+          noEncontradas: unicos.filter(id => !existe.has(id)),
+          repetidas: Array.from(repetidas),
+          invalidas: leido.invalidas
+        };
+      },
+      error => {
+        this.cargando = false;
+        this.toaster.error(this.mensaje(error), 'Actualización por lista');
+      });
+  }
+
+  /* Si se cambia el texto después de comprobar, hay que volver a comprobar */
+  listaCambiada() {
+    this.lista = null;
+  }
+
+  continuarLista() {
+    if (!this.lista || !this.lista.encontradas.length) { return; }
+    const problemas = this.lista.noEncontradas.length + this.lista.invalidas.length;
+    if (problemas && !confirm(problemas + ' línea(s) de la lista no son tarifas del generador y no se actualizarán. ¿Seguir con las '
+      + this.lista.encontradas.length + ' encontradas?')) { return; }
+    this.ids = this.lista.encontradas.map((t: any) => Number(t.idrow));
+    this.paso = 'nombre';
+  }
+
+  /* Excel (primera columna de la primera hoja), CSV o TXT → al cuadro de texto, para revisarlo y comprobar */
+  cargarFicheroLista(event: any) {
+    const fichero: File = event && event.target && event.target.files && event.target.files[0];
+    if (!fichero) { return; }
+    const lector = new FileReader();
+    const esExcel = /\.xlsx?$/i.test(fichero.name);
+    lector.onload = (e: any) => {
+      try {
+        if (esExcel) {
+          const libro = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const hoja = libro.Sheets[libro.SheetNames[0]];
+          const filas: any[][] = XLSX.utils.sheet_to_json(hoja, { header: 1, raw: true, blankrows: false });
+          this.textoLista = filas.map(f => (f && f.length ? String(f[0] === null || f[0] === undefined ? '' : f[0]) : '')).join('\n');
+        } else {
+          this.textoLista = String(e.target.result || '').split(/\r?\n/).map(l => l.split(/[\t;,]/)[0]).join('\n');
+        }
+        this.listaCambiada();
+      } catch (err) {
+        this.toaster.error('No se ha podido leer el fichero', 'Actualización por lista');
+      }
+      if (this.ficheroLista) { this.ficheroLista.nativeElement.value = ''; }
+    };
+    if (esExcel) { lector.readAsArrayBuffer(fichero); } else { lector.readAsText(fichero); }
+  }
+
+  /* Idrow de las tarifas que no se actualizaron, una por línea, para corregirlas y lanzarlas en otra tanda */
+  copiarNoActualizadas() {
+    const texto = this.noActualizadas.map((t: any) => t.idrow).join('\n');
+    const area = document.createElement('textarea');
+    area.value = texto;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    this.toaster.success(this.noActualizadas.length + ' idrow copiados al portapapeles', 'Actualización múltiple');
   }
 
   revisar() {
