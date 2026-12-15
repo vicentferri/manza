@@ -8,6 +8,7 @@ import { ActivatedRoute, NavigationExtras, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Utils } from '../../../shared/Utils';
 import { ExcelService } from '../../../services/excel.service';
+import { TarifaControlComponent } from '../tarifa-control/tarifa-control.component';
 
 
 @Component({
@@ -21,6 +22,8 @@ export class TarifasSimulateComponent implements OnInit {
   @ViewChild('gridDetail', { static: false }) myGrid!: jqxGridComponent;
   @ViewChild('gridReference', { static: false }) myTarifa!: jqxGridComponent;
   @ViewChild('gridTiempos', { static: false }) myTiempo!: jqxGridComponent;
+  /* sqlTarifasControl: se recarga al recargar la tarifa (la firma puede haberse perdido al guardar) */
+  @ViewChild(TarifaControlComponent, { static: false }) control!: TarifaControlComponent;
   @ViewChild('staticModalAdd', { static: false }) modalAdd!: ModalDirective;
   @ViewChild('modalDuplicada', { static: false }) modalDuplicada!: ModalDirective;
   @ViewChild('staticModalDetalle', { static: false }) modalDetalle!: ModalDirective;
@@ -757,6 +760,7 @@ export class TarifasSimulateComponent implements OnInit {
   }
 
   loadHeader(idrow: number) {
+    if (this.control && Number(this.control.idrow) === Number(idrow)) { this.control.cargar(); }
     var route = "/sm/tarifa_simulate/" + idrow;
     this.service.HTTP_Get(route).subscribe(
       data => {

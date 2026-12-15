@@ -84,6 +84,8 @@ async function main() {
     ok(t2129 && /sin fecha/.test(t2129.avisos || ''), 'aviso de mapa sin fecha en 2129');
 
     console.log('Crear');
+    /* sqlTarifasControl: 1226 firmada antes del lote (la actualización cambia su criterio: pierde la firma) */
+    await E.q(`update SOL_TARIFAS_SIMULATE set firma_fecha = getdate(), firma_usuario = @u where idrow = 1226`, { u: interno.idrow });
     r = await E.llamar(C.crear, { body: { nombre: 'ab', idrows: ids }, user: usuario });
     ok(r.status === 400, 'nombre corto → 400: ' + (r.data && r.data.message));
     r = await E.llamar(C.crear, { body: { nombre: 'Prueba backend: 10/12', idrows: ids }, user: usuario });
@@ -103,6 +105,13 @@ async function main() {
     console.log(`  (proceso: ${Date.now() - t0} ms)`);
     ok(a.estado === 'TERMINADA', 'estado TERMINADA: ' + a.estado);
     ok(a.actualizadas === 7 && a.excluidas === 2 && a.errores === 0, `7 actualizadas, 2 excluidas, 0 errores: ${a.actualizadas}/${a.excluidas}/${a.errores}`);
+    /* sqlTarifasControl: fecha, usuario y lote en las tarifas procesadas, nada en las excluidas */
+    const ctl = await E.filas(`select idrow, act_fecha, act_usuario, act_id, firma_fecha from SOL_TARIFAS_SIMULATE where idrow in (${ids.join(',')})`);
+    const conAct = ctl.filter(t => t.act_id === actId && t.act_fecha && t.act_usuario === interno.idrow).map(t => t.idrow);
+    ok(conAct.length === 7 && conAct.indexOf(2588) === -1 && conAct.indexOf(2991) === -1, 'control: 7 tarifas con fecha, usuario y lote de la actualización');
+    const logAct = await E.valor(`select count(*) from SOL_TARIFAS_SIMULATE_LOG where act_id = @a and evento = 'ACTUALIZACION MULTIPLE' and usuario = @u`, { a: actId, u: interno.idrow });
+    ok(logAct === 7, 'control: 7 eventos ACTUALIZACION MULTIPLE en el registro');
+    ok(!ctl.find(t => t.idrow === 1226).firma_fecha, 'control: 1226 pierde la firma al actualizarse');
     r = await E.llamar(C.crear, { body: { nombre: 'Prueba backend: 10/12', idrows: ids }, user: usuario });
     ok(r.status === 400 && /nombre/.test(r.data.message), 'nombre repetido → 400');
 

@@ -4,6 +4,8 @@ var sql = require('mssql');
 //var parseXlsx = require('excel');
 //import parseXlsx from 'excel';
 var Excel = require('exceljs');
+/* sqlTarifasControl: usuario de la creación de las tarifas del generador */
+var TarifasControl = require('./tarifas_control');
 //var xlsx = require('xlsx');
 //let parseXlsx = require('excel');
 
@@ -1622,7 +1624,10 @@ function Simulation(req,res){
                 }
                 else
                 {
-                    res.status(200).send({message: 'OK',idrow: recordsets.returnValue});
+                    /* sqlTarifasControl: si es un alta, usuario de la creación */
+                    var esAlta = !(parseInt(body.idrow, 10) > 0);
+                    (esAlta ? TarifasControl.marcarCreada(req, recordsets.returnValue) : Promise.resolve())
+                        .then(() => res.status(200).send({message: 'OK',idrow: recordsets.returnValue}));
                 }
             }
             else 
@@ -1820,7 +1825,16 @@ function tarifas_simulate_search(req,res){
                 "where s.idrow = vw_sol_tarifas_simulate.idrow and s.acc_tejido_nombre is not null) collate database_default, " +
                 "dbo.fn_tarifa_tejido_grupo(tejido,grupo) collate database_default) as desctejido ";
             sqlquery += ",fn_sistema,fn_modelo,fn_accionamiento,sp_tejido,fn_grupo,op_synchronize,op_synchronized,op_synchr_date,sp_tarifa ";
+            /* sqlTarifasControl: observaciones, firma, creación y última actualización múltiple (fecha y usuario) */
+            sqlquery += ",ctl.observaciones,ctl.firma_fecha,ctl.firma_nombre,ctl.creada_fecha,ctl.creada_nombre,ctl.act_fecha,ctl.act_nombre ";
             sqlquery += "  from vw_sol_tarifas_simulate ";
+            sqlquery += "  outer apply (select t.observaciones, t.firma_fecha, t.creada_fecha, t.act_fecha, " +
+                "nullif(ltrim(rtrim(isnull(uf.NAME,'') + ' ' + isnull(uf.SURNAME,''))),'') as firma_nombre, " +
+                "nullif(ltrim(rtrim(isnull(uc.NAME,'') + ' ' + isnull(uc.SURNAME,''))),'') as creada_nombre, " +
+                "nullif(ltrim(rtrim(isnull(ua.NAME,'') + ' ' + isnull(ua.SURNAME,''))),'') as act_nombre " +
+                "from SOL_TARIFAS_SIMULATE t left join USERS uf on uf.IDROW = t.firma_usuario " +
+                "left join USERS uc on uc.IDROW = t.creada_usuario left join USERS ua on ua.IDROW = t.act_usuario " +
+                "where t.idrow = vw_sol_tarifas_simulate.idrow) ctl ";
             if (estado != '-1'){
                 sqlquery += " where bloqueo=" + estado; 
             }
@@ -1958,18 +1972,22 @@ function clonate(req,res)
     var request = new sql.Request();
         request.input('tarifa',sql.Int,body.idrow);
         request.input('NuevoNombre',sql.VarChar(512),body.NuevoNombre);
-        request.execute('sp_clonate_tarifa', 
+        request.execute('sp_clonate_tarifa',
         function(err, recordsets, returnValue) {
 
             if (err == null)
-            {       
+            {
                 if (recordsets.returnValue == null)
                 {
                     res.status(500).send({message: 'KO',value: recordsets.returnValue});
                 }
                 else
                 {
-                    res.status(200).send({message: 'OK',value: recordsets.returnValue});
+                    /* sqlTarifasControl: usuario de la creación y de qué tarifa sale */
+                    (recordsets.returnValue > 0
+                        ? TarifasControl.marcarCreada(req, recordsets.returnValue, 'Clonada de la tarifa ' + body.idrow)
+                        : Promise.resolve())
+                        .then(() => res.status(200).send({message: 'OK',value: recordsets.returnValue}));
                 }
             }
             else 

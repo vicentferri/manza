@@ -45,6 +45,7 @@ export class TarifasSimulateSearchComponent implements OnInit {
 
   @ViewChild('SearchArtikel', { static: false }) search!: SearchArtikelComponent;
   @ViewChild('actualizacion', { static: false }) actualizacion!: TarifasActualizacionComponent;
+  @ViewChild('modalControl', { static: false }) modalControl!: ModalDirective;
 
   searchmodel = new SearchType();
   clientesapi: Array<any> = [];
@@ -127,7 +128,14 @@ export class TarifasSimulateSearchComponent implements OnInit {
       { name: 'op_synchronized', type: 'number' },
       { name: 'op_synchr_date', type: 'date' },
       { name: 'sp_tarifa', type: 'string' },
-
+      /* sqlTarifasControl */
+      { name: 'observaciones', type: 'string' },
+      { name: 'firma_fecha', type: 'date' },
+      { name: 'firma_nombre', type: 'string' },
+      { name: 'creada_fecha', type: 'date' },
+      { name: 'creada_nombre', type: 'string' },
+      { name: 'act_fecha', type: 'date' },
+      { name: 'act_nombre', type: 'string' },
     ],
     localdata: []
   };
@@ -283,6 +291,18 @@ export class TarifasSimulateSearchComponent implements OnInit {
 
   dataAdapterT = new $.jqx.dataAdapter(this.sourceT, { contentType: 'application/json; charset=utf-8' });
 
+  /* sqlTarifasControl: «Sin firmar» en rojo; la fecha de la firma en verde */
+  firmaRenderer = (row, columnfield, value, defaulthtml, columnproperties) => {
+    if (!value) {
+      return '<div style="margin: 6px 4px; text-align: center; color: #b02a37;">Sin firmar</div>';
+    }
+    const d = value instanceof Date ? value : new Date(value);
+    const dos = (n: number) => String(n).padStart(2, '0');
+    const texto = isNaN(d.getTime()) ? String(value)
+      : `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+    return '<div style="margin: 6px 4px; text-align: center; color: #1e7e34; font-weight: bold;">' + texto + '</div>';
+  };
+
   diasRenderer = (
     row,
     columnfield,
@@ -387,7 +407,15 @@ export class TarifasSimulateSearchComponent implements OnInit {
       { text: 'Grupo', columngroup: 'ProductDetails', datafield: 'fn_grupo', width: 90, editable: false, cellsalign: "center" },
       { text: 'Sync', columngroup: 'ProductDetails', datafield: 'op_synchronize', width: 60, editable: false, cellsalign: "center", cellsrenderer: this.diasRenderer },
       { text: 'Status', columngroup: 'ProductDetails', datafield: 'op_synchronized', width: 60, editable: false, cellsalign: "center", cellsrenderer: this.diasRenderer2 },
-      { text: 'Date', columngroup: 'ProductDetails', datafield: 'op_synchr_date', width: 130, editable: false, cellsalign: "center", cellsformat: "dd/MM/yyyy HH:mm:ss", }
+      { text: 'Date', columngroup: 'ProductDetails', datafield: 'op_synchr_date', width: 130, editable: false, cellsalign: "center", cellsformat: "dd/MM/yyyy HH:mm:ss", },
+      /* sqlTarifasControl: firma, observaciones, creación y última actualización múltiple */
+      { text: 'Firmada', columngroup: 'ProductDetails', datafield: 'firma_fecha', width: 115, editable: false, cellsalign: "center", cellsformat: "dd/MM/yyyy HH:mm", cellsrenderer: this.firmaRenderer },
+      { text: 'Firmó', columngroup: 'ProductDetails', datafield: 'firma_nombre', width: 120, editable: false },
+      { text: 'Observaciones', columngroup: 'ProductDetails', datafield: 'observaciones', width: 200, editable: false },
+      { text: 'Creada', columngroup: 'ProductDetails', datafield: 'creada_fecha', width: 115, editable: false, cellsalign: "center", cellsformat: "dd/MM/yyyy HH:mm" },
+      { text: 'Creó', columngroup: 'ProductDetails', datafield: 'creada_nombre', width: 120, editable: false },
+      { text: 'Últ. act. múltiple', columngroup: 'ProductDetails', datafield: 'act_fecha', width: 115, editable: false, cellsalign: "center", cellsformat: "dd/MM/yyyy HH:mm" },
+      { text: 'Actualizó', columngroup: 'ProductDetails', datafield: 'act_nombre', width: 120, editable: false }
 
     ]
   };
@@ -1696,6 +1724,20 @@ export class TarifasSimulateSearchComponent implements OnInit {
   /* La misma actualización, pero con las tarifas pegadas como lista de idrow (para muchas tarifas) */
   AbrirActualizacionPorLista() {
     this.actualizacion.abrirPorLista();
+  }
+
+  /* sqlTarifasControl: observaciones y firma de la tarifa seleccionada */
+  controlIdrow: number | null = null;
+  controlNombre = '';
+  AbrirControl() {
+    const filas = Utils.getSelectedRows(this.mySGrid, "");
+    if (filas.length != 1) {
+      this.toaster.warning("Selecciona una sola tarifa", "Control / Firma");
+      return;
+    }
+    this.controlIdrow = filas[0].idrow;
+    this.controlNombre = filas[0].nombre;
+    this.modalControl.show();
   }
 
   AbrirHistorialActualizaciones() {

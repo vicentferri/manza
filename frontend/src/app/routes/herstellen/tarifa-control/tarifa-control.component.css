@@ -1,0 +1,36 @@
+.datos-control th {
+  width: 150px;
+  background: #eef2f8;
+  font-weight: normal;
+}
+
+.datos-control td,
+.datos-control th {
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.firmada {
+  color: #1e7e34;
+  font-weight: bold;
+}
+
+.sin-firmar {
+  color: #b02a37;
+}
+
+.registro {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 12px;
+}
+
+.registro thead th {
+  position: sticky;
+  top: 0;
+  background: #eef2f8;
+}
+
+.registro .detalle {
+  white-space: pre-wrap;
+}

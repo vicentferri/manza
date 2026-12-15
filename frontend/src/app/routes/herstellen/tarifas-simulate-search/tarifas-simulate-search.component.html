@@ -18,6 +18,10 @@
             title="Actualizaciones de la tarifa seleccionada">
             Historial
           </button>
+          <button class="btn btn-sm btn-success" (click)="AbrirControl()"
+            title="Observaciones y firma de la tarifa seleccionada, con su registro">
+            Control / Firma
+          </button>
           <button class="btn btn-sm btn-secondary" (click)="OpenTimes()">
             Mano de Obra
           </button>
@@ -629,3 +633,20 @@
 
 <!-- Actualización múltiple de tarifas e historial (tarifas-actualizacion) -->
 <app-tarifas-actualizacion #actualizacion (actualizado)="searchDocuments()"></app-tarifas-actualizacion>
+
+<!-- sqlTarifasControl: observaciones y firma de una tarifa -->
+<div class="modal fade" bsModal #modalControl="bs-modal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-control" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Control de la tarifa · {{ controlNombre }} ({{ controlIdrow }})</h5>
+      </div>
+      <div class="modal-body">
+        <app-tarifa-control [idrow]="controlIdrow" (cambiado)="searchDocuments()"></app-tarifa-control>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" (click)="modalControl.hide()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>

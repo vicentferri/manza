@@ -355,6 +355,12 @@ smapi.get('/tarifas_act/:id', Auth.ensureAuth, TarifasActualizacionController.es
 smapi.get('/tarifas_act/:id/tarifa/:idrow', Auth.ensureAuth, TarifasActualizacionController.detalle);
 smapi.get('/tarifas_act/:id/zip', Auth.ensureAuth, TarifasActualizacionController.zip);
 smapi.get('/tarifas_act_historial/:idrow', Auth.ensureAuth, TarifasActualizacionController.historial);
+/* Control de las tarifas del generador: observaciones, firma, creación y actualización múltiple (sql/sqlTarifasControl) */
+var TarifasControlController = require('../controllers/sm/tarifas_control');
+smapi.get('/tarifa_control/:idrow', Auth.ensureAuth, TarifasControlController.control);
+smapi.post('/tarifa_control/observaciones', Auth.ensureAuth, TarifasControlController.observaciones);
+smapi.post('/tarifa_control/firmar', Auth.ensureAuth, TarifasControlController.firmar);
+smapi.post('/tarifa_control/quitar_firma', Auth.ensureAuth, TarifasControlController.quitarFirma);
 
 smapi.post('/accesorios_tarifas', TarifasController.accesoriostarifas);
 smapi.post('/accesorios_tarifas_del', TarifasController.accesoriostarifas_del);

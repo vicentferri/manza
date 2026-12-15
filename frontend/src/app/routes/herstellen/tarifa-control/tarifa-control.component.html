@@ -1,0 +1,92 @@
+<div class="tarifa-control">
+  <p *ngIf="!(idrow > 0)" class="text-muted mb-0">Guarda la tarifa para poder poner observaciones y firmarla.</p>
+  <p *ngIf="cargando" class="text-muted mb-0">Cargando…</p>
+
+  <div *ngIf="datos" class="row">
+    <!-- Observaciones -->
+    <div class="col-md-6">
+      <label class="mb-1">Observaciones</label>
+      <textarea class="form-control form-control-sm" rows="4" maxlength="2000" [(ngModel)]="observaciones"
+        [ngModelOptions]="{ standalone: true }" placeholder="Notas sobre esta tarifa"></textarea>
+      <div class="d-flex align-items-center mt-1">
+        <small class="text-muted" *ngIf="datos.tarifa.obs_fecha">
+          Última modificación: {{ fecha(datos.tarifa.obs_fecha) }} · {{ datos.tarifa.obs_nombre || 'sin usuario' }}</small>
+        <button class="btn btn-primary btn-sm ml-auto" [disabled]="guardando || !obsCambiadas" (click)="guardarObservaciones()">
+          {{ guardando ? 'Guardando…' : 'Guardar observaciones' }}</button>
+      </div>
+    </div>
+
+    <!-- Firma, creación y actualización múltiple -->
+    <div class="col-md-6">
+      <table class="table table-sm table-bordered mb-1 datos-control">
+        <tbody>
+          <tr>
+            <th>Firma</th>
+            <td *ngIf="datos.tarifa.firma_fecha" class="firmada">
+              ✔ Firmada el {{ fecha(datos.tarifa.firma_fecha) }} · {{ datos.tarifa.firma_nombre || 'sin usuario' }}
+              <button *ngIf="datos.puede_firmar" class="btn btn-link btn-sm p-0 ml-2" (click)="quitarFirma()">Quitar firma</button>
+            </td>
+            <td *ngIf="!datos.tarifa.firma_fecha" class="sin-firmar">
+              Sin firmar
+              <button *ngIf="datos.puede_firmar" class="btn btn-success btn-sm ml-2" (click)="abrirFirma()">Firmar</button>
+            </td>
+          </tr>
+          <tr>
+            <th>Creada</th>
+            <td>{{ datos.tarifa.creada_fecha ? fecha(datos.tarifa.creada_fecha) + ' · ' + (datos.tarifa.creada_nombre || 'sin usuario') : 'Sin dato (anterior al control de tarifas)' }}</td>
+          </tr>
+          <tr>
+            <th>Última act. múltiple</th>
+            <td>
+              <span *ngIf="datos.tarifa.act_fecha">{{ fecha(datos.tarifa.act_fecha) }} · {{ datos.tarifa.act_nombre || 'sin usuario' }}
+                <span class="text-muted">(«{{ datos.tarifa.act_lote }}»)</span></span>
+              <span *ngIf="!datos.tarifa.act_fecha" class="text-muted">Ninguna</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <small class="text-muted d-block">La firma se pierde sola si después cambian los datos de la tarifa, sus artículos o
+        sus tiempos (también en una actualización múltiple).</small>
+      <button class="btn btn-link btn-sm p-0" (click)="verRegistro = !verRegistro">
+        {{ verRegistro ? 'Ocultar registro' : 'Ver registro (' + datos.registro.length + ')' }}</button>
+    </div>
+  </div>
+
+  <div *ngIf="datos && verRegistro" class="registro mt-2">
+    <table class="table table-sm table-bordered mb-0">
+      <thead><tr><th>Fecha</th><th>Evento</th><th>Usuario</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let r of datos.registro">
+          <td class="text-nowrap">{{ fecha(r.fecha) }}</td>
+          <td class="text-nowrap" [class.text-danger]="r.evento === 'FIRMA PERDIDA' || r.evento === 'FIRMA QUITADA'"
+            [class.text-success]="r.evento === 'FIRMADA'">{{ evento(r.evento) }}</td>
+          <td class="text-nowrap">{{ r.usuario_nombre || '-' }}</td>
+          <td class="detalle">{{ r.detalle }}</td>
+        </tr>
+        <tr *ngIf="!datos.registro.length"><td colspan="4" class="text-muted">Sin eventos.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Firma con contraseña -->
+<div class="modal fade" bsModal #modalFirma="bs-modal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-sm" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Firmar la tarifa {{ idrow }}</h5>
+      </div>
+      <div class="modal-body">
+        <label>Contraseña de la firma</label>
+        <input type="password" class="form-control form-control-sm" autocomplete="new-password" [(ngModel)]="clave"
+          [ngModelOptions]="{ standalone: true }" (keyup.enter)="firmar()" />
+        <small class="text-muted">Se guardan la fecha, la hora y tu usuario.</small>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" (click)="modalFirma.hide()">Cancelar</button>
+        <button class="btn btn-success btn-sm" [disabled]="firmando || !clave" (click)="firmar()">
+          {{ firmando ? 'Firmando…' : 'Firmar' }}</button>
+      </div>
+    </div>
+  </div>
+</div>
