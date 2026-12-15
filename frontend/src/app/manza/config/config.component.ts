@@ -106,6 +106,18 @@ export class ConfigComponent implements OnInit {
     return this.Cliente == "1" || this.Cliente == "5";
   }
 
+  /* Muñeco de Navidad (solo Leroy, en el configurador): desaparece solo después del 7 de enero de 2027.
+     La ✕ lo oculta durante la sesión */
+  munecoCerrado = sessionStorage.getItem('munecoNavidadCerrado') == '1';
+  get verMuneco(): boolean {
+    return this.esLeroy && this.bConfigurador == 0 && !this.cestaAbierta && !this.munecoCerrado
+      && new Date() < new Date(2027, 0, 8);
+  }
+  CerrarMuneco() {
+    this.munecoCerrado = true;
+    sessionStorage.setItem('munecoNavidadCerrado', '1');
+  }
+
   /* Logo de la cabecera (parámetro "logo" del perfil) */
   get logo(): string {
     return (this.perfilCfg.parametros && this.perfilCfg.parametros['logo']) || (this.esLeroy ? 'LM' : 'SM');
