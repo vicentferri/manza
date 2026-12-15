@@ -2,8 +2,8 @@
 
 /*
  * Prueba del control de las tarifas del generador (controllers/sm/tarifas_control.js, triggers de
- * sql/sqlTarifasControl/01): firma, pérdida de la firma, observaciones, creación al clonar y columnas de la
- * búsqueda. Con los controladores reales contra la BD local, dentro de una transacción que se deshace al
+ * sql/sqlTarifasControl/01 y 02): firma, pérdida de la firma, observaciones, creación al clonar, registro de
+ * los cambios hechos desde la ficha (cabecera, artículos y mano de obra) y columnas de la búsqueda. Con los controladores reales contra la BD local, dentro de una transacción que se deshace al
  * terminar (entorno de test/fabricacion). La actualización múltiple se prueba en test/tarifas_actualizacion.
  *
  *   node backend/test/tarifas_control/run.js
@@ -123,6 +123,92 @@ async function main() {
     r = await E.llamar(C.quitarFirma, { body: { idrow: t2 }, user: F });
     ok(r.status === 400, 'sin firma → 400');
 
+    console.log('Registro de cambios desde la ficha (script 02)');
+    const B = E.controlador('haru/bulk');
+    const tokenO = jwt.createToken({ email: otro.email });
+    const comoO = { user: O, headers: { authorization: tokenO } };
+    const tx = await E.valor(`select top 1 t.idrow from SOL_TARIFAS_SIMULATE t where t.grupotejido = 0 and isnull(t.bloqueo, 0) = 0
+                              and (select count(*) from SOL_TARIFAS_SIMULATE_LINES l where l.idrow = t.idrow) >= 2
+                              and exists (select 1 from SOL_TARIFAS_SIMULATE_TIMES m where m.idrow = t.idrow) order by t.idrow`);
+    console.log('  tarifa sin bloquear ' + tx);
+    const eventos = async (evento) => E.filas(`select id, usuario, detalle, lote, linea from SOL_TARIFAS_SIMULATE_LOG
+                                               where idrow = @id and evento = @evento order by id`, { id: tx, evento });
+    const cuerpo = async () => {
+      const t = (await E.filas(`select * from SOL_TARIFAS_SIMULATE where idrow = @id`, { id: tx }))[0];
+      return { idrow: tx, nombreescandallo: t.nombre, margentej: t.margen1, margencli: t.margen2, margenmec: t.margen3, margenacc: t.margen4,
+               tipo: t.tipo, marca: t.marca, tejido: t.tejido, criterio: t.criterio, preciom2: t.preciom2, preciomon: t.preciomontaje,
+               bloqueo: t.bloqueo, desmultiplicador: t.desmultiplicador, desmultiplicador_trigger: t.desmultiplicador_trigger,
+               desmultiplicador_value: t.desmultiplicador_value, tipoproducto: t.tipoproducto, grupo: t.grupo, grupotejido: t.grupotejido ? 1 : 0,
+               sp_sistema: t.sp_sistema || '', sp_modelo: t.sp_modelo || '', sp_accionamiento: t.sp_accionamiento || '', sp_tejido: t.sp_tejido || '' };
+    };
+
+    /* Cabecera: guardar sin cambios no apunta nada; cambiar dos márgenes, sí, con el usuario */
+    await firmar(tx);
+    r = await E.llamar(T.Simulation, Object.assign({ body: await cuerpo() }, comoO));
+    ok(r.status === 200 && (await eventos('CAMBIO TARIFA')).length === 0 && !!(await firma(tx)).firma_fecha,
+      'guardar la tarifa sin cambios: sin apunte y sigue firmada');
+    let b = await cuerpo();
+    const m1 = Number(b.margentej), mon = Number(b.preciomon || 0);
+    b.margentej = m1 + 0.5; b.preciomon = mon + 1;
+    r = await E.llamar(T.Simulation, Object.assign({ body: b }, comoO));
+    let ev = await eventos('CAMBIO TARIFA');
+    ok(r.status === 200 && ev.length === 1 && ev[0].usuario === otro.idrow && /M\.Tejido: .+ → /.test(ev[0].detalle) && /Montaje: /.test(ev[0].detalle) && ev[0].lote,
+      'cambiar márgenes: ' + (ev[0] && ev[0].detalle));
+    u = await ultimo(tx);
+    ok(!(await firma(tx)).firma_fecha && u.evento === 'FIRMA PERDIDA' && u.usuario === otro.idrow, 'y pierde la firma con el usuario');
+    const ctx = await E.valor(`select isnull(datalength(nullif(context_info(), 0x)), 0)`);
+    ok(!ctx, 'el contexto queda limpio después de la llamada');
+
+    /* Artículos: añadir, editar una celda (/bulk) y quitar */
+    const nuevoArt = await E.valor(`select top 1 a.IDROW from ARTICULOS a where a.precio_coste1 > 0
+                                    and not exists (select 1 from SOL_TARIFAS_SIMULATE_LINES l where l.idrow = @id and l.articulo = a.IDROW) order by a.IDROW`, { id: tx });
+    r = await E.llamar(T.tarifa_simulate_articles, Object.assign({ body: { idrow: tx, articles: String(nuevoArt), operation: 1 } }, comoO));
+    ev = await eventos('ARTICULO AÑADIDO');
+    ok(r.status === 200 && ev.length === 1 && ev[0].usuario === otro.idrow && ev[0].linea > 0 && ev[0].detalle.indexOf(String(nuevoArt)) === 0 && /Precio de coste/.test(ev[0].detalle),
+      'añadir artículo: ' + (ev[0] && ev[0].detalle));
+    const lineaNueva = ev[0] && ev[0].linea;
+    ok((await eventos('CAMBIO ARTICULO')).every(x => x.linea !== lineaNueva), 'el precio que le pone el alta no se apunta como cambio');
+
+    const linea = await E.valor(`select top 1 id from SOL_TARIFAS_SIMULATE_LINES where idrow = @id and id <> @n order by id`, { id: tx, n: lineaNueva });
+    const cambiosAntes = (await eventos('CAMBIO ARTICULO')).length;
+    r = await E.llamar(B.bulk, Object.assign({ body: { id: linea, table: 'SOL_TARIFAS_SIMULATE_LINES', column: 'id', field: 'precio', value: '12.3456',
+                                                       type: 0, param1: -1, param2: -1, param3: -1 } }, comoO));
+    ev = await eventos('CAMBIO ARTICULO');
+    let e1 = ev[ev.length - 1];
+    ok(r.status === 200 && ev.length === cambiosAntes + 1 && e1.linea === linea && e1.usuario === otro.idrow && /Precio: .+ → 12,3456/.test(e1.detalle),
+      'editar el precio de un artículo: ' + (e1 && e1.detalle));
+    r = await E.llamar(B.bulk, Object.assign({ body: { id: linea, table: 'SOL_TARIFAS_SIMULATE_LINES', column: 'id', field: 'precio', value: '12.3456',
+                                                       type: 0, param1: -1, param2: -1, param3: -1 } }, comoO));
+    ok(r.status === 200 && (await eventos('CAMBIO ARTICULO')).length === cambiosAntes + 1, 'el mismo valor otra vez: sin apunte');
+    r = await E.llamar(B.bulk, { body: { id: linea, table: 'SOL_TARIFAS_SIMULATE_LINES', column: 'id', field: 'precio', value: '13',
+                                         type: 0, param1: -1, param2: -1, param3: -1 } });
+    ok(r.status === 200 && (await eventos('CAMBIO ARTICULO')).length === cambiosAntes + 1 &&
+       Number(await E.valor(`select precio from SOL_TARIFAS_SIMULATE_LINES where id = @l`, { l: linea })) === 13,
+      'sin usuario (sin sesión) el cambio se hace, pero sin detalle');
+
+    r = await E.llamar(T.tarifa_simulate_articles, Object.assign({ body: { idrow: tx, articles: String(nuevoArt), operation: 0 } }, comoO));
+    ev = await eventos('ARTICULO QUITADO');
+    ok(r.status === 200 && ev.length === 1 && ev[0].linea === lineaNueva && /Precio: /.test(ev[0].detalle), 'quitar artículo: ' + (ev[0] && ev[0].detalle));
+
+    /* Mano de obra: guardar los mismos tramos no apunta ni quita la firma; cambiar uno, sí */
+    const tramos = await E.filas(`select desde, hasta, tiempo from SOL_TARIFAS_SIMULATE_TIMES where idrow = @id order by desde`, { id: tx });
+    await firmar(tx);
+    r = await E.llamar(T.tarifa_simulate_times_save, Object.assign({ body: { idrow: tx, tramos } }, comoO));
+    ok(r.status === 200 && r.data.message === 'OK' && (await eventos('CAMBIO MANO DE OBRA')).length === 0 && !!(await firma(tx)).firma_fecha,
+      'guardar los mismos tramos: sin apunte y sigue firmada');
+    const tramos2 = tramos.map((x, i) => Object.assign({}, x, { tiempo: i === 0 ? Number(x.tiempo) + 5 : x.tiempo }));
+    r = await E.llamar(T.tarifa_simulate_times_save, Object.assign({ body: { idrow: tx, tramos: tramos2 } }, comoO));
+    ev = await eventos('CAMBIO MANO DE OBRA');
+    ok(r.status === 200 && ev.length === 1 && ev[0].usuario === otro.idrow && /^Antes: .+ \| Después: .+/.test(ev[0].detalle) && !(await firma(tx)).firma_fecha,
+      'cambiar un tramo: ' + (ev[0] && ev[0].detalle));
+    u = await ultimo(tx);
+    ok(u.evento === 'FIRMA PERDIDA' && /mano de obra/.test(u.detalle) && u.usuario === otro.idrow, 'y pierde la firma con el usuario');
+
+    /* Sin la ficha (otros procesos): como antes, solo la firma */
+    const total = await E.valor(`select count(*) from SOL_TARIFAS_SIMULATE_LOG where idrow = @id`, { id: tx });
+    await E.q(`update SOL_TARIFAS_SIMULATE set margen2 = margen2 + 1 where idrow = @id`, { id: tx });
+    ok(await E.valor(`select count(*) from SOL_TARIFAS_SIMULATE_LOG where idrow = @id`, { id: tx }) === total, 'un cambio fuera de la ficha (sin firma) no apunta nada');
+
     console.log('Búsqueda y registro');
     r = await E.llamar(T.tarifas_simulate_search, { params: { estado: '-1' } });
     await E.esperar();
@@ -132,7 +218,9 @@ async function main() {
     const filaClon = r.data.Table.find(x => x.idrow === nuevo);
     ok(filaClon && filaClon.creada_fecha && filaClon.creada_nombre, 'y la clonada con su creación: ' + (filaClon && filaClon.creada_nombre));
     r = await E.llamar(C.control, { params: { idrow: t2 }, user: F });
-    ok(r.status === 200 && r.data.registro.length >= 10 && r.data.registro[0].evento === 'FIRMA QUITADA' && r.data.registro[0].usuario_nombre,
+    u = await ultimo(t2);
+    ok(r.status === 200 && r.data.registro.length >= 10 && r.data.registro[0].evento === u.evento && r.data.registro[0].detalle === u.detalle &&
+       r.data.registro.some(x => x.evento === 'FIRMA QUITADA' && x.usuario_nombre),
       'registro de la tarifa, el último primero (' + r.data.registro.length + ' eventos)');
     r = await E.llamar(C.control, { params: { idrow: 999999999 }, user: F });
     ok(r.status === 404, 'tarifa que no existe → 404');

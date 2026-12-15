@@ -37,7 +37,13 @@ export class TarifaControlComponent implements OnChanges {
     'FIRMADA': 'Firmada',
     'FIRMA QUITADA': 'Firma quitada',
     'FIRMA PERDIDA': 'Firma perdida',
-    'ACTUALIZACION MULTIPLE': 'Actualización múltiple'
+    'ACTUALIZACION MULTIPLE': 'Actualización múltiple',
+    /* sqlTarifasControl/02: cambios hechos desde la ficha */
+    'CAMBIO TARIFA': 'Cambio en la tarifa',
+    'ARTICULO AÑADIDO': 'Artículo añadido',
+    'ARTICULO QUITADO': 'Artículo quitado',
+    'CAMBIO ARTICULO': 'Cambio en artículo',
+    'CAMBIO MANO DE OBRA': 'Cambio mano de obra'
   };
 
   constructor(private service: HaruService, private toaster: ToastrService) { }

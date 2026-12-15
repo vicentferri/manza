@@ -759,8 +759,13 @@ export class TarifasSimulateComponent implements OnInit {
     if (this.model.tipoproducto == 7) this.lblPrecio = "Precio m2";
   }
 
-  loadHeader(idrow: number) {
+  /* sqlTarifasControl: recarga el bloque de control (firma y registro) de la tarifa abierta */
+  private recargarControl(idrow: number) {
     if (this.control && Number(this.control.idrow) === Number(idrow)) { this.control.cargar(); }
+  }
+
+  loadHeader(idrow: number) {
+    this.recargarControl(idrow);
     var route = "/sm/tarifa_simulate/" + idrow;
     this.service.HTTP_Get(route).subscribe(
       data => {
@@ -1190,6 +1195,8 @@ export class TarifasSimulateComponent implements OnInit {
 
   LoadLines() {
     if (this.model.idrow > -1) {
+      /* sqlTarifasControl/02: los cambios de artículos se apuntan en el registro (y pueden quitar la firma) */
+      this.recargarControl(this.model.idrow);
       const url = '/sm/tarifa_simulate_lines/' + this.model.idrow;
       this.service.HTTP_Get(url).subscribe(
         data => {
@@ -1335,6 +1342,7 @@ export class TarifasSimulateComponent implements OnInit {
       data => {
         if (data.message === 'OK') {
           this.LoadTimes();
+          this.recargarControl(this.model.idrow);
           this.toaster.success('Tramos guardados. Pulsa "Genera Tarifa" para actualizar el mapa', 'MANO DE OBRA');
         } else {
           this.toaster.error(data.texto || 'No se han guardado los tramos', 'MANO DE OBRA');

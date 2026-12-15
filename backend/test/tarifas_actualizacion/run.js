@@ -111,6 +111,10 @@ async function main() {
     ok(conAct.length === 7 && conAct.indexOf(2588) === -1 && conAct.indexOf(2991) === -1, 'control: 7 tarifas con fecha, usuario y lote de la actualización');
     const logAct = await E.valor(`select count(*) from SOL_TARIFAS_SIMULATE_LOG where act_id = @a and evento = 'ACTUALIZACION MULTIPLE' and usuario = @u`, { a: actId, u: interno.idrow });
     ok(logAct === 7, 'control: 7 eventos ACTUALIZACION MULTIPLE en el registro');
+    /* sqlTarifasControl/02: la actualización múltiple no apunta el detalle de cada precio */
+    const detalle = await E.valor(`select count(*) from SOL_TARIFAS_SIMULATE_LOG
+                                   where evento in ('CAMBIO TARIFA', 'ARTICULO AÑADIDO', 'ARTICULO QUITADO', 'CAMBIO ARTICULO', 'CAMBIO MANO DE OBRA')`);
+    ok(detalle === 0, 'control: sin detalle de cambios en el registro (solo la línea resumen)');
     ok(!ctl.find(t => t.idrow === 1226).firma_fecha, 'control: 1226 pierde la firma al actualizarse');
     r = await E.llamar(C.crear, { body: { nombre: 'Prueba backend: 10/12', idrows: ids }, user: usuario });
     ok(r.status === 400 && /nombre/.test(r.data.message), 'nombre repetido → 400');

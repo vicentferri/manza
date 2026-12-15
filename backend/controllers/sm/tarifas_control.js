@@ -7,8 +7,9 @@ const Auth = require('../../middlewares/authenticated');
 /*
  * Control de las tarifas del generador (SOL_TARIFAS_SIMULATE): observaciones, firma del jefe, creación y
  * última actualización múltiple, con el registro de todo en SOL_TARIFAS_SIMULATE_LOG.
- * BD: sql/sqlTarifasControl (01). Los triggers de ese script apuntan el alta, quitan la firma cuando cambia
+ * BD: sql/sqlTarifasControl (01 y 02). Los triggers apuntan el alta, quitan la firma cuando cambia
  * la tarifa (datos, artículos o tiempos) y apuntan la actualización múltiple; aquí se pone el usuario.
+ * Con el 02, los cambios hechos desde la ficha se apuntan con su detalle (ejecutarConUsuario).
  * Firma: solo los usuarios de FIRMA_USUARIOS y con la contraseña de FIRMA_CLAVE (hash bcrypt), en
  * SOL_TARIFAS_CONTROL_PARAMETROS.
  */
@@ -207,10 +208,54 @@ async function marcarCreada(req, idrow, detalle) {
   }
 }
 
+/* sqlTarifasControl/02: ejecuta un procedimiento de la ficha de la tarifa con el usuario en CONTEXT_INFO,
+   para que los triggers apunten en el registro qué cambia, quién y con qué lote (un lote por llamada).
+   El contexto se pone y se quita en la misma llamada (también si el procedimiento falla). Se usa como
+   request.execute: cb(err, result), con result.returnValue y los recordsets del procedimiento.
+   Sin usuario (o si falla buscarlo) se ejecuta como siempre: el cambio se hace igual, sin detalle. */
+function ejecutarConUsuario(req, request, procedimiento, cb) {
+  (async () => {
+    const pool = await sql.connect();
+    return usuarioDe(pool, Auth.usuarioOpcional(req));
+  })()
+    .catch(err => {
+      console.error('ejecutarConUsuario', procedimiento, err && err.message);
+      return null;
+    })
+    .then(usuario => {
+      if (!usuario) return request.execute(procedimiento, cb);
+      const llamada = Object.keys(request.parameters).map(n => `@${n} = @${n}`).join(', ');
+      request.input('ctrl_usuario', sql.Int, usuario);
+      request.query(`
+        declare @ctrl_retorno int,
+                @ctrl_contexto varbinary(128) = cast('TARIFAS_CTRL' as varbinary(12)) + cast(@ctrl_usuario as varbinary(4)) +
+                                                cast(abs(checksum(newid())) as varbinary(4)) + cast(getdate() as varbinary(8));
+        set context_info @ctrl_contexto;
+        begin try
+          exec @ctrl_retorno = dbo.${procedimiento} ${llamada};
+        end try
+        begin catch
+          set context_info 0x;
+          throw;
+        end catch
+        set context_info 0x;
+        select @ctrl_retorno as ctrl_retorno;`, (err, result) => {
+        if (err) return cb(err);
+        const sets = result.recordsets || [];
+        const ultimo = sets.length ? sets[sets.length - 1] : [];
+        result.returnValue = ultimo.length ? ultimo[0].ctrl_retorno : null;
+        result.recordsets = sets.slice(0, -1);
+        result.recordset = result.recordsets[0];
+        cb(null, result);
+      });
+    });
+}
+
 module.exports = {
   control,
   observaciones,
   firmar,
   quitarFirma,
-  marcarCreada
+  marcarCreada,
+  ejecutarConUsuario
 };

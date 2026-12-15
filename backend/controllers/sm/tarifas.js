@@ -996,7 +996,8 @@ function tarifa_simulate_times_save(req,res)
     const request = new sql.Request();
     request.input('idrow', sql.Int, idrow);
     request.input('tramos', sql.NVarChar(sql.MAX), xml);
-    request.execute('sp_tarifas_simulate_times_guardar', (err, result) => {
+    /* sqlTarifasControl/02: con el usuario, para el registro de cambios */
+    TarifasControl.ejecutarConUsuario(req, request, 'sp_tarifas_simulate_times_guardar', (err, result) => {
         if (err) {
             console.log(err);
             return res.status(500).send({ message: 'KO' });
@@ -1559,7 +1560,8 @@ function Simulation(req,res){
             : (body.acc_zip_modelo_id === null || body.acc_zip_modelo_id === '' ? null : parseInt(body.acc_zip_modelo_id, 10));
         if (accZip !== null && isNaN(accZip)) accZip = -1;
         request.input('acc_zip_modelo_id',sql.Int,accZip);
-        request.execute('sp_tarifas_simulate',
+        /* sqlTarifasControl/02: con el usuario, para el registro de cambios */
+        TarifasControl.ejecutarConUsuario(req, request, 'sp_tarifas_simulate',
         function(err, recordsets, returnValue) {
 
             if (err == null)
@@ -1876,7 +1878,8 @@ function tarifa_simulate_articles(req,res)
         request.input('idrow',sql.Int,body.idrow);
         request.input('articles',sql.VarChar(8000),body.articles);
         request.input('operation',sql.Int,body.operation);
-        request.execute('sp_tarifas_simulate_articles', 
+        /* sqlTarifasControl/02: con el usuario, para el registro de cambios */
+        TarifasControl.ejecutarConUsuario(req, request, 'sp_tarifas_simulate_articles',
         function(err, recordsets, returnValue) {
 
             if (err == null)
