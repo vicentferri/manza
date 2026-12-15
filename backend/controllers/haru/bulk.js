@@ -1,6 +1,8 @@
 'use strict'
 
 var sql = require('mssql');
+/* sqlTarifasControl/02: los cambios de los artículos de una tarifa se registran con el usuario */
+var TarifasControl = require('../sm/tarifas_control');
 
 function bulk(req,res)
 {
@@ -26,7 +28,10 @@ function bulk(req,res)
 		request.input('param1',sql.VarChar(50),param1);
 		request.input('param2',sql.VarChar(50),param2);
 		request.input('param3',sql.VarChar(50),param3);
-        request.execute('sp_bulk_update', 
+        var ejecutar = String(table || '').toUpperCase() === 'SOL_TARIFAS_SIMULATE_LINES'
+            ? function(sp, cb) { TarifasControl.ejecutarConUsuario(req, request, sp, cb); }
+            : function(sp, cb) { request.execute(sp, cb); };
+        ejecutar('sp_bulk_update', 
 		function(err, recordsets, returnValue) {
 
 			if (err == null)
