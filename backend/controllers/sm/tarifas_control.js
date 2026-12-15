@@ -174,7 +174,7 @@ async function quitarFirma(req, res) {
         where idrow = @idrow and firma_fecha is not null
         insert into dbo.SOL_TARIFAS_SIMULATE_LOG (idrow, evento, usuario, detalle)
         select @idrow, 'FIRMA QUITADA', @usuario,
-               N'Firma anterior: ' + convert(varchar(16), firma_fecha, 120) + N' (usuario ' + isnull(cast(firma_usuario as varchar(10)), '-') + N')'
+               N'Firma anterior de ' + isnull(dbo.fn_tarifas_control_usuario(firma_usuario), N'usuario desconocido')
         from @f
         commit
         select 1 as resultado`);
