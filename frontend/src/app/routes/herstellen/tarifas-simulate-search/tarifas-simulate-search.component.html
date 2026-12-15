@@ -2,10 +2,10 @@
   <!-- PANEL GENERACION -->
   <div class="card card-block" [hidden]="TipoPanel == 2">
     <div class="panel">
-      <h5>
-        <span class="glyphicons glyphicons-shopping-cart"></span>
-        &nbsp;Tarifas Registradas
-        <div class="pull-right">
+      <h5 class="cabecera-tarifas">
+        <span class="titulo"><span class="glyphicons glyphicons-shopping-cart"></span>
+        &nbsp;Tarifas Registradas</span>
+        <div class="botones">
           <button class="btn btn-sm btn-primary" (click)="AbrirActualizacionMultiple()"
             title="Actualiza precios de artículos, tela y montaje de las tarifas seleccionadas y regenera su mapa">
             Actualización Múltiple

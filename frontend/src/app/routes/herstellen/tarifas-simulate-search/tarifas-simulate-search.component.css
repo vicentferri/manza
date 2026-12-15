@@ -4,3 +4,28 @@
   max-width: 1000px;
   width: 95%;
 }
+
+/* Cabecera: título a la izquierda y botones a la derecha; si no caben (menú lateral visible) pasan a otra
+   línea alineados a la derecha, en vez de quedar flotando medio debajo del título */
+.cabecera-tarifas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.cabecera-tarifas .titulo {
+  margin-right: 12px;
+  white-space: nowrap;
+}
+
+.cabecera-tarifas .botones {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.cabecera-tarifas .botones > * {
+  margin: 2px 0 2px 4px;
+}
