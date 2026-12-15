@@ -8,7 +8,29 @@ export function isSidebarHidden(): boolean {
   return document.body.classList.contains('sidebar-hidden');
 }
 
+/* Duración de la animación del menú (full-layout: transition margin-left .25s) más un margen */
+const ESPERA_ANIMACION_MS = 300;
+let avisoAncho: any = null;
+
+/**
+ * Las rejillas jqx con ancho en porcentaje solo lo recalculan al cambiar el tamaño de la ventana.
+ * Al ocultar/mostrar el menú cambia el ancho del contenido pero no el de la ventana, así que
+ * se lanza un 'resize' cuando termina la animación para que se ajusten (sin hueco ni corte).
+ */
+function avisarCambioDeAncho(): void {
+  if (avisoAncho) {
+    clearTimeout(avisoAncho);
+  }
+  avisoAncho = setTimeout(() => {
+    avisoAncho = null;
+    window.dispatchEvent(new Event('resize'));
+  }, ESPERA_ANIMACION_MS);
+}
+
 export function setSidebarHidden(hidden: boolean): void {
+  if (hidden !== isSidebarHidden()) {
+    avisarCambioDeAncho();
+  }
   if (hidden) {
     document.body.classList.add('sidebar-hidden');
   } else {
