@@ -190,8 +190,8 @@
 .muneco-navidad {
   position: absolute;
   top: 6px;
-  right: 90px;
-  height: 95px;
+  right: 180px;
+  height: 130px;
   width: auto;
   z-index: 2;
   pointer-events: none;
