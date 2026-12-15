@@ -83,3 +83,8 @@
   max-width: 1200px;
   width: 95%;
 }
+
+.lista-idrow {
+  height: 300px;
+  font-family: monospace;
+}

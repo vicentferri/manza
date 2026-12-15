@@ -64,13 +64,21 @@ async function main() {
     const ids = [5159, 2129, 2603, 3008, 2991, 1452, 2588, 1226, 5061];
 
     console.log('Validar');
-    let r = await E.llamar(C.validar, { body: { idrows: [] }, user: usuario });
+    /* Actualización por lista: resolver solo dice qué idrow existen, sin repetidos */
+    let r = await E.llamar(C.resolver, { body: { idrows: ['x'] }, user: usuario });
+    ok(r.status === 400, 'resolver sin idrow válidos → 400');
+    r = await E.llamar(C.resolver, { body: { idrows: [ids[0], ids[0], 999999999, ids[1]] }, user: usuario });
+    ok(r.status === 200 && r.data.tarifas.length === 2 && r.data.tarifas.every(t => t.nombre !== undefined && t.tipoproducto !== undefined),
+      'resolver: 2 encontradas (repetida una vez, 999999999 no existe): ' + (r.data.tarifas || []).map(t => t.idrow));
+
+    r = await E.llamar(C.validar, { body: { idrows: [] }, user: usuario });
     ok(r.status === 400, 'sin tarifas → 400');
     r = await E.llamar(C.validar, { body: { idrows: ids.concat([5159, 'x']) }, user: usuario });
     ok(r.status === 200 && r.data.tarifas.length === ids.length, 'una fila por tarifa, sin repetidas ni basura (' + (r.data.tarifas || []).length + ')');
     const excl = r.data.tarifas.filter(t => t.excluida).map(t => t.idrow).sort();
     ok(JSON.stringify(excl) === JSON.stringify([2588, 2991]), 'excluidas 2588 (criterio 0) y 2991 (criterio 240): ' + excl);
-    ok(Number(r.data.precio_minuto_montaje) === 0.42, 'precio minuto de montaje 0,42');
+    const minuto = (await E.filas(`select valor from SOL_TEJIDOS_PARAMETROS where clave = 'PRECIO_MINUTO_MONTAJE'`))[0].valor;
+    ok(Number(r.data.precio_minuto_montaje) === Number(minuto), 'precio minuto de montaje del maestro (' + minuto + ')');
     ok(r.data.lineas.length > 0 && r.data.lineas.every(l => excl.indexOf(l.idrow) === -1), 'vista previa de líneas solo de las que se actualizan (' + r.data.lineas.length + ')');
     const t2129 = r.data.tarifas.find(t => t.idrow === 2129);
     ok(t2129 && /sin fecha/.test(t2129.avisos || ''), 'aviso de mapa sin fecha en 2129');
