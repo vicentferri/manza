@@ -1319,29 +1319,11 @@ cfg-resumen {
   .cfg-muneco {
     display: block;
     position: fixed;
-    right: 16px;
+    left: 16px;
     bottom: 16px;
     z-index: 1030;
     width: 200px;
 
     img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 12px rgba(16, 24, 40, 0.25)); }
   }
-}
-.cfg-muneco-cerrar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  color: #555;
-  font-size: 18px;
-  line-height: 24px;
-  cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-
-  &:hover { background: #fff; color: #000; }
 }
