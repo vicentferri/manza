@@ -220,6 +220,12 @@
 </div>
 <!-- CONFIGURADOR -->
 
+<!-- Muñeco de Navidad: solo Leroy, en pantallas anchas (hueco libre a la derecha), hasta el 7 de enero de 2027 -->
+<div class="cfg-muneco" *ngIf="verMuneco">
+  <button type="button" class="cfg-muneco-cerrar" title="Cerrar" (click)="CerrarMuneco()">&times;</button>
+  <img src="assets/images/navidad/muneco.png" alt="Felices fiestas" />
+</div>
+
 <!-- PROMOCION-->
 
 <!-- CESTA: panel lateral sobre el configurador -->
