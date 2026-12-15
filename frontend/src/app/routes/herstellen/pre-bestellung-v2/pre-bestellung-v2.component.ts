@@ -24,6 +24,9 @@ import { CdRevisionPreciosComponent } from "../cd-revision-precios/cd-revision-p
   providers: [HaruService],
 })
 export class PreBestellungV2Component implements OnInit {
+  /* Muñeco de Navidad arriba a la derecha: desaparece solo después del 7 de enero de 2027 */
+  readonly verMuneco = new Date() < new Date(2027, 0, 8);
+
   @ViewChild("impresion", { static: false }) impresion!: ImpresionDocumentoComponent;
   @ViewChild("gridReference", { static: false }) myGrid!: jqxGridComponent;
   @ViewChild("gridReference2", { static: false }) myGrid2!: jqxGridComponent;

@@ -180,3 +180,20 @@
   display: inline-block; margin: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11px; line-height: 16px;
   font-weight: 700; color: #1f2d00; background-color: #eaff7a; border: 1px solid #8fb300; box-shadow: 0 0 6px #b6ff00;
 }
+
+/* Muñeco de Navidad (hasta el 7/1/2027): arriba a la derecha, separado del contador del temporizador,
+   en el tercio libre de la fila de filtros */
+.card.card-block {
+  position: relative;
+}
+
+.muneco-navidad {
+  position: absolute;
+  top: 6px;
+  right: 90px;
+  height: 95px;
+  width: auto;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(16, 24, 40, 0.25));
+}
