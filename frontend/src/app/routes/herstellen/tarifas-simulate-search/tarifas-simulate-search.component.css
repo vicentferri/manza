@@ -1,0 +1,6 @@
+
+/* sqlTarifasControl: ventana de observaciones y firma */
+.modal-dialog.modal-control {
+  max-width: 1000px;
+  width: 95%;
+}
