@@ -39,7 +39,13 @@ export class B2bPedidosComponent implements OnInit {
   confirmarBorrado: 'uno' | 'todos' | null = null;
   jsonLinea: { [id: number]: boolean } = {};   // JSON de la línea a la vista (por defecto oculto)
   marcandoTodas = false;
-  origen: 'pedidos' | 'recepciones' = 'pedidos';   // a qué vista vuelve "Volver a la lista"
+  origen: 'pedidos' | 'recepciones' = 'pedidos';
+
+  /* sqlB2B/08: resultado de "Comprobar para fabricar" ({ fabricable, ko, porLinea: { idrow: { ok, motivo } } }) */
+  comprobacion: any = null;
+  comprobando = false;
+  fabricando = false;
+  confirmarFabricar = false;   // a qué vista vuelve "Volver a la lista"
 
   altoLineas: number | null = null;              // alto de la caja de líneas: lo que queda de pantalla bajo la cabecera
 
@@ -251,6 +257,9 @@ export class B2bPedidosComponent implements OnInit {
       data => {
         this.cargandoDetalle = false;
         this.seleccionado = data;
+        /* cambian las líneas o el pedido: hay que volver a comprobar */
+        this.comprobacion = null;
+        this.confirmarFabricar = false;
         if (nuevo) {
           /* las líneas empiezan plegadas: el primer aviso se lee en la propia fila */
           this.abiertas = {};
@@ -304,6 +313,58 @@ export class B2bPedidosComponent implements OnInit {
         this.consultar();
       },
       () => this.toaster.error('No se han podido borrar los pedidos de prueba'));
+  }
+
+  /* Se puede mandar a fabricación si no lo está ya, ni cancelado ni con errores de formato */
+  puedeFabricar(s: any): boolean {
+    return !!s && !s.cabecera.pedido_cola && s.cabecera.estado !== -1 && s.cabecera.estado !== 2 && s.lineas.length > 0;
+  }
+
+  private recibirComprobacion(data: any) {
+    const porLinea = {};
+    (data.lineas || []).forEach(r => porLinea[r.idrow] = r);
+    this.comprobacion = { fabricable: !!data.fabricable, ko: (data.lineas || []).filter(r => !r.ok).length, porLinea };
+  }
+
+  /* Hace todo y lo deshace: dice línea a línea si se puede fabricar (no graba nada) */
+  comprobar() {
+    const id = this.seleccionado.cabecera.idrow;
+    this.comprobando = true;
+    this.confirmarFabricar = false;
+    this.service.HTTP_Post('/sm/b2b/pedido/' + id + '/comprobar', '{}').subscribe(
+      (data: any) => {
+        this.comprobando = false;
+        this.recibirComprobacion(data);
+        if (!data.fabricable) this.desplegarTodas(false);
+      },
+      err => {
+        this.comprobando = false;
+        this.toaster.error((err && err.error && err.error.message) || 'No se ha podido comprobar el pedido');
+      });
+  }
+
+  /* Crea el pedido en SOL_PEDIDOS_COLA con el precio del cliente y lo pasa a fabricación (500) */
+  fabricar() {
+    const id = this.seleccionado.cabecera.idrow;
+    this.fabricando = true;
+    this.service.HTTP_Post('/sm/b2b/pedido/' + id + '/fabricar', '{}').subscribe(
+      (data: any) => {
+        this.fabricando = false;
+        this.confirmarFabricar = false;
+        if (data.pedido_cola) {
+          this.toaster.success('Pedido ' + data.pedido_cola + ' creado y en fabricación (pestaña "Otros")');
+          this.cargarDetalle(id, false);
+          this.consultar();
+        } else {
+          this.recibirComprobacion(data);
+          this.toaster.error('No se ha fabricado: hay líneas que no se pueden fabricar');
+        }
+      },
+      err => {
+        this.fabricando = false;
+        this.confirmarFabricar = false;
+        this.toaster.error((err && err.error && err.error.message) || 'No se ha podido mandar a fabricación');
+      });
   }
 
   claseEstado(estado: number) {

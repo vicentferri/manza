@@ -130,6 +130,7 @@
         <td>
           <span class="badge" [ngClass]="claseEstado(p.estado)">{{ p.descestado }}</span>
           <span class="small text-danger" *ngIf="p.estado === 2 && p.errores?.length"> {{ p.errores.length }} error(es)</span>
+          <span class="badge badge-success" *ngIf="p.pedido_cola" [title]="'Pedido ' + p.pedido_cola + ' (pestaña Otros)'">En fabricación</span>
         </td>
       </tr>
     </tbody>
@@ -158,11 +159,16 @@
           Pedido {{ s.cabecera.pedido }} · {{ s.cabecera.nombre_cliente }}
           <span class="badge badge-warning" *ngIf="s.cabecera.prueba">PRUEBA</span>
           <span class="badge" [ngClass]="claseEstado(s.cabecera.estado)">{{ descEstado(s.cabecera.estado) }}</span>
+          <span class="badge badge-success" *ngIf="s.cabecera.pedido_cola">En fabricación · pedido {{ s.cabecera.pedido_cola }}</span>
         </h5>
         <div class="text-muted small">
           Fecha del pedido {{ s.cabecera.fecha ? (s.cabecera.fecha | date:'dd/MM/yyyy') : '(sin fecha válida)' }} · recibido {{ s.cabecera.recibido | date:'dd/MM/yyyy HH:mm' }}
           <span *ngIf="s.cabecera.referencia"> · referencia {{ s.cabecera.referencia }}</span>
           <span *ngIf="s.cabecera.estado_usuario"> · último cambio de estado: {{ s.cabecera.estado_usuario }} {{ s.cabecera.estado_fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        <div *ngIf="s.cabecera.pedido_cola" class="small text-success">
+          Mandado a fabricar<span *ngIf="s.cabecera.fabricado_usuario"> por {{ s.cabecera.fabricado_usuario }}</span>
+          el {{ s.cabecera.fabricado | date:'dd/MM/yyyy HH:mm' }}: es el pedido {{ s.cabecera.pedido_cola }} de la pestaña "Otros".
         </div>
         <div *ngIf="s.cabecera.observaciones" class="small"><b>Observaciones:</b> {{ s.cabecera.observaciones }}</div>
         <div *ngIf="clienteFinal(s.cabecera) as c" class="small">
@@ -170,6 +176,24 @@
         </div>
       </div>
       <div class="b2b-acciones">
+        <!-- sqlB2B/08: pasar a fabricación (comprobar primero; si una línea no se puede, no se fabrica ninguna) -->
+        <ng-container *ngIf="puedeFabricar(s)">
+          <button type="button" class="btn btn-sm btn-outline-dark" [disabled]="comprobando || fabricando" (click)="comprobar()">
+            <i class="fa" [ngClass]="comprobando ? 'fa-spinner fa-spin' : 'fa-search'"></i> Comprobar para fabricar
+          </button>
+          <button type="button" class="btn btn-sm btn-dark" *ngIf="!confirmarFabricar" [disabled]="!comprobacion?.fabricable || fabricando"
+            [title]="comprobacion?.fabricable ? 'Crea el pedido y lo pasa a fabricación' : 'Primero compruébalo: todas las líneas tienen que poder fabricarse'"
+            (click)="confirmarFabricar = true">
+            <i class="fa fa-industry"></i> Fabricar
+          </button>
+          <span *ngIf="confirmarFabricar" class="b2b-confirmar">
+            ¿Mandar las {{ s.lineas.length }} líneas a fabricación?
+            <button type="button" class="btn btn-sm btn-dark" [disabled]="fabricando" (click)="fabricar()">
+              <i class="fa" [ngClass]="fabricando ? 'fa-spinner fa-spin' : 'fa-industry'"></i> Sí, fabricar
+            </button>
+            <button type="button" class="btn btn-sm btn-secondary" [disabled]="fabricando" (click)="confirmarFabricar = false">No</button>
+          </span>
+        </ng-container>
         <button type="button" class="btn btn-sm btn-success" *ngIf="s.cabecera.estado !== 1" (click)="estadoPedido(1)">Marcar revisado</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" *ngIf="s.cabecera.estado !== 0 && s.cabecera.estado !== 2" (click)="estadoPedido(0)">Volver a recibido</button>
         <button type="button" class="btn btn-sm btn-outline-danger" *ngIf="s.cabecera.estado !== -1" (click)="estadoPedido(-1)">Cancelar pedido</button>
@@ -197,7 +221,11 @@
       <button type="button" class="btn btn-sm btn-link" (click)="desplegarTodas(true)">Desplegar todas</button>
       <button type="button" class="btn btn-sm btn-link" (click)="desplegarTodas(false)">Plegar todas</button>
       <span class="b2b-espacio"></span>
-      <button type="button" class="btn btn-sm btn-success" *ngIf="lineasPendientes(s) > 0" [disabled]="marcandoTodas"
+      <span class="small" *ngIf="comprobacion as c" [ngClass]="c.fabricable ? 'text-success' : 'text-danger'">
+        <i class="fa" [ngClass]="c.fabricable ? 'fa-check' : 'fa-times'"></i>
+        {{ c.fabricable ? 'Se puede fabricar' : (c.ko + ' línea(s) no se pueden fabricar: no se fabrica ninguna') }}
+      </span>
+      <button type="button" class="btn btn-sm btn-success" *ngIf="lineasPendientes(s) > 0 && !s.cabecera.pedido_cola" [disabled]="marcandoTodas"
         (click)="mecanizarTodas()">
         <i class="fa" [ngClass]="marcandoTodas ? 'fa-spinner fa-spin' : 'fa-check'"></i>
         Marcar todas mecanizadas ({{ lineasPendientes(s) }})
@@ -234,13 +262,14 @@
           <th class="num">Importe</th>
           <th>Estancia</th>
           <th>Avisos</th>
+          <th *ngIf="comprobacion">Fabricar</th>
           <th>Estado</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         <tr *ngIf="s.lineas.length === 0">
-          <td colspan="14" class="text-muted">El pedido no trae líneas que se puedan leer: mira el JSON recibido.</td>
+          <td [attr.colspan]="comprobacion ? 15 : 14" class="text-muted">El pedido no trae líneas que se puedan leer: mira el JSON recibido.</td>
         </tr>
         <ng-container *ngFor="let l of s.lineas">
           <tr class="b2b-fila" [class.b2b-linea-aviso]="l.n_avisos > 0" [class.b2b-linea-error]="erroresDeLinea(l).length > 0" [class.b2b-linea-hecha]="l.estado === 1"
@@ -269,15 +298,23 @@
                 <span class="b2b-aviso-texto">{{ l.avisos[0] }}</span>
               </ng-container>
             </td>
+            <td *ngIf="comprobacion" class="b2b-aviso-celda" [title]="comprobacion.porLinea[l.idrow]?.motivo || ''">
+              <ng-container *ngIf="comprobacion.porLinea[l.idrow] as r">
+                <span *ngIf="r.ok" class="text-success"><i class="fa fa-check"></i> Sí</span>
+                <span *ngIf="!r.ok" class="text-danger"><i class="fa fa-times"></i> {{ r.motivo }}</span>
+              </ng-container>
+            </td>
             <td><span class="badge" [ngClass]="l.estado === 1 ? 'badge-success' : 'badge-secondary'">{{ l.descestado }}</span></td>
             <td (click)="$event.stopPropagation()">
+              <ng-container *ngIf="!s.cabecera.pedido_cola">
               <button type="button" class="btn btn-sm btn-outline-success" *ngIf="l.estado !== 1" (click)="estadoLinea(l, 1)">Mecanizada</button>
               <button type="button" class="btn btn-sm btn-outline-secondary" *ngIf="l.estado === 1" (click)="estadoLinea(l, 0)">Pendiente</button>
+              </ng-container>
             </td>
           </tr>
           <tr *ngIf="abiertas[l.idrow]" class="b2b-desglose">
             <td></td>
-            <td colspan="13">
+            <td [attr.colspan]="comprobacion ? 14 : 13">
               <ul class="b2b-avisos" *ngIf="l.avisos.length">
                 <li *ngFor="let a of l.avisos">{{ a }}</li>
               </ul>

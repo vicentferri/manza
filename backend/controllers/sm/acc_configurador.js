@@ -574,6 +574,8 @@ function atributoXml(valor) {
 }
 
 function desgloseXml(desglose) {
+  /* sin desglose (línea sin precio, p. ej. la fabricación B2B, que pone después el precio del cliente) */
+  if (!Array.isArray(desglose)) return null;
   return '<d>' + desglose.map((f, i) =>
     `<l o="${i + 1}" c="${atributoXml(f.concepto)}" e="${atributoXml(f.elemento)}" t="${atributoXml(f.detalle)}" i="${Number(f.importe).toFixed(2)}"/>`
   ).join('') + '</d>';
@@ -2098,6 +2100,73 @@ async function altaLineaMini(transaction, doc, idDocumento, l, p) {
   return req.execute(doc.lineaMini);
 }
 
+/* Alta de una línea de enrollable nuevo dentro de la transacción del documento (sacada de alta() para usarla también
+   desde la fabricación de pedidos B2B, b2b_pedidos.js). p = precio de precioLinea(); con p.unitario null la línea se
+   graba sin precio */
+async function altaLineaEnr(pool, transaction, doc, idDocumento, l, p) {
+  const n = l.nacc || {};
+  const cols = p.columnas || {};
+  const r = await new sql.Request(transaction)
+    .input(doc.id, sql.Int, idDocumento)
+    .input('centro', sql.Int, entero(l.codeCentro) || 1)
+    .input('ancho', sql.Decimal(12, 2), medida(l.ancho))
+    .input('alto', sql.Decimal(12, 2), medida(l.alto))
+    .input('cantidad', sql.Int, entero(l.cantidad))
+    .input('accionamiento', sql.Int, entero(n.accionamiento))
+    .input('sistema', sql.Int, entero(n.sistema))
+    .input('tipo_cadena', sql.Int, entero(n.tipo_cadena))
+    .input('altura', sql.Int, entero(n.altura))
+    .input('cadena_longitud', sql.Decimal(10, 2), decimal(n.cadena_longitud))
+    .input('color_cadena', sql.Int, entero(n.color_cadena))
+    .input('tipo_motor', sql.Int, entero(n.tipo_motor))
+    .input('modelo_motor', sql.Int, entero(n.modelo_motor))
+    .input('mando', sql.Int, entero(n.mando))
+    .input('cargador', sql.Int, entero(n.cargador))
+    .input('bateria', sql.Int, entero(n.bateria))
+    .input('soporte', sql.Int, entero(n.soporte))
+    .input('soporte_color', sql.Int, entero(n.soporte_color))
+    .input('tapa', sql.Int, entero(n.tapa))
+    .input('tapa_color', sql.Int, entero(n.tapa_color))
+    .input('contrapeso', sql.Int, entero(n.contrapeso))
+    .input('contrapeso_color', sql.Int, entero(n.contrapeso_color))
+    /* script 30: tejido del maestro */
+    .input('tejido', sql.Int, entero(n.tejido))
+    .input('acc_tubo_id', sql.Int, enteroAntiguo(l.acc_tubo_id))
+    .input('acc_posicion_id', sql.Int, enteroAntiguo(l.acc_posicion_id))
+    .input('tej_tipo_id', sql.Int, enteroAntiguo(l.tej_tipo_id))
+    .input('tej_color_id', sql.Int, enteroAntiguo(l.tej_color_id))
+    .input('tej_salida_id', sql.Int, enteroAntiguo(l.tej_salida_id))
+    .input('idcajon', sql.Int, enteroAntiguo(l.Tipo1_Cajon))
+    .input('idguia', sql.Int, enteroAntiguo(l.Tipo1_Guia))
+    .input('impresion', sql.Int, l.impresion === true || l.impresion === 1 ? 1 : 0)
+    .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250))
+    .input('instrucciones', sql.VarChar(250), texto(l.instrucciones, 250))
+    .input('estancia_id', sql.Int, enteroAntiguo(l.estancia_id))
+    .input('estancia', sql.VarChar(2500), texto(l.estancia_obs, 2500))
+    .input('pvp_unitario', sql.Decimal(12, 2), p.unitario)
+    .input('pvp_tejido', sql.Decimal(12, 2), cols.tejido)
+    .input('pvp_mando', sql.Decimal(12, 2), cols.mando)
+    .input('pvp_cargador', sql.Decimal(12, 2), cols.cargador)
+    .input('pvp_contrapeso', sql.Decimal(12, 2), cols.contrapeso)
+    .input('pvp_cadena', sql.Decimal(12, 2), cols.cadena)
+    .input('desglose', sql.Xml, desgloseXml(p.desglose))
+    .input('tipo_tarifa', sql.VarChar(2), p.tipo_tarifa);
+  /* sqlLeroy/16: Smart Home y C1 por cortina de cada columna (si el SP ya los admite) */
+  if (await spTiene(pool, doc.linea, 'smart_home')) {
+    const c1 = p.c1_columnas || {};
+    const sh = entero(n.smart_home);
+    r.input('smart_home', sql.Int, sh)
+      .input('pvp_smart_home', sql.Decimal(12, 2), sh ? cols.smart_home : null)
+      .input('c1_tejido', sql.Decimal(12, 2), p.c1_columnas ? c1.tejido : null)
+      .input('c1_mando', sql.Decimal(12, 2), p.c1_columnas ? c1.mando : null)
+      .input('c1_cargador', sql.Decimal(12, 2), p.c1_columnas ? c1.cargador : null)
+      .input('c1_contrapeso', sql.Decimal(12, 2), p.c1_columnas ? c1.contrapeso : null)
+      .input('c1_cadena', sql.Decimal(12, 2), p.c1_columnas ? c1.cadena : null)
+      .input('c1_smart_home', sql.Decimal(12, 2), p.c1_columnas && sh ? c1.smart_home : null);
+  }
+  return r.execute(doc.linea);
+}
+
 /* POST /acc_cfg/pedido/:cliente/:ref y /acc_cfg/presupuesto/:cliente/:ref   body: [ líneas ]
    Cada línea: { TipoCortina: 1, ancho, alto, cantidad, codeCentro, tipo_tarifa ('T1' o 'T2'),
                  nacc: { accionamiento, sistema, tipo_cadena, altura,
@@ -2273,66 +2342,7 @@ async function alta(doc, req, res) {
         }
         continue;
       }
-      const n = l.nacc || {};
-      const r = await new sql.Request(transaction)
-        .input(doc.id, sql.Int, idDocumento)
-        .input('centro', sql.Int, entero(l.codeCentro) || 1)
-        .input('ancho', sql.Decimal(12, 2), medida(l.ancho))
-        .input('alto', sql.Decimal(12, 2), medida(l.alto))
-        .input('cantidad', sql.Int, entero(l.cantidad))
-        .input('accionamiento', sql.Int, entero(n.accionamiento))
-        .input('sistema', sql.Int, entero(n.sistema))
-        .input('tipo_cadena', sql.Int, entero(n.tipo_cadena))
-        .input('altura', sql.Int, entero(n.altura))
-        .input('cadena_longitud', sql.Decimal(10, 2), decimal(n.cadena_longitud))
-        .input('color_cadena', sql.Int, entero(n.color_cadena))
-        .input('tipo_motor', sql.Int, entero(n.tipo_motor))
-        .input('modelo_motor', sql.Int, entero(n.modelo_motor))
-        .input('mando', sql.Int, entero(n.mando))
-        .input('cargador', sql.Int, entero(n.cargador))
-        .input('bateria', sql.Int, entero(n.bateria))
-        .input('soporte', sql.Int, entero(n.soporte))
-        .input('soporte_color', sql.Int, entero(n.soporte_color))
-        .input('tapa', sql.Int, entero(n.tapa))
-        .input('tapa_color', sql.Int, entero(n.tapa_color))
-        .input('contrapeso', sql.Int, entero(n.contrapeso))
-        .input('contrapeso_color', sql.Int, entero(n.contrapeso_color))
-        /* script 30: tejido del maestro */
-        .input('tejido', sql.Int, entero(n.tejido))
-        .input('acc_tubo_id', sql.Int, enteroAntiguo(l.acc_tubo_id))
-        .input('acc_posicion_id', sql.Int, enteroAntiguo(l.acc_posicion_id))
-        .input('tej_tipo_id', sql.Int, enteroAntiguo(l.tej_tipo_id))
-        .input('tej_color_id', sql.Int, enteroAntiguo(l.tej_color_id))
-        .input('tej_salida_id', sql.Int, enteroAntiguo(l.tej_salida_id))
-        .input('idcajon', sql.Int, enteroAntiguo(l.Tipo1_Cajon))
-        .input('idguia', sql.Int, enteroAntiguo(l.Tipo1_Guia))
-        .input('impresion', sql.Int, l.impresion === true || l.impresion === 1 ? 1 : 0)
-        .input('impresion_imagen', sql.VarChar(250), texto(l.impresion_imagen, 250))
-        .input('instrucciones', sql.VarChar(250), texto(l.instrucciones, 250))
-        .input('estancia_id', sql.Int, enteroAntiguo(l.estancia_id))
-        .input('estancia', sql.VarChar(2500), texto(l.estancia_obs, 2500))
-        .input('pvp_unitario', sql.Decimal(12, 2), precios[i].unitario)
-        .input('pvp_tejido', sql.Decimal(12, 2), precios[i].columnas.tejido)
-        .input('pvp_mando', sql.Decimal(12, 2), precios[i].columnas.mando)
-        .input('pvp_cargador', sql.Decimal(12, 2), precios[i].columnas.cargador)
-        .input('pvp_contrapeso', sql.Decimal(12, 2), precios[i].columnas.contrapeso)
-        .input('pvp_cadena', sql.Decimal(12, 2), precios[i].columnas.cadena)
-        .input('desglose', sql.Xml, desgloseXml(precios[i].desglose))
-        .input('tipo_tarifa', sql.VarChar(2), precios[i].tipo_tarifa);
-      /* sqlLeroy/16: Smart Home y C1 por cortina de cada columna (si el SP ya los admite) */
-      if (await spTiene(pool, doc.linea, 'smart_home')) {
-        const c1 = precios[i].c1_columnas || {};
-        const sh = entero(n.smart_home);
-        r.input('smart_home', sql.Int, sh)
-          .input('pvp_smart_home', sql.Decimal(12, 2), sh ? precios[i].columnas.smart_home : null)
-          .input('c1_tejido', sql.Decimal(12, 2), precios[i].c1_columnas ? c1.tejido : null)
-          .input('c1_mando', sql.Decimal(12, 2), precios[i].c1_columnas ? c1.mando : null)
-          .input('c1_cargador', sql.Decimal(12, 2), precios[i].c1_columnas ? c1.cargador : null)
-          .input('c1_contrapeso', sql.Decimal(12, 2), precios[i].c1_columnas ? c1.contrapeso : null)
-          .input('c1_cadena', sql.Decimal(12, 2), precios[i].c1_columnas ? c1.cadena : null)
-          .input('c1_smart_home', sql.Decimal(12, 2), precios[i].c1_columnas && sh ? c1.smart_home : null);
-      }
-      const rl = await r.execute(doc.linea);
+      const rl = await altaLineaEnr(pool, transaction, doc, idDocumento, l, precios[i]);
       if (!(rl.returnValue > 0)) {
         await transaction.rollback();
         const motivo = ERRORES_LINEA[String(rl.returnValue)] || 'Línea no válida';
@@ -2382,6 +2392,8 @@ async function presupuesto_a_pedido(req, res) {
 }
 
 module.exports = {
+  /* para la fabricación de pedidos B2B (b2b_pedidos.js) */
+  DOCUMENTOS, ERRORES_LINEA, ERRORES_MINI, ERRORES_ZIP, altaLineaEnr, altaLineaMini, altaLineaZip, prepararMedidasMini,
   activo,
   opciones,
   precio,

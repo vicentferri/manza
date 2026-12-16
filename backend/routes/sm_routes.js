@@ -427,6 +427,10 @@ smapi.post('/b2b/pedido/:id/estado', Auth.ensureAuth, B2BPedidosController.pedid
 smapi.post('/b2b/linea/:id/estado', Auth.ensureAuth, B2BPedidosController.linea_estado);
 smapi.post('/b2b/borrar_pruebas', Auth.ensureAuth, B2BPedidosController.borrar_pruebas);
 smapi.get('/b2b/recepciones', Auth.ensureAuth, B2BPedidosController.recepciones);
+/* sqlB2B/08-09: pasar un pedido B2B a fabricación (comprobar deshace todo; fabricar confirma) */
+var B2BFabricarController = require('../controllers/sm/b2b_fabricar');
+smapi.post('/b2b/pedido/:id/comprobar', Auth.ensureAuth, B2BFabricarController.comprobar);
+smapi.post('/b2b/pedido/:id/fabricar', Auth.ensureAuth, B2BFabricarController.fabricar);
 
 /* Panel Cortinadecor > Tarifas: reglas Referencia + color -> tabla e incrementos */
 var CortinaDecorTarifasController = require('../controllers/sm/cortinadecor_tarifas');
