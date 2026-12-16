@@ -5,6 +5,7 @@ import { CortinaTipo } from '../config/CortinaTipo';
 import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from './acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
+import { Cara, OpcionColor, opcionesColor, valorColor, leerValorColor, textoColor, caraDe, caraImagen } from '../tejido-cara/tejido-cara';
 
 /*
  * Enrollable con el accionamiento del modelo nuevo (SOL_ACC_*).
@@ -84,6 +85,8 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
    tipoTejido = '';
    nombreTejido = '';
    colorTejido = '';
+   /* sqlTejidos/04-06: cara de los tejidos reversibles (V verso / R reverso); vacía en el resto */
+   caraTejido: Cara = '';
    salida = '1';
 
    /* selección del modelo nuevo (ids como texto, por los <select>) */
@@ -148,25 +151,48 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       if (this.tiposTejido.indexOf(this.tipoTejido) < 0) { this.tipoTejido = ''; }
       if (this.nombresTejido.indexOf(this.nombreTejido) < 0) { this.nombreTejido = ''; }
       if (this.coloresTejido.indexOf(this.colorTejido) < 0) { this.colorTejido = ''; }
+      if (!this.colorTejido || !this.colorReversible(this.colorTejido)) { this.caraTejido = ''; }
       this.autoElegirTejido();
    }
 
    cambiarTipoTejido(): void {
       this.nombreTejido = '';
       this.colorTejido = '';
+      this.caraTejido = '';
       this.autoElegirTejido();
    }
 
    cambiarNombreTejido(): void {
       this.colorTejido = '';
+      this.caraTejido = '';
       this.autoElegirTejido();
    }
 
    private autoElegirTejido(): void {
       if (!this.tipoTejido && this.tiposTejido.length === 1) { this.tipoTejido = this.tiposTejido[0]; }
       if (!this.nombreTejido && this.nombresTejido.length === 1) { this.nombreTejido = this.nombresTejido[0]; }
-      if (!this.colorTejido && this.coloresTejido.length === 1) { this.colorTejido = this.coloresTejido[0]; }
+      /* un color reversible no se elige solo: hay que escoger la cara */
+      if (!this.colorTejido && this.opcionesColorTejido.length === 1) { this.colorTejido = this.opcionesColorTejido[0].color; }
    }
+
+   /* sqlTejidos/04: el color es reversible si el enrollable ofrece la cara y alguna de sus filas del maestro está marcada */
+   private colorReversible(color: string): boolean {
+      return !!(this.opc && this.opc.cara_tejido) && this.tejidosDisponibles
+         .some(t => this.etiquetaTipo(t) === this.tipoTejido && t.nombre === this.nombreTejido && t.color === color && t.reverso);
+   }
+   /* Desplegable de color: los reversibles salen dos veces, «color V» y «color R» */
+   get opcionesColorTejido(): OpcionColor[] {
+      return opcionesColor(this.coloresTejido, c => this.colorReversible(c));
+   }
+   get colorElegido(): string { return valorColor(this.colorTejido, this.caraTejido); }
+   set colorElegido(valor: string) {
+      const v = leerValorColor(valor);
+      this.colorTejido = v.color;
+      this.caraTejido = v.cara;
+   }
+   get faltaCara(): boolean { return !!this.colorTejido && !this.caraTejido && this.colorReversible(this.colorTejido); }
+   /* Cara de la foto del tejido (A verso, B reverso) */
+   get caraFoto(): string { return caraImagen(this.caraTejido); }
 
    private distintos(valores: string[]): string[] {
       return valores.filter((v, i) => valores.indexOf(v) === i).sort();
@@ -428,6 +454,7 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       if (!this.sel.accionamiento) { return 'Seleccione el accionamiento'; }
       if (!this.sel.sistema) { return 'Seleccione el sistema'; }
       if (!this.tipoTejido || !this.nombreTejido || !this.colorTejido) { return 'Seleccione el tejido y su color'; }
+      if (this.faltaCara) { return 'Seleccione la cara del tejido (V o R)'; }
       if (!this.conRejilla) {
          if (!this.anchoMaximo) { return 'Este tejido no tiene criterio (ancho del rollo): complételo en el Maestro de tejidos'; }
          if (!this.tejidoFila) { return 'El ancho (' + this.ancho + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
@@ -459,7 +486,7 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
    /* Lo que determina el precio: si cambia algo, el precio calculado deja de valer */
    private get firma(): string {
       const fila = this.tejidoFila;
-      return JSON.stringify({ a: this.ancho, h: this.alto, c: this.cantidad, tj: fila ? fila.id : null, i: this.impresion,
+      return JSON.stringify({ a: this.ancho, h: this.alto, c: this.cantidad, tj: fila ? fila.id : null, cara: this.caraTejido, i: this.impresion,
                               l: this.longitud, s: this.sel, t: this.tipoTarifa });
    }
 
@@ -560,7 +587,8 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       t.tej_tipo_id = -1;
       t.tej_tipo_text = fila ? fila.nombre : null;
       t.tej_color_id = -1;
-      t.tej_color_text = fila ? fila.color : null;
+      /* sqlTejidos/06: con la cara detrás, como la graba el alta («GRIS ANTRACITA V») */
+      t.tej_color_text = fila ? textoColor(fila.color, this.caraTejido) : null;
       t.tej_salida_id = parseInt(this.salida, 10);
       t.tej_salida_text = nombre(this.salidas.map(x => ({ id: x.id, nombre: x.text })), this.salida);
       /* código del cliente para el tejido (cesta) */
@@ -607,7 +635,9 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
          tapa: id(this.sel.tapa), tapa_color: id(this.sel.tapa_color),
          contrapeso: id(this.sel.contrapeso), contrapeso_color: id(this.sel.contrapeso_color),
          cadena_longitud: this.esCadena && this.esMedida ? Number(this.longitud) : null,
-         tejido: fila ? fila.id : null
+         tejido: fila ? fila.id : null,
+         /* sqlTejidos/06 */
+         tejido_cara: fila && this.caraTejido ? this.caraTejido : null
       };
       (t as any).tipo_tarifa = this.conRejilla ? null : this.tipoTarifa;
       return t;
@@ -633,6 +663,9 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       this.tipoTejido = tejido ? this.etiquetaTipo(tejido) : '';
       this.nombreTejido = tejido ? tejido.nombre : '';
       this.colorTejido = tejido ? tejido.color : '';
+      /* sqlTejidos/06: la cara guardada; si el tejido se ha vuelto reversible después, falta y hay que elegirla */
+      /* (si ha dejado de ser reversible, sin cara) */
+      this.caraTejido = tejido && this.colorReversible(tejido.color) ? caraDe(item.nacc.tejido_cara) : '';
       if (!tejido) { this.toaster.warning('El tejido de esta línea ya no está disponible: elija otro', 'Configurador'); }
       this.salida = String(item.tej_salida_id || 1);
       this.limpiarSeleccion();

@@ -34,6 +34,13 @@
                 </select>
             </div>
             <div class="col-auto">
+                <select class="form-control form-control-sm" [(ngModel)]="filtroReverso" [ngModelOptions]="{ standalone: true }" (change)="onFiltro()">
+                    <option value="">Reverso: todos</option>
+                    <option value="1">Reversibles (V / R)</option>
+                    <option value="0">No reversibles</option>
+                </select>
+            </div>
+            <div class="col-auto">
                 <select class="form-control form-control-sm" [(ngModel)]="filtroEstado" [ngModelOptions]="{ standalone: true }" (change)="onFiltro()">
                     <option value="activos">Activos</option>
                     <option value="bajas">Dados de baja</option>
@@ -82,10 +89,22 @@
                     title="Calcular o quitar el coste ml de los tejidos seleccionados">
                     <i class="fa fa-arrows-h"></i> Coste ml
                 </button>
+                <button type="button" class="btn btn-outline-primary btn-sm mr-2" [disabled]="seleccionados.size === 0" (click)="cambiarReverso(true)"
+                    title="Marcar los tejidos seleccionados como reversibles: el configurador los ofrece con cara V y R">
+                    <i class="fa fa-exchange"></i> Reverso
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm mr-2" [disabled]="seleccionados.size === 0" (click)="cambiarReverso(false)"
+                    title="Quitar la marca de reversible a los tejidos seleccionados">
+                    <i class="fa fa-times"></i> Quitar reverso
+                </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm mr-1" (click)="seleccionarTodos()">Todos</button>
                 <button type="button" class="btn btn-outline-secondary btn-sm mr-2" (click)="seleccionarNinguno()">Ninguno</button>
                 <button type="button" class="btn btn-secondary btn-sm pull-right" (click)="openTipos()">
                     <i class="fa fa-tags"></i> Tipos de Tejido
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm pull-right mr-2" (click)="openReversoProductos()"
+                    title="En qué productos se ofrece la cara (V / R) de los tejidos reversibles">
+                    <i class="fa fa-exchange"></i> Reverso por producto
                 </button>
                 <button type="button" class="btn btn-outline-primary btn-sm pull-right mr-2" (click)="recalcular()"
                     title="Recalcular grupo y coste ml de todos los tejidos">
@@ -120,6 +139,7 @@
                             Criterio <i *ngIf="sortCol === 'criterio'" class="fa" [ngClass]="sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc'"></i>
                         </th>
                         <th class="tm-th-xs text-center" title="Impresión digital">Imp. dig.</th>
+                        <th class="tm-th-xs text-center" title="Tejido reversible: el configurador lo ofrece con cara V (verso) y R (reverso)">Reverso</th>
                         <th class="tm-th-sm text-right tm-sortable" (click)="ordenar('coste_m2')">
                             Coste m² <i *ngIf="sortCol === 'coste_m2'" class="fa" [ngClass]="sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc'"></i>
                         </th>
@@ -136,6 +156,7 @@
                         <th><input type="text" class="form-control form-control-sm" placeholder="Filtrar..." [(ngModel)]="filtros.nombre" (input)="onFiltro()" /></th>
                         <th><input type="text" class="form-control form-control-sm" placeholder="Filtrar..." [(ngModel)]="filtros.color" (input)="onFiltro()" /></th>
                         <th><input type="text" class="form-control form-control-sm" placeholder="Filtrar..." [(ngModel)]="filtros.criterio" (input)="onFiltro()" /></th>
+                        <th></th>
                         <th></th>
                         <th><input type="text" class="form-control form-control-sm" placeholder="Filtrar..." [(ngModel)]="filtros.coste_m2" (input)="onFiltro()" /></th>
                         <th *ngFor="let l of lamas"><input type="text" class="form-control form-control-sm" placeholder="Filtrar..." [(ngModel)]="filtros['ml_' + l.ancho_mm]" (input)="onFiltro()" /></th>
@@ -160,6 +181,7 @@
                             <span *ngIf="fila.criterio == null" class="badge badge-warning">Sin criterio</span>
                         </td>
                         <td class="text-center"><i *ngIf="fila.impresion_digital" class="fa fa-check text-success"></i></td>
+                        <td class="text-center"><span *ngIf="fila.reverso" class="badge badge-info" title="Se ofrece con cara V y R">V / R</span></td>
                         <td class="text-right">{{ fila.coste_m2 | number:'1.2-4' }}</td>
                         <td *ngFor="let l of lamas" class="text-right tm-calc">
                             <span *ngIf="tieneMl(fila, l.ancho_mm)">{{ fila.ml[l.ancho_mm] | number:'1.2-4' }}</span>
@@ -170,7 +192,7 @@
                         </td>
                     </tr>
                     <tr *ngIf="datosPagina.length === 0">
-                        <td [attr.colspan]="9 + lamas.length" class="text-center text-muted">No hay tejidos con estos filtros</td>
+                        <td [attr.colspan]="10 + lamas.length" class="text-center text-muted">No hay tejidos con estos filtros</td>
                     </tr>
                 </tbody>
             </table>
@@ -257,6 +279,13 @@
                     </div>
                 </div>
                 <div class="form-group row">
+                    <label class="col-sm-4 col-form-label">Reverso</label>
+                    <div class="col-sm-8 pt-1">
+                        <input type="checkbox" [(ngModel)]="form.reverso" [ngModelOptions]="{ standalone: true }" />
+                        <small class="text-muted ml-1">Tejido reversible: el configurador lo ofrece como «{{ form.color || 'color' }} V» y «{{ form.color || 'color' }} R»</small>
+                    </div>
+                </div>
+                <div class="form-group row">
                     <label class="col-sm-4 col-form-label">Calcular coste ml</label>
                     <div class="col-sm-8 pt-1">
                         <label *ngFor="let l of lamas" class="mr-3 mb-0">
@@ -280,6 +309,47 @@
                     <i class="fa fa-save"></i> Guardar
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" (click)="modalTejido.hide()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- MODAL REVERSO POR PRODUCTO (sqlTejidos/04) -->
+<div bsModal #modalReverso="bs-modal" class="modal fade" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-md" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reverso por producto</h5>
+                <button type="button" class="close" (click)="modalReverso.hide()"><span>&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">
+                    En los productos activados, los tejidos marcados como «Reverso» salen dos veces en el configurador
+                    (color V y color R), hay que elegir una de las dos caras y la fabricación añade su artículo
+                    (05030 verso / 05031 reverso).
+                </p>
+                <p *ngIf="reversoSinScript" class="text-danger small">Falta el script sqlTejidos/04 en la base de datos.</p>
+                <table class="table table-sm table-bordered mb-0" *ngIf="!reversoSinScript">
+                    <thead class="thead-light">
+                        <tr><th>Producto</th><th class="text-center">Activado</th><th>Último cambio</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let p of reversoProductos">
+                            <td>{{ p.descripcion }}</td>
+                            <td class="text-center">
+                                <input type="checkbox" [checked]="p.activo" [disabled]="!p.activo && !productoConCara(p.producto)"
+                                    [title]="productoConCara(p.producto) ? '' : 'Este producto todavía no está preparado para la cara del tejido'"
+                                    (change)="guardarReversoProducto(p, $event.target.checked)" />
+                            </td>
+                            <td class="small text-muted">{{ p.modified | date:'dd/MM/yyyy HH:mm' }} <span *ngIf="p.usuario">· {{ p.usuario }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <small class="text-muted">Preparados: enrollable y cajón ZIP. El resto se podrá activar cuando se preparen.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="modalReverso.hide()">Cerrar</button>
             </div>
         </div>
     </div>

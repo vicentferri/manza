@@ -21,6 +21,8 @@ export class TejidoImagenComponent implements OnChanges {
    @Input() color: any;
    /** Lista de colores del desplegable ({ id, text }): para saber si es un color R o V */
    @Input() colores: any[] = [];
+   /** sqlTejidos/04-06: cara elegida en el configurador nuevo ('A' verso, 'B' reverso); manda sobre la del texto del color */
+   @Input() cara: string = null;
 
    imagenes: { cara: string, nombre: string, url: string }[] = [];
    ampliada: any = null;
@@ -67,6 +69,7 @@ export class TejidoImagenComponent implements OnChanges {
 
    /** Cara elegida en los colores R / V; null en el resto */
    get caraElegida(): string {
+      if (this.cara === 'A' || this.cara === 'B') { return this.cara; }
       const fila = (this.colores || []).find(c => c && String(c.id) === String(this.color));
       const texto = String((fila && fila.text) || '').trim().toUpperCase();
       if (/ R$/.test(texto)) { return 'A'; }

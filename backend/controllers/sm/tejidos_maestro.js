@@ -13,6 +13,8 @@ const sql = require('mssql');
  * /tejidos_maestro/calcular. El coste ml solo se calcula en las lamas marcadas de cada tejido
  * (SOL_TEJIDOS_MAESTRO_COSTE_ML).
  * No se borra nada: los tejidos y los tipos se dan de baja con activo = 0.
+ * sqlTejidos/04: «reverso» = tejido reversible: el configurador nuevo lo ofrece con cara V (verso) y R (reverso) en los
+ * productos con el interruptor activado (SOL_TEJIDOS_REVERSO_PRODUCTO; hoy preparados enrollable y cajón ZIP).
  */
 
 function texto(value, max) {
@@ -45,6 +47,17 @@ function errorSql(err, res) {
   return res.status(500).send({ message: 'KO' });
 }
 
+/* sqlTejidos/04: tejidos reversibles (columna reverso y SOL_TEJIDOS_REVERSO_PRODUCTO). Sin el script, la pantalla sigue como
+   antes (sin la columna) y los cambios de reverso responden que falta el script */
+let conReverso = false;
+async function tieneReverso(pool) {
+  if (conReverso) return true;
+  const r = await pool.request().query("select case when col_length('dbo.SOL_TEJIDOS_MAESTRO', 'reverso') is null then 0 else 1 end as n");
+  conReverso = r.recordset[0].n === 1;
+  return conReverso;
+}
+const SIN_REVERSO = 'Falta el script sqlTejidos/04 (tejidos reversibles)';
+
 /* Anchos de lama válidos que llegan del cliente (los que existen en SOL_TEJIDOS_LAMAS) */
 async function lamasValidas(pool, valores) {
   const pedidas = (valores || []).map(entero).filter(n => n !== null);
@@ -69,9 +82,10 @@ async function sincronizarLamas(request, idrow, lamas) {
 async function lista(req, res) {
   try {
     const pool = await sql.connect();
+    const reverso = await tieneReverso(pool) ? 'm.reverso' : 'cast(0 as bit) as reverso';
     const result = await pool.request().query(`
       select m.idrow, m.cod_solupyme, m.tipo_tejido, t.descripcion as desc_tipo, m.nombre, m.color,
-             m.criterio, m.impresion_digital, m.coste_m2, m.grupo, m.calculado,
+             m.criterio, m.impresion_digital, ${reverso}, m.coste_m2, m.grupo, m.calculado,
              m.activo, m.created, m.modified
       from dbo.SOL_TEJIDOS_MAESTRO m
       left join dbo.SOL_TEJIDOS_TIPOS t on t.idrow = m.tipo_tejido
@@ -143,6 +157,11 @@ async function guardar(req, res) {
         select cast(scope_identity() as int) as idrow`);
     }
     const id = result.recordset[0].idrow;
+    /* sqlTejidos/04: tejido reversible (se ofrece con cara V y R en el configurador) */
+    if (body.reverso !== undefined && await tieneReverso(pool)) {
+      await new sql.Request(transaction).input('idrow', sql.Int, id).input('reverso', sql.Bit, body.reverso ? 1 : 0)
+        .query('update dbo.SOL_TEJIDOS_MAESTRO set reverso = @reverso where idrow = @idrow');
+    }
     if (marcar) await sincronizarLamas(new sql.Request(transaction), id, marcar.lamas);
     await new sql.Request(transaction).input('idrow', sql.Int, id).execute('sp_tejidos_maestro_calcular');
     await transaction.commit();
@@ -367,7 +386,84 @@ async function precio_minuto_montaje(req, res) {
   }
 }
 
+/* POST /tejidos_maestro/reverso { ids: [...], reverso } — marca o quita «reverso» en varios tejidos a la vez (sqlTejidos/04) */
+async function reverso(req, res) {
+  const body = req.body || {};
+  const ids = [...new Set((body.ids || []).map(entero).filter(n => n !== null))];
+  if (ids.length === 0) return res.status(400).send({ message: 'Faltan los tejidos' });
+  try {
+    const pool = await sql.connect();
+    if (!await tieneReverso(pool)) return res.status(400).send({ message: SIN_REVERSO });
+    let filas = 0;
+    /* De 500 en 500 para no pasar del límite de parámetros de SQL Server */
+    for (let i = 0; i < ids.length; i += 500) {
+      const lote = ids.slice(i, i + 500);
+      const request = pool.request()
+        .input('reverso', sql.Bit, body.reverso ? 1 : 0)
+        .input('usuario', sql.Int, entero(req.user && req.user.sub));
+      lote.forEach((id, j) => request.input('id' + j, sql.Int, id));
+      const r = await request.query(`
+        update dbo.SOL_TEJIDOS_MAESTRO set reverso = @reverso, modified = getdate(), usuario = @usuario
+        where idrow in (${lote.map((id, j) => '@id' + j).join(', ')}) and reverso <> @reverso;
+        select @@rowcount as filas`);
+      filas += r.recordset[0].filas;
+    }
+    res.status(200).send({ message: 'OK', filas });
+  } catch (err) {
+    errorSql(err, res);
+  }
+}
+
+/* GET /tejidos_maestro/reverso_productos — interruptor por producto: en qué productos se ofrece la cara de los tejidos
+   reversibles (SOL_TEJIDOS_REVERSO_PRODUCTO) */
+async function reverso_productos(req, res) {
+  try {
+    const pool = await sql.connect();
+    if (!await tieneReverso(pool)) return res.status(200).send({ Table: [], sin_script: true });
+    const r = await pool.request().query(`
+      select r.producto, p.descripcion, r.activo, r.modified, r.usuario
+      from dbo.SOL_TEJIDOS_REVERSO_PRODUCTO r
+      join dbo.SOL_ARTICULOS_PRODUCTOS p on p.idrow = r.producto
+      order by r.producto`);
+    res.status(200).send({ Table: r.recordset });
+  } catch (err) {
+    errorSql(err, res);
+  }
+}
+
+/* POST /tejidos_maestro/reverso_productos { producto, activo } — enciende o apaga la cara en un producto.
+   Solo el enrollable (1) y el cajón ZIP (6) están preparados (columna de cara, SP de alta, parámetro y reglas, pantalla):
+   en el resto no se deja encender hasta prepararlo */
+const PRODUCTOS_CON_CARA = [1, 6];
+async function reverso_producto_guardar(req, res) {
+  const body = req.body || {};
+  const producto = entero(body.producto);
+  const activo = body.activo === true || body.activo === 1;
+  if (producto === null) return res.status(400).send({ message: 'Producto no válido' });
+  if (activo && PRODUCTOS_CON_CARA.indexOf(producto) < 0) {
+    return res.status(400).send({ message: 'Este producto todavía no está preparado para la cara del tejido (solo enrollable y cajón ZIP)' });
+  }
+  try {
+    const pool = await sql.connect();
+    if (!await tieneReverso(pool)) return res.status(400).send({ message: SIN_REVERSO });
+    const r = await pool.request()
+      .input('producto', sql.Int, producto)
+      .input('activo', sql.Bit, activo ? 1 : 0)
+      .input('usuario', sql.VarChar(100), texto(req.user && (req.user.email || req.user.name || req.user.sub), 100) || null)
+      .query(`update dbo.SOL_TEJIDOS_REVERSO_PRODUCTO set activo = @activo, modified = getdate(), usuario = @usuario
+              where producto = @producto;
+              select @@rowcount as filas`);
+    if (!r.recordset[0].filas) return res.status(404).send({ message: 'El producto no existe' });
+    res.status(200).send({ message: 'OK' });
+  } catch (err) {
+    errorSql(err, res);
+  }
+}
+
 module.exports = {
+  reverso,
+  reverso_productos,
+  reverso_producto_guardar,
   precio_minuto_montaje,
   series,
   lista,
