@@ -1200,7 +1200,9 @@ export class ConfigNuevoComponent implements OnInit {
                 tapa: item.nacc_tapa_id, tapa_color: item.nacc_tapa_color_id,
                 contrapeso: item.nacc_contrapeso_id, contrapeso_color: item.nacc_contrapeso_color_id,
                 /* tejido del maestro (script 30) */
-                tejido: item.nacc_tejido_id
+                tejido: item.nacc_tejido_id,
+                /* sqlTejidos/06: cara del tejido reversible */
+                tejido_cara: item.nacc_tejido_cara || null
               };
               /* Tarifa (T1/T2) con la que se calculó el precio: el servidor lo recalcula al pedir */
               (tipo as any).tipo_tarifa = item.nacc_tipo_tarifa;
@@ -1616,7 +1618,9 @@ export class ConfigNuevoComponent implements OnInit {
       color_cajon: item.nzip_color_cajon_id, vista: item.cajon_vista, tejido: item.nzip_tejido_id,
       tipo_motor: item.nzip_tipo_motor_id, modelo_motor: item.nzip_modelo_motor_id, mando: item.nzip_mando_id,
       posicion: item.acc_posicion_id, guia: item.nzip_guia_id, color_guia: item.nzip_color_guia_id,
-      contrapeso: item.nzip_contrapeso_id, color_contrapeso: item.nzip_color_contrapeso_id, lacado: item.nzip_lacado_id
+      contrapeso: item.nzip_contrapeso_id, color_contrapeso: item.nzip_color_contrapeso_id, lacado: item.nzip_lacado_id,
+      /* sqlTejidos/06: cara del tejido reversible */
+      tejido_cara: item.nzip_tejido_cara || null
     };
     /* Tarifa (T1/T2) con la que se calculó el precio: el servidor lo recalcula al pedir */
     (tipo as any).tipo_tarifa = item.nzip_tipo_tarifa;

@@ -6,6 +6,7 @@ import { SMAPIService } from '../config/smapi.service';
 import { AccConfiguradorService } from '../enrollable-nuevo/acc-configurador.service';
 import { errorPasoMedidas, PASO_MEDIDA } from '../config/medidas';
 import { PerfilConfiguradorService, PerfilConfigurador, PERFIL_VACIO } from '../config/perfil-configurador.service';
+import { Cara, OpcionColor, opcionesColor, valorColor, leerValorColor, textoColor, caraDe, caraImagen } from '../tejido-cara/tejido-cara';
 
 /*
  * Cajón ZIP con las listas de la pantalla Productos (SOL_ACC_ZIP_*, C:\dev\prod\sqlCajonZip). Producto propio
@@ -83,6 +84,8 @@ export class ZipNuevoComponent implements OnChanges {
    tipoTejido = '';
    nombreTejido = '';
    colorTejido = '';
+   /* sqlTejidos/04-06: cara de los tejidos reversibles (V verso / R reverso); vacía en el resto */
+   caraTejido: Cara = '';
 
    ancho: number = null;
    alto: number = null;
@@ -287,6 +290,7 @@ export class ZipNuevoComponent implements OnChanges {
       if (this.tiposTejido.indexOf(this.tipoTejido) < 0) { this.tipoTejido = ''; }
       if (this.nombresTejido.indexOf(this.nombreTejido) < 0) { this.nombreTejido = ''; }
       if (this.coloresTejido.indexOf(this.colorTejido) < 0) { this.colorTejido = ''; }
+      if (!this.colorTejido || !this.colorReversible(this.colorTejido)) { this.caraTejido = ''; }
       this.autoElegirTejido();
    }
    /* Con rejilla, todos los tejidos van en un único "tipo" que se elige solo (el desplegable no se ve), como su pantalla de siempre */
@@ -321,19 +325,41 @@ export class ZipNuevoComponent implements OnChanges {
    cambiarTipoTejido(): void {
       this.nombreTejido = '';
       this.colorTejido = '';
+      this.caraTejido = '';
       this.autoElegirTejido();
    }
 
    cambiarNombreTejido(): void {
       this.colorTejido = '';
+      this.caraTejido = '';
       this.autoElegirTejido();
    }
 
    private autoElegirTejido(): void {
       if (!this.tipoTejido && this.tiposTejido.length === 1) { this.tipoTejido = this.tiposTejido[0]; }
       if (!this.nombreTejido && this.nombresTejido.length === 1) { this.nombreTejido = this.nombresTejido[0]; }
-      if (!this.colorTejido && this.coloresTejido.length === 1) { this.colorTejido = this.coloresTejido[0]; }
+      /* un color reversible no se elige solo: hay que escoger la cara */
+      if (!this.colorTejido && this.opcionesColorTejido.length === 1) { this.colorTejido = this.opcionesColorTejido[0].color; }
    }
+
+   /* sqlTejidos/04: el color es reversible si el cajón ZIP ofrece la cara y alguna de sus filas del maestro está marcada */
+   private colorReversible(color: string): boolean {
+      return !!(this.opc && this.opc.cara_tejido) && this.tejidosDisponibles
+         .some(t => this.etiquetaTipo(t) === this.tipoTejido && t.nombre === this.nombreTejido && t.color === color && t.reverso);
+   }
+   /* Desplegable de color: los reversibles salen dos veces, «color V» y «color R» */
+   get opcionesColorTejido(): OpcionColor[] {
+      return opcionesColor(this.coloresTejido, c => this.colorReversible(c));
+   }
+   get colorElegido(): string { return valorColor(this.colorTejido, this.caraTejido); }
+   set colorElegido(valor: string) {
+      const v = leerValorColor(valor);
+      this.colorTejido = v.color;
+      this.caraTejido = v.cara;
+   }
+   get faltaCara(): boolean { return !!this.colorTejido && !this.caraTejido && this.colorReversible(this.colorTejido); }
+   /* Cara de la foto del tejido (A verso, B reverso) */
+   get caraFoto(): string { return caraImagen(this.caraTejido); }
 
    // ─── AÑADIR A LA CESTA ─────────────────────────────────────────────────────────
 
@@ -345,6 +371,7 @@ export class ZipNuevoComponent implements OnChanges {
       if (this.modoCajon === 'ral' && !this.lacado) { return 'Seleccione el color RAL del cajón'; }
       if (!this.vista) { return 'Seleccione la vista del cajón'; }
       if (!this.tipoTejido || !this.nombreTejido || !this.colorTejido) { return 'Seleccione el tejido y su color'; }
+      if (this.faltaCara) { return 'Seleccione la cara del tejido (V o R)'; }
       if (this.impresion && !this.impresionTexto.trim()) { return 'Indique el texto de la impresión digital'; }
       if (this.tiposMotor.length === 0) { return 'Este modelo de cajón no tiene motores: márquelos en Configuración → Productos → Cajón ZIP'; }
       if (!this.tipoMotor) { return 'Seleccione el tipo de motor'; }
@@ -438,7 +465,8 @@ export class ZipNuevoComponent implements OnChanges {
       t.alto = this.alto;
       t.cantidad = this.cantidad;
       t.tej_tipo_text = fila ? fila.nombre : '';
-      t.tej_color_text = fila ? fila.color : '';
+      /* sqlTejidos/06: con la cara detrás, como la graba el alta («GRIS ANTRACITA V») */
+      t.tej_color_text = fila ? textoColor(fila.color, this.caraTejido) : '';
       t.estancia_id = this.estancia;
       t.estancia_obs = this.observaciones || '';
       t.impresion = this.impresion;
@@ -473,6 +501,8 @@ export class ZipNuevoComponent implements OnChanges {
          color_cajon: this.modoCajon === 'color' ? id(this.colorCajon) : null,
          vista: this.vista,
          tejido: fila ? fila.id : null,
+         /* sqlTejidos/06 */
+         tejido_cara: fila && this.caraTejido ? this.caraTejido : null,
          tipo_motor: id(this.tipoMotor),
          modelo_motor: id(this.modeloMotor),
          mando: id(this.mando),
@@ -526,6 +556,9 @@ export class ZipNuevoComponent implements OnChanges {
       this.tipoTejido = tejido ? this.etiquetaTipo(tejido) : '';
       this.nombreTejido = tejido ? tejido.nombre : '';
       this.colorTejido = tejido ? tejido.color : '';
+      /* sqlTejidos/06: la cara guardada; si el tejido se ha vuelto reversible después, falta y hay que elegirla
+         (si ha dejado de serlo, sin cara) */
+      this.caraTejido = tejido && this.colorReversible(tejido.color) ? caraDe(n.tejido_cara) : '';
       if (!tejido) { this.toaster.warning('El tejido de esta línea ya no está disponible: elija otro', 'Configurador'); }
       /* opciones que ya no existen, están ocultas o ya no son de la opción anterior: se avisa y ajustar() las quita */
       const falta = [[this.modelosCajon, this.modeloCajon], [this.soportes, this.soporte], [this.salidas, this.salida],

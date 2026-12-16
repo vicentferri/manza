@@ -215,6 +215,10 @@ smapi.get('/tejidos_maestro/ml_config', NuevoSistema, TejidosMaestroController.m
 smapi.post('/tejidos_maestro/precio_minuto', NuevoSistema, TejidosMaestroController.precio_minuto);
 smapi.post('/tejidos_maestro/precio_minuto_montaje', NuevoSistema, TejidosMaestroController.precio_minuto_montaje);
 smapi.post('/tejidos_maestro/activo', NuevoSistema, TejidosMaestroController.activo);
+/* sqlTejidos/04: tejidos reversibles (cara V / R) y su interruptor por producto */
+smapi.post('/tejidos_maestro/reverso', NuevoSistema, TejidosMaestroController.reverso);
+smapi.get('/tejidos_maestro/reverso_productos', NuevoSistema, TejidosMaestroController.reverso_productos);
+smapi.post('/tejidos_maestro/reverso_productos', NuevoSistema, TejidosMaestroController.reverso_producto_guardar);
 smapi.get('/tejidos_maestro/tipos', NuevoSistema, TejidosMaestroController.tipos);
 /* Lectura abierta a cualquier usuario con sesión: la usa tarifas-simulate */
 smapi.get('/tejidos_maestro/series', Auth.ensureAuth, TejidosMaestroController.series);

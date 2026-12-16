@@ -170,14 +170,16 @@
          </div>
          <div class="col-md-3 col-6 form-group">
             <label>{{ "COLOR" | translate }}<span *ngIf="anchoMaximo" class="enx-nota"> (ancho máx. {{ anchoMaximo }} cm)</span></label>
-            <select class="form-control form-control-sm" [(ngModel)]="colorTejido" [ngModelOptions]="{ standalone: true }" [disabled]="!nombreTejido">
+            <!-- sqlTejidos/04-06: los tejidos reversibles salen dos veces, «color V» y «color R» -->
+            <select class="form-control form-control-sm" [(ngModel)]="colorElegido" [ngModelOptions]="{ standalone: true }" [disabled]="!nombreTejido">
                <option value="">Seleccionar</option>
-               <option *ngFor="let c of coloresTejido" [value]="c">{{ c }}</option>
+               <option *ngFor="let c of opcionesColorTejido" [value]="c.valor">{{ c.texto }}</option>
             </select>
+            <small *ngIf="faltaCara" class="enx-error">Elija la cara del tejido (V o R)</small>
             <small *ngIf="tejidoFila && !conRejilla" class="enx-nota">Rollo de {{ tejidoFila.criterio }} cm<span *ngIf="tejidoFila.grupo"> · grupo {{ tejidoFila.grupo }}</span></small>
             <small *ngIf="colorTejido && ancho > 0 && !tejidoFila && anchoMaximo" class="enx-error">Supera el ancho máximo ({{ anchoMaximo }} cm)</small>
             <app-cfg-tejido-perfil [fila]="filaPerfil"></app-cfg-tejido-perfil>
-            <app-tejido-imagen *ngIf="fotoTejido" [cliente]="Cliente" [tejido]="fotoTejido.tejido" [color]="fotoTejido.color"></app-tejido-imagen>
+            <app-tejido-imagen *ngIf="fotoTejido" [cliente]="Cliente" [tejido]="fotoTejido.tejido" [color]="fotoTejido.color" [cara]="caraFoto"></app-tejido-imagen>
          </div>
          <div class="col-md-3 col-6 form-group">
             <label>{{ "SALIDA" | translate }}</label>
