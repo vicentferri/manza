@@ -1829,7 +1829,19 @@ function tarifas_simulate_search(req,res){
             sqlquery += ",fn_sistema,fn_modelo,fn_accionamiento,sp_tejido,fn_grupo,op_synchronize,op_synchronized,op_synchr_date,sp_tarifa ";
             /* sqlTarifasControl: observaciones, firma, creación y última actualización múltiple (fecha y usuario) */
             sqlquery += ",ctl.observaciones,ctl.firma_fecha,ctl.firma_nombre,ctl.creada_fecha,ctl.creada_nombre,ctl.act_fecha,ctl.act_nombre ";
+            /* Columna «Config. nuevo»: a qué está enlazada la tarifa en el configurador nuevo (sistema, producto o
+               modelo de cajón ZIP). «(inactiva)» si no está activa: el configurador solo usa las activas */
+            sqlquery += ",dst.acc_destino ";
             sqlquery += "  from vw_sol_tarifas_simulate ";
+            sqlquery += "  outer apply (select case " +
+                "when t.acc_sistema_id is not null then isnull(si.nombre collate database_default, N'Sistema ' + cast(t.acc_sistema_id as nvarchar(10))) " +
+                "when t.acc_producto = 4 then N'Solar Mini' when t.acc_producto = 2 then N'Panel japonés' when t.acc_producto = 7 then N'HoneyComb' " +
+                "when t.acc_producto is not null then N'Producto ' + cast(t.acc_producto as nvarchar(10)) " +
+                "when t.acc_zip_modelo_id is not null then N'Cajón ZIP · ' + isnull(z.nombre collate database_default, cast(t.acc_zip_modelo_id as nvarchar(10))) " +
+                "end + case when isnull(t.activa, 0) <> 1 then N' (inactiva)' else N'' end as acc_destino " +
+                "from SOL_TARIFAS_SIMULATE t left join SOL_ACC_SISTEMA si on si.id = t.acc_sistema_id " +
+                "left join SOL_ACC_ZIP_MODELO_CAJON z on z.id = t.acc_zip_modelo_id " +
+                "where t.idrow = vw_sol_tarifas_simulate.idrow) dst ";
             sqlquery += "  outer apply (select t.observaciones, t.firma_fecha, t.creada_fecha, t.act_fecha, " +
                 "nullif(ltrim(rtrim(isnull(uf.NAME,'') + ' ' + isnull(uf.SURNAME,''))),'') as firma_nombre, " +
                 "nullif(ltrim(rtrim(isnull(uc.NAME,'') + ' ' + isnull(uc.SURNAME,''))),'') as creada_nombre, " +
