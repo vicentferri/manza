@@ -1,4 +1,6 @@
 <div class="b2b">
+  <!-- Con un pedido abierto, la ficha ocupa la pestaña: sin vistas, filtros ni lista (se vuelve con "Volver a la lista") -->
+  <ng-container *ngIf="!enFicha">
   <div class="b2b-vistas">
     <button type="button" class="btn btn-sm" [ngClass]="vista === 'pedidos' ? 'btn-dark' : 'btn-outline-dark'" (click)="cambiarVista('pedidos')">
       Pedidos
@@ -43,6 +45,7 @@
       </span>
     </ng-container>
   </div>
+  </ng-container>
 
   <div class="alert alert-danger" *ngIf="error">{{ error }}</div>
 
@@ -93,7 +96,7 @@
 
   <!-- ============================== PEDIDOS ============================== -->
   <ng-container *ngIf="vista === 'pedidos'">
-  <table class="table table-sm table-hover b2b-tabla">
+  <table class="table table-sm table-hover b2b-tabla" *ngIf="!enFicha">
     <thead>
       <tr>
         <th>Recibido</th>
@@ -132,7 +135,23 @@
     </tbody>
   </table>
 
-  <div class="b2b-detalle" *ngIf="seleccionado as s">
+  <div class="b2b-detalle" *ngIf="seleccionado as s" #ficha>
+    <!-- Cabecera fija: se queda arriba al bajar por las líneas, con todos los botones a mano -->
+    <div class="b2b-fija">
+    <div class="b2b-navegacion">
+      <button type="button" class="btn btn-sm btn-outline-dark" (click)="cerrarFicha()">
+        <i class="fa fa-arrow-left"></i> Volver a la lista
+      </button>
+      <ng-container *ngIf="posicion >= 0">
+        <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="posicion === 0 || cargandoDetalle"
+          (click)="irA(-1)" title="Pedido anterior de la lista"><i class="fa fa-chevron-left"></i> Anterior</button>
+        <span class="small text-muted">{{ posicion + 1 }} de {{ lista.length }}</span>
+        <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="posicion === lista.length - 1 || cargandoDetalle"
+          (click)="irA(1)" title="Pedido siguiente de la lista">Siguiente <i class="fa fa-chevron-right"></i></button>
+      </ng-container>
+      <span class="b2b-espacio"></span>
+      <span class="small text-muted" *ngIf="cargandoDetalle"><i class="fa fa-spinner fa-spin"></i> Cargando…</span>
+    </div>
     <div class="b2b-cabecera">
       <div>
         <h5>
@@ -169,6 +188,22 @@
         </button>
       </div>
     </div>
+    <div class="b2b-barra-lineas" *ngIf="s.lineas.length">
+      <span class="small">
+        <b>{{ s.lineas.length }} línea(s)</b>
+        <span *ngIf="lineasConAvisos(s) > 0"> · <span class="text-danger">{{ lineasConAvisos(s) }} con avisos</span></span>
+        · {{ lineasPendientes(s) }} sin mecanizar
+      </span>
+      <button type="button" class="btn btn-sm btn-link" (click)="desplegarTodas(true)">Desplegar todas</button>
+      <button type="button" class="btn btn-sm btn-link" (click)="desplegarTodas(false)">Plegar todas</button>
+      <span class="b2b-espacio"></span>
+      <button type="button" class="btn btn-sm btn-success" *ngIf="lineasPendientes(s) > 0" [disabled]="marcandoTodas"
+        (click)="mecanizarTodas()">
+        <i class="fa" [ngClass]="marcandoTodas ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+        Marcar todas mecanizadas ({{ lineasPendientes(s) }})
+      </button>
+    </div>
+    </div>
 
     <div class="alert alert-danger b2b-errores" *ngIf="s.cabecera.errores?.length">
       <b>El pedido llegó con errores de formato</b> (al cliente se le respondió 422; si lo reenvía corregido con el mismo nº, sustituye a este):
@@ -181,7 +216,10 @@
 
     <pre class="b2b-json" *ngIf="verOriginal">{{ s.original | json }}</pre>
 
-    <table class="table table-sm b2b-tabla">
+    <!-- Las líneas bajan dentro de su caja: la cabecera de la ficha y los títulos de columna se quedan a la vista
+         (position: sticky no funciona contra la página porque .app-body del layout tiene overflow-x: hidden) -->
+    <div class="b2b-lineas-caja" [style.max-height.px]="altoLineas">
+    <table class="table table-sm b2b-tabla b2b-tabla-lineas">
       <thead>
         <tr>
           <th></th>
@@ -205,8 +243,9 @@
           <td colspan="14" class="text-muted">El pedido no trae líneas que se puedan leer: mira el JSON recibido.</td>
         </tr>
         <ng-container *ngFor="let l of s.lineas">
-          <tr [class.b2b-linea-aviso]="l.n_avisos > 0" [class.b2b-linea-error]="erroresDeLinea(l).length > 0" [class.b2b-linea-hecha]="l.estado === 1">
-            <td><button type="button" class="btn btn-link btn-sm p-0" (click)="abiertas[l.idrow] = !abiertas[l.idrow]">
+          <tr class="b2b-fila" [class.b2b-linea-aviso]="l.n_avisos > 0" [class.b2b-linea-error]="erroresDeLinea(l).length > 0" [class.b2b-linea-hecha]="l.estado === 1"
+            (click)="abiertas[l.idrow] = !abiertas[l.idrow]" title="Pulsa para ver u ocultar el desglose de la línea">
+            <td><button type="button" class="btn btn-link btn-sm p-0">
               <i class="fa" [ngClass]="abiertas[l.idrow] ? 'fa-chevron-down' : 'fa-chevron-right'"></i></button></td>
             <td>{{ l.linea }}</td>
             <td>{{ l.producto || (l.tipo_cortina ? 'TipoCortina ' + l.tipo_cortina : '—') }}</td>
@@ -224,9 +263,14 @@
             <td class="num">{{ l.precio | number:'1.2-2' }}</td>
             <td class="num">{{ l.importe | number:'1.2-2' }}</td>
             <td>{{ l.estancia }}</td>
-            <td><span *ngIf="l.n_avisos > 0" class="b2b-aviso">{{ l.n_avisos }}</span></td>
-            <td><span class="badge" [ngClass]="l.estado === 1 ? 'badge-success' : 'badge-light'">{{ l.descestado }}</span></td>
-            <td>
+            <td class="b2b-aviso-celda" [title]="l.avisos.join('\n')">
+              <ng-container *ngIf="l.n_avisos > 0">
+                <span class="b2b-aviso">{{ l.n_avisos }}</span>
+                <span class="b2b-aviso-texto">{{ l.avisos[0] }}</span>
+              </ng-container>
+            </td>
+            <td><span class="badge" [ngClass]="l.estado === 1 ? 'badge-success' : 'badge-secondary'">{{ l.descestado }}</span></td>
+            <td (click)="$event.stopPropagation()">
               <button type="button" class="btn btn-sm btn-outline-success" *ngIf="l.estado !== 1" (click)="estadoLinea(l, 1)">Mecanizada</button>
               <button type="button" class="btn btn-sm btn-outline-secondary" *ngIf="l.estado === 1" (click)="estadoLinea(l, 0)">Pendiente</button>
             </td>
@@ -257,14 +301,17 @@
               </table>
               <div *ngIf="impresion(l)" class="small"><b>Impresión digital:</b> {{ impresion(l) }}</div>
               <div *ngIf="l.observaciones" class="small"><b>Observaciones:</b> {{ l.observaciones }}</div>
-              <div class="small"><b>Línea tal como llegó:</b></div>
-              <pre class="b2b-json b2b-json-linea">{{ l.parametros | json }}</pre>
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="jsonLinea[l.idrow] = !jsonLinea[l.idrow]">
+                {{ jsonLinea[l.idrow] ? 'Ocultar' : 'Ver' }} la línea tal como llegó (JSON)
+              </button>
+              <pre class="b2b-json b2b-json-linea" *ngIf="jsonLinea[l.idrow]">{{ l.parametros | json }}</pre>
               <div *ngIf="l.estado_usuario" class="small text-muted">Estado cambiado por {{ l.estado_usuario }} el {{ l.estado_fecha | date:'dd/MM/yyyy HH:mm' }}</div>
             </td>
           </tr>
         </ng-container>
       </tbody>
     </table>
+    </div>
 
     <div *ngIf="s.recepciones?.length" class="small">
       <b>Envíos de este pedido</b>

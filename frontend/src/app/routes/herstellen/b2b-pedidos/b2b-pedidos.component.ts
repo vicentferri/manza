@@ -1,5 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
+import { concat } from 'rxjs';
+import { toArray } from 'rxjs/operators';
 import { HaruService } from '../../../services/haru.service';
 
 /*
@@ -35,6 +37,13 @@ export class B2bPedidosComponent implements OnInit {
   abiertas: { [id: number]: boolean } = {};
   verOriginal = false;
   confirmarBorrado: 'uno' | 'todos' | null = null;
+  jsonLinea: { [id: number]: boolean } = {};   // JSON de la línea a la vista (por defecto oculto)
+  marcandoTodas = false;
+  origen: 'pedidos' | 'recepciones' = 'pedidos';   // a qué vista vuelve "Volver a la lista"
+
+  altoLineas: number | null = null;              // alto de la caja de líneas: lo que queda de pantalla bajo la cabecera
+
+  @ViewChild('ficha', { static: false }) ficha: ElementRef;
 
   /* Vista "Todo lo recibido" (SOL_B2B_RECEPCION) */
   vista: 'pedidos' | 'recepciones' = 'pedidos';
@@ -89,6 +98,7 @@ export class B2bPedidosComponent implements OnInit {
   /* Abre el pedido de una recepción en la vista de pedidos */
   irAPedido(r: any) {
     if (!r.pedido_id) return;
+    this.origen = 'recepciones';
     this.vista = 'pedidos';
     this.cargarDetalle(r.pedido_id, true);
   }
@@ -152,12 +162,86 @@ export class B2bPedidosComponent implements OnInit {
       });
   }
 
+  /* La ficha ocupa la pestaña en lugar de salir debajo de la lista */
+  get enFicha(): boolean {
+    return this.vista === 'pedidos' && !!this.seleccionado;
+  }
+
+  /* Posición del pedido abierto en la lista filtrada (-1 si no está, p. ej. abierto desde "Todo lo recibido") */
+  get posicion(): number {
+    if (!this.seleccionado) return -1;
+    const id = this.seleccionado.cabecera.idrow;
+    return this.lista.findIndex(p => p.idrow === id);
+  }
+
   abrir(p: any) {
-    if (this.seleccionado && this.seleccionado.cabecera.idrow === p.idrow) {
-      this.seleccionado = null;
-      return;
-    }
+    this.origen = 'pedidos';
     this.cargarDetalle(p.idrow, true);
+  }
+
+  cerrarFicha() {
+    this.seleccionado = null;
+    if (this.origen === 'recepciones') this.vista = 'recepciones';
+    this.origen = 'pedidos';
+    this.confirmarBorrado = null;
+    this.subir();
+  }
+
+  /* Pedido anterior (-1) o siguiente (+1) de la lista, sin volver a ella */
+  irA(paso: number) {
+    const i = this.posicion + paso;
+    if (i < 0 || i >= this.lista.length) return;
+    this.cargarDetalle(this.lista[i].idrow, true);
+  }
+
+  /* Lleva la ficha (o la lista) arriba de la pantalla y ajusta la caja de líneas al alto que queda */
+  private subir() {
+    setTimeout(() => {
+      if (this.ficha && this.ficha.nativeElement) this.ficha.nativeElement.scrollIntoView({ block: 'start' });
+      else window.scrollTo(0, 0);
+      this.ajustarAlto();
+    });
+  }
+
+  @HostListener('window:resize')
+  ajustarAlto() {
+    const caja = this.ficha && this.ficha.nativeElement ? this.ficha.nativeElement.querySelector('.b2b-lineas-caja') : null;
+    if (!caja) return;
+    this.altoLineas = Math.max(300, window.innerHeight - caja.getBoundingClientRect().top - 12);
+  }
+
+  lineasConAvisos(s: any): number {
+    return (s.lineas || []).filter(l => l.n_avisos > 0).length;
+  }
+
+  lineasPendientes(s: any): number {
+    return (s.lineas || []).filter(l => l.estado !== 1).length;
+  }
+
+  desplegarTodas(abrir: boolean) {
+    this.abiertas = {};
+    if (abrir) (this.seleccionado.lineas || []).forEach(l => this.abiertas[l.idrow] = true);
+  }
+
+  /* Marca como mecanizadas todas las líneas pendientes (mismo endpoint que el botón de cada línea) */
+  mecanizarTodas() {
+    const pendientes = (this.seleccionado.lineas || []).filter(l => l.estado !== 1);
+    if (!pendientes.length) return;
+    this.marcandoTodas = true;
+    /* una detrás de otra, para no actualizar a la vez los contadores del mismo pedido */
+    concat(...pendientes.map(l => this.service.HTTP_Post('/sm/b2b/linea/' + l.idrow + '/estado', JSON.stringify({ estado: 1 })))).pipe(toArray()).subscribe(
+      () => {
+        this.marcandoTodas = false;
+        this.toaster.success(pendientes.length + ' línea(s) marcadas como mecanizadas');
+        this.cargarDetalle(this.seleccionado.cabecera.idrow, false);
+        this.consultar();
+      },
+      () => {
+        this.marcandoTodas = false;
+        this.toaster.error('No se han podido marcar todas las líneas: revisa cuáles han quedado pendientes');
+        this.cargarDetalle(this.seleccionado.cabecera.idrow, false);
+        this.consultar();
+      });
   }
 
   private cargarDetalle(id: number, nuevo: boolean) {
@@ -168,10 +252,11 @@ export class B2bPedidosComponent implements OnInit {
         this.cargandoDetalle = false;
         this.seleccionado = data;
         if (nuevo) {
+          /* las líneas empiezan plegadas: el primer aviso se lee en la propia fila */
           this.abiertas = {};
+          this.jsonLinea = {};
           this.verOriginal = false;
-          /* se despliegan de entrada las líneas con avisos */
-          (data.lineas || []).forEach(l => { if (l.n_avisos > 0) this.abiertas[l.idrow] = true; });
+          this.subir();
         }
       },
       err => {
