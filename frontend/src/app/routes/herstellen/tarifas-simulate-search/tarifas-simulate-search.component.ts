@@ -128,6 +128,8 @@ export class TarifasSimulateSearchComponent implements OnInit {
       { name: 'op_synchronized', type: 'number' },
       { name: 'op_synchr_date', type: 'date' },
       { name: 'sp_tarifa', type: 'string' },
+      /* sistema, producto o modelo de cajón del configurador nuevo («(inactiva)» si no está activa) */
+      { name: 'acc_destino', type: 'string' },
       /* sqlTarifasControl */
       { name: 'observaciones', type: 'string' },
       { name: 'firma_fecha', type: 'date' },
@@ -400,6 +402,8 @@ export class TarifasSimulateSearchComponent implements OnInit {
       { text: 'MMec', columngroup: 'ProductDetails', datafield: 'margen3', width: 50, editable: false, cellsalign: "center" },
       { text: 'MAcc', columngroup: 'ProductDetails', datafield: 'margen4', width: 50, editable: false, cellsalign: "center" },
       { text: 'Tarifa', columngroup: 'ProductDetails', datafield: 'sp_tarifa', width: 60, editable: false, cellsalign: "center" },
+      /* A qué está enlazada en el configurador nuevo (no es el SP Sistema de la exportación, que es la columna «Sistema») */
+      { text: 'Config. nuevo', columngroup: 'ProductDetails', datafield: 'acc_destino', width: 130, filtertype: 'input', editable: false },
       { text: 'Sistema', columngroup: 'ProductDetails', datafield: 'fn_sistema', width: 100, editable: false, cellsalign: "center" },
       { text: 'Modelo', columngroup: 'ProductDetails', datafield: 'fn_modelo', width: 90, editable: false, cellsalign: "center" },
       { text: 'Accion', columngroup: 'ProductDetails', datafield: 'fn_accionamiento', width: 90, editable: false, cellsalign: "center" },
