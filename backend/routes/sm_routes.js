@@ -606,7 +606,6 @@ var AccionamientosNuevoController = require('../controllers/sm/accionamientos_nu
 smapi.get('/acc/tejidos/:sistema', NuevoSistema, AccionamientosNuevoController.tejidos);
 smapi.post('/acc/tejidos/:sistema', NuevoSistema, AccionamientosNuevoController.tejidos_guardar);
 smapi.post('/acc/tejidos/:sistema/copiar', NuevoSistema, AccionamientosNuevoController.tejidos_copiar);
-smapi.post('/acc/tejidos/:sistema/medidas', NuevoSistema, AccionamientosNuevoController.tejidos_medidas);
 /* Tejidos del Solar Mini (sqlSolarMini/01): una sola lista, sin sistema; se puede copiar de un sistema del enrollable */
 smapi.get('/acc/mini/tejidos', NuevoSistema, AccionamientosNuevoController.mini_tejidos);
 smapi.post('/acc/mini/tejidos', NuevoSistema, AccionamientosNuevoController.mini_tejidos_guardar);
@@ -689,6 +688,8 @@ smapi.post('/cfg/admin/perfil/:id/opciones/:catalogo/todo', NuevoSistema, CfgPer
 smapi.get('/cfg/admin/perfil/:id/tejidos/:producto', NuevoSistema, CfgPerfilController.admin_tejidos);
 smapi.post('/cfg/admin/perfil/:id/tejidos/:producto', NuevoSistema, CfgPerfilController.admin_guardar_tejidos);
 smapi.post('/cfg/admin/perfil/:id/tejidos/:producto/todo', NuevoSistema, CfgPerfilController.admin_tejidos_todo);
+/* sqlAccionamientos/42: medidas del enrollable por sistema, copiadas de otro perfil y/o sistema */
+smapi.post('/cfg/admin/perfil/:id/tejidos/ENR/copiar_medidas', NuevoSistema, CfgPerfilController.admin_copiar_medidas);
 smapi.post('/cfg/admin/perfil/:id/copiar_surtido', NuevoSistema, CfgPerfilController.admin_copiar_surtido);
 smapi.get('/cfg/admin/perfil/:id/avisos', NuevoSistema, CfgPerfilController.admin_avisos);
 smapi.get('/cfg/admin/cliente/:cliente/codigos', NuevoSistema, CfgPerfilController.admin_codigos);

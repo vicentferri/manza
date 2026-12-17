@@ -24,8 +24,6 @@
     <div class="acc-ayuda mb-2">
         Marque los tejidos (cada color por separado) que ofrece {{ esMini ? 'el ' + nombreProducto : esVertical ? nombreLista + ' (para cualquier ancho de lama)' : 'este sistema' }} en el configurador. La casilla de cada tejido marca o quita
         todos sus colores. Los tejidos y sus datos se mantienen en el <a [routerLink]="['/routes/master/tejidos-maestro']">Maestro de tejidos</a>.
-        <span *ngIf="conMedidas">Las medidas (cm) son los mínimos y máximos de cada tejido en este sistema, para todos los clientes; vacías = sin
-        límite. El perfil de un cliente puede estrecharlas (Ver como). Al quitar un tejido del sistema se pierden sus medidas.</span>
     </div>
 
     <div class="d-flex align-items-center flex-wrap mb-2">
@@ -67,8 +65,6 @@
                     <th class="text-right">Criterio</th>
                     <th class="text-right">Coste m²</th>
                     <th class="text-center">Grupo</th>
-                    <th *ngIf="conMedidas" class="text-nowrap" title="cm; vacío = sin límite">Ancho mín. / máx.</th>
-                    <th *ngIf="conMedidas" class="text-nowrap" title="cm; vacío = sin límite">Alto mín. / máx.</th>
                 </tr>
             </thead>
             <tbody>
@@ -85,20 +81,6 @@
                         </td>
                         <td class="text-right text-muted small">{{ g.anchos }}</td>
                         <td colspan="2"></td>
-                        <ng-container *ngIf="conMedidas">
-                            <td class="text-nowrap" (click)="$event.stopPropagation()">
-                                <input #gamin class="form-control form-control-sm acc-input-medida" placeholder="serie"
-                                    (keyup.enter)="medidaGrupo(g, 'ancho_min', gamin)" title="Intro: se aplica a todos los colores disponibles" />
-                                <input #gamax class="form-control form-control-sm acc-input-medida" placeholder="serie"
-                                    (keyup.enter)="medidaGrupo(g, 'ancho_max', gamax)" title="Intro: se aplica a todos los colores disponibles" />
-                            </td>
-                            <td class="text-nowrap" (click)="$event.stopPropagation()">
-                                <input #galmin class="form-control form-control-sm acc-input-medida" placeholder="serie"
-                                    (keyup.enter)="medidaGrupo(g, 'alto_min', galmin)" title="Intro: se aplica a todos los colores disponibles" />
-                                <input #galmax class="form-control form-control-sm acc-input-medida" placeholder="serie"
-                                    (keyup.enter)="medidaGrupo(g, 'alto_max', galmax)" title="Intro: se aplica a todos los colores disponibles" />
-                            </td>
-                        </ng-container>
                     </tr>
                     <ng-container *ngIf="abierto(g)">
                         <tr *ngFor="let t of g.tejidos; trackBy: porId" class="acc-matriz-modelo acc-matriz-celda" (click)="cambiarUno(t)">
@@ -111,29 +93,11 @@
                             <td class="text-right">{{ t.criterio != null ? t.criterio + ' cm' : '' }}<span *ngIf="t.criterio == null" class="badge badge-warning">sin criterio</span></td>
                             <td class="text-right">{{ t.coste_m2 | number:'1.2-2' }} €</td>
                             <td class="text-center">{{ t.grupo || '' }}</td>
-                            <ng-container *ngIf="conMedidas">
-                                <td class="text-nowrap" (click)="$event.stopPropagation()">
-                                    <ng-container *ngIf="t.disponible">
-                                        <input #amin class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(t.ancho_min)" placeholder="—"
-                                            (blur)="medidaFila(t, 'ancho_min', amin)" (keyup.enter)="amin.blur()" title="Ancho mínimo (cm)" />
-                                        <input #amax class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(t.ancho_max)" placeholder="—"
-                                            (blur)="medidaFila(t, 'ancho_max', amax)" (keyup.enter)="amax.blur()" title="Ancho máximo (cm)" />
-                                    </ng-container>
-                                </td>
-                                <td class="text-nowrap" (click)="$event.stopPropagation()">
-                                    <ng-container *ngIf="t.disponible">
-                                        <input #almin class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(t.alto_min)" placeholder="—"
-                                            (blur)="medidaFila(t, 'alto_min', almin)" (keyup.enter)="almin.blur()" title="Alto mínimo (cm)" />
-                                        <input #almax class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(t.alto_max)" placeholder="—"
-                                            (blur)="medidaFila(t, 'alto_max', almax)" (keyup.enter)="almax.blur()" title="Alto máximo (cm)" />
-                                    </ng-container>
-                                </td>
-                            </ng-container>
                         </tr>
                     </ng-container>
                 </ng-container>
                 <tr *ngIf="grupos.length === 0">
-                    <td [attr.colspan]="conMedidas ? 9 : 7" class="acc-vacio">Ningún tejido coincide con el filtro.</td>
+                    <td colspan="7" class="acc-vacio">Ningún tejido coincide con el filtro.</td>
                 </tr>
             </tbody>
         </table>

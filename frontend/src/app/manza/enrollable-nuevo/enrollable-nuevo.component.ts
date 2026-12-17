@@ -440,25 +440,13 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       return criterios.length ? Math.max(...criterios) : null;
    }
 
-   /* Mínimos y máximos de la fila de tejido que se usa: los del sistema + tejido (sqlAccionamientos/41, para todos los
-      clientes) y los del perfil del cliente, gana el más estricto. null si no hay ninguno. El servidor los vuelve a comprobar */
+   /* Mínimos y máximos del perfil del cliente para el tejido en el sistema elegido (sqlAccionamientos/42), o null.
+      Es el mismo objeto que manda el servidor (va a un @Input). El servidor los vuelve a comprobar */
    get limitesMedida(): any {
       const f = this.filaPerfil;
       const sistema = parseInt(this.sel.sistema, 10);
-      const perfil = f ? f.limites : null;
-      const deSistema = f && f.limites_sistema ? f.limites_sistema[sistema] : null;
-      /* el mismo objeto mientras no cambien las fuentes: va a un @Input y se pinta en cada ciclo */
-      if (this.cacheLimites && this.cacheLimites.perfil === perfil && this.cacheLimites.sistema === deSistema) { return this.cacheLimites.valor; }
-      const fuentes = [perfil, deSistema].filter(l => !!l);
-      const valores = (k: string) => fuentes.map(l => l[k]).filter(v => v !== null && v !== undefined).map(Number);
-      const mayor = (k: string) => { const v = valores(k); return v.length ? Math.max(...v) : null; };
-      const menor = (k: string) => { const v = valores(k); return v.length ? Math.min(...v) : null; };
-      const valor = fuentes.length === 0 ? null
-         : { ancho_min: mayor('ancho_min'), ancho_max: menor('ancho_max'), alto_min: mayor('alto_min'), alto_max: menor('alto_max') };
-      this.cacheLimites = { perfil, sistema: deSistema, valor };
-      return valor;
+      return f && f.limites_sistema ? (f.limites_sistema[sistema] || null) : null;
    }
-   private cacheLimites: { perfil: any, sistema: any, valor: any } = null;
 
    /* Mensaje si el ancho o el alto se salen de limitesMedida ('' si caben) */
    get errorLimites(): string {

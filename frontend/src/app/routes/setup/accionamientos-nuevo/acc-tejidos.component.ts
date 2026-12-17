@@ -13,8 +13,6 @@ import { Subscription } from 'rxjs';
  * marca los colores de 200, de 250 y de cualquier otro ancho). La casilla del grupo y "Marcar / Quitar
  * lo filtrado" cambian varios de una vez.
  * Cada cambio se guarda al momento; si falla, las casillas vuelven a como estaban.
- * Enrollable (sqlAccionamientos/41): cada tejido disponible lleva sus medidas mínimas y máximas en el sistema
- * (generales; el perfil del cliente puede estrecharlas). "Copiar" conserva las de los tejidos que ya tenía.
  * producto = 'mini' (Solar Mini, sqlSolarMini/01) o 'zip' (Cajón ZIP, sqlCajonZip/01): una sola lista sin
  * sistema (SOL_ACC_MINI_TEJIDO / SOL_ACC_ZIP_TEJIDO); "Copiar" la deja con los tejidos de un sistema del enrollable.
  * producto = 'pj' (Panel japonés, sqlPanelJapones/01): igual, con SOL_ACC_PJ_TEJIDO.
@@ -258,10 +256,6 @@ export class AccTejidosComponent implements OnDestroy, OnInit, OnChanges {
         const body = { ids: cambian.map(t => t.id), disponible };
         this.service.HTTP_Post(this.url, JSON.stringify(body)).subscribe(
             () => {
-                /* al quitar un tejido del sistema se pierden sus medidas */
-                if (!disponible && this.conMedidas) {
-                    cambian.forEach(t => { t.ancho_min = t.ancho_max = t.alto_min = t.alto_max = null; });
-                }
                 this.estado = 'guardado';
                 this.temporizador = setTimeout(() => this.estado = '', 2000);
                 if (this.filtroEstado) { this.filtrar(); }
@@ -271,60 +265,6 @@ export class AccTejidosComponent implements OnDestroy, OnInit, OnChanges {
                 this.estado = '';
                 const msg = err && err.error && err.error.message && err.error.message !== 'KO' ? err.error.message : 'No se pudo guardar';
                 this.toaster.error(msg, 'Tejidos');
-            }
-        );
-    }
-
-    /* ---------- Medidas por sistema + tejido (solo enrollable, sqlAccionamientos/41) ----------
-       Mínimos y máximos de ancho y alto (cm) de cada tejido en este sistema, para todos los clientes; el perfil del
-       cliente puede estrecharlos (Ver como). Vacío = sin límite. Solo en los tejidos disponibles */
-    get conMedidas(): boolean {
-        return this.producto === 'enrollable';
-    }
-
-    medidaTexto(v: any): string {
-        return v === null || v === undefined ? '' : String(Number(v)).replace('.', ',');
-    }
-
-    /* Una medida de un tejido (al salir de la casilla o con Intro) */
-    medidaFila(t: any, campo: string, input: HTMLInputElement) {
-        const valor = String(input.value || '').trim();
-        if (valor === this.medidaTexto(t[campo])) { return; }
-        this.guardarMedidas([t], campo, valor, () => input.value = this.medidaTexto(t[campo]));
-    }
-
-    /* Una medida para todos los colores disponibles de la serie (con Intro); vacía la quita */
-    medidaGrupo(g: any, campo: string, input: HTMLInputElement) {
-        const valor = String(input.value || '').trim();
-        const lista = g.tejidos.filter(t => t.disponible);
-        if (lista.length === 0) { this.toaster.warning('Ningún color de ' + g.nombre + ' está disponible en este sistema', 'Tejidos'); return; }
-        if (valor === '' && !lista.some(t => t[campo] !== null && t[campo] !== undefined)) { return; }
-        this.guardarMedidas(lista, campo, valor, () => input.value = '');
-    }
-
-    private guardarMedidas(lista: any[], campo: string, valor: string, despues: () => void) {
-        const numero = valor === '' ? null : Number(valor.replace(',', '.'));
-        if (numero !== null && (isNaN(numero) || numero <= 0)) {
-            this.toaster.error('La medida tiene que ser un número mayor que 0 (o vacía)', 'Tejidos');
-            despues();
-            return;
-        }
-        const sistema = this.sistema;
-        this.estado = 'guardando';
-        clearTimeout(this.temporizador);
-        const body = { cambios: lista.map(t => ({ tejido: t.id, [campo]: numero })) };
-        this.service.HTTP_Post(this.url + '/medidas', JSON.stringify(body)).subscribe(
-            () => {
-                if (sistema === this.sistema) { lista.forEach(t => t[campo] = numero); }
-                this.estado = 'guardado';
-                this.temporizador = setTimeout(() => this.estado = '', 2000);
-                despues();
-            },
-            err => {
-                this.estado = '';
-                const msg = err && err.error && err.error.message && err.error.message !== 'KO' ? err.error.message : 'No se pudo guardar';
-                this.toaster.error(msg, 'Tejidos');
-                despues();
             }
         );
     }

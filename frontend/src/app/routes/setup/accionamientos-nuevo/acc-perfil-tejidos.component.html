@@ -11,8 +11,33 @@
     </div>
     <div class="acc-ayuda mb-2">
         Qué tejidos de los incluidos en el producto ve <strong>{{ perfilCodigo }}</strong>, cómo se llaman y sus medidas.
-        Medidas en cm; vacías = las de fabricación (el perfil solo puede estrecharlas). Un tejido que se incluya
+        Medidas en cm; vacías = sin límite<span *ngIf="porSistema">. En el enrollable las medidas son de cada sistema: elija el
+        sistema abajo (la casilla y los nombres valen para todos los sistemas)</span>. Un tejido que se incluya
         después en el producto {{ politica === 'MOSTRAR' ? 'lo verá al momento' : 'no lo verá hasta marcarlo aquí' }}.
+    </div>
+    <!-- Enrollable (sqlAccionamientos/42): sistema de las medidas y copiar de otro perfil / sistema -->
+    <div class="d-flex align-items-center flex-wrap mb-2" *ngIf="porSistema">
+        <span class="small mr-2"><strong>Medidas del sistema</strong></span>
+        <select class="form-control form-control-sm acc-copiar-select mr-3" [ngModel]="sistema" (ngModelChange)="cambiarSistema($event)" [ngModelOptions]="{ standalone: true }">
+            <option [ngValue]="null">Elegir sistema...</option>
+            <option *ngFor="let s of sistemas" [ngValue]="s.id">{{ s.nombre }} ({{ s.tejidos }} tejidos){{ s.activo ? '' : ' (oculto)' }}</option>
+        </select>
+        <ng-container *ngIf="sistema">
+            <span class="small text-muted mr-2">Copiar medidas de</span>
+            <select class="form-control form-control-sm acc-copiar-select mr-1" [(ngModel)]="origenPerfil" [ngModelOptions]="{ standalone: true }">
+                <option [ngValue]="null">Perfil...</option>
+                <option *ngFor="let p of perfiles" [ngValue]="p.id">{{ p.codigo }}</option>
+            </select>
+            <select class="form-control form-control-sm acc-copiar-select mr-1" [(ngModel)]="origenSistema" [ngModelOptions]="{ standalone: true }">
+                <option [ngValue]="null">Sistema...</option>
+                <option *ngFor="let s of sistemas" [ngValue]="s.id">{{ s.nombre }}</option>
+            </select>
+            <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="!origenPerfil || !origenSistema || guardando" (click)="copiarMedidas()"
+                title="Las medidas de este perfil en el sistema elegido pasan a ser las del origen (se quitan las que tenga ahora)">
+                <i class="fa fa-files-o"></i> Copiar
+            </button>
+        </ng-container>
+        <span *ngIf="!sistema" class="small text-muted">Elija un sistema para ver y cambiar las medidas.</span>
     </div>
     <div class="acc-aviso mb-2" *ngIf="cargado && filas.length > 0 && visibles === 0">
         <i class="fa fa-exclamation-triangle"></i> Este perfil no ve ningún tejido de este producto: si tiene el configurador
@@ -38,7 +63,7 @@
                     <th>Tejido / color</th>
                     <th>Nombre para {{ perfilCodigo }}</th>
                     <th>En portugués</th>
-                    <th class="text-nowrap" title="cm">Ancho mín. / máx.</th>
+                    <th class="text-nowrap" title="cm">Ancho mín. / máx.<span *ngIf="porSistema && sistemaSel" class="text-muted"> · {{ sistemaSel.nombre }}</span></th>
                     <th class="text-nowrap" title="cm">Alto mín. / máx.</th>
                 </tr>
             </thead>
@@ -64,16 +89,20 @@
                                 (blur)="nombreGrupo(g, 'nombre_pt', gp)" (keyup.enter)="gp.blur()" />
                         </td>
                         <td class="text-nowrap">
+                            <ng-container *ngIf="conMedidasGrupo(g)">
                             <input #gamin class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
                                 (keyup.enter)="medidaGrupo(g, 'ancho_min', gamin)" title="Intro: se aplica a todos los colores" />
                             <input #gamax class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
                                 (keyup.enter)="medidaGrupo(g, 'ancho_max', gamax)" title="Intro: se aplica a todos los colores" />
+                            </ng-container>
                         </td>
                         <td class="text-nowrap">
+                            <ng-container *ngIf="conMedidasGrupo(g)">
                             <input #galmin class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
                                 (keyup.enter)="medidaGrupo(g, 'alto_min', galmin)" title="Intro: se aplica a todos los colores" />
                             <input #galmax class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
                                 (keyup.enter)="medidaGrupo(g, 'alto_max', galmax)" title="Intro: se aplica a todos los colores" />
+                            </ng-container>
                         </td>
                     </tr>
                     <!-- colores de la serie -->
@@ -95,16 +124,21 @@
                                     (blur)="colorFila(f, 'color_pt', fcp)" (keyup.enter)="fcp.blur()" />
                             </td>
                             <td class="text-nowrap">
+                                <ng-container *ngIf="conMedidas(f)">
                                 <input #amin class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(f.ancho_min)" placeholder="—"
                                     (blur)="medidaFila(f, 'ancho_min', amin)" (keyup.enter)="amin.blur()" />
                                 <input #amax class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(f.ancho_max)" placeholder="—"
                                     (blur)="medidaFila(f, 'ancho_max', amax)" (keyup.enter)="amax.blur()" />
+                                </ng-container>
+                                <span *ngIf="porSistema && sistema && !f.en_sistema" class="small text-muted">no está en {{ sistemaSel?.nombre }}</span>
                             </td>
                             <td class="text-nowrap">
+                                <ng-container *ngIf="conMedidas(f)">
                                 <input #almin class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(f.alto_min)" placeholder="—"
                                     (blur)="medidaFila(f, 'alto_min', almin)" (keyup.enter)="almin.blur()" />
                                 <input #almax class="form-control form-control-sm acc-input-medida" [value]="medidaTexto(f.alto_max)" placeholder="—"
                                     (blur)="medidaFila(f, 'alto_max', almax)" (keyup.enter)="almax.blur()" />
+                                </ng-container>
                             </td>
                         </tr>
                     </ng-container>

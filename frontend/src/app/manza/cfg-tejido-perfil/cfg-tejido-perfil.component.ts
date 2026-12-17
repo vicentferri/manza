@@ -15,7 +15,7 @@ import { Component, Input } from '@angular/core';
 export class CfgTejidoPerfilComponent {
 
    @Input() fila: any = null;
-   /* Enrollable (sqlAccionamientos/41): los límites ya juntos (perfil + sistema y tejido); si no llegan, los del perfil */
+   /* Enrollable (sqlAccionamientos/42): los límites del perfil en el sistema elegido; si no llegan, los de la fila */
    @Input() limites: any = undefined;
 
    get texto(): string {
