@@ -882,10 +882,12 @@ async function clientes(req, res) {
    Una sola lista para todos los clientes, guardada en un "destino":
    - enrollable: una por sistema (SOL_ACC_SISTEMA_TEJIDO, script 36)
    - Solar Mini: una sola, sin sistema (SOL_ACC_MINI_TEJIDO, sqlSolarMini/01)
-   clave: columnas que, además del tejido, identifican la lista (con su valor); vacía en el Solar Mini */
+   clave: columnas que, además del tejido, identifican la lista (con su valor); vacía en el Solar Mini.
+   medidas: la lista guarda mínimos y máximos de ancho y alto por tejido (solo el enrollable, sqlAccionamientos/41) */
 function destinoSistema(sistema) {
-  return { tabla: 'SOL_ACC_SISTEMA_TEJIDO', clave: [{ columna: 'sistema_id', param: 'sistema', valor: sistema }] };
+  return { tabla: 'SOL_ACC_SISTEMA_TEJIDO', clave: [{ columna: 'sistema_id', param: 'sistema', valor: sistema }], medidas: true };
 }
+const MEDIDAS_TEJIDO = ['ancho_min', 'ancho_max', 'alto_min', 'alto_max'];
 const DESTINO_MINI = { tabla: 'SOL_ACC_MINI_TEJIDO', clave: [] };
 /* Cajón ZIP (sqlCajonZip/01): una sola lista para todos los modelos de cajón */
 const DESTINO_ZIP = { tabla: 'SOL_ACC_ZIP_TEJIDO', clave: [] };
@@ -923,9 +925,10 @@ async function leerTejidos(res, destino) {
   try {
     const pool = await sql.connect();
     const on = condicion(destino, 'pt');
+    const medidas = destino.medidas ? MEDIDAS_TEJIDO.map(c => ', pt.' + c).join('') : '';
     const r = await conClave(pool.request(), destino).query(`
       select m.idrow as id, m.cod_solupyme, m.nombre, m.color, m.tipo_tejido, t.descripcion as tipo,
-             m.criterio, m.impresion_digital, m.coste_m2, m.grupo,
+             m.criterio, m.impresion_digital, m.coste_m2, m.grupo${medidas},
              case when pt.tejido is null then 0 else 1 end as disponible
       from dbo.SOL_TEJIDOS_MAESTRO m
       left join dbo.SOL_TEJIDOS_TIPOS t on t.idrow = m.tipo_tejido
@@ -997,13 +1000,21 @@ async function copiarTejidos(req, res, pool, destino, origen, lista = ORIGEN_SIS
   try {
     transaction = new sql.Transaction(pool);
     await transaction.begin();
+    /* Con medidas (enrollable): las medidas son de este sistema, no del origen. Los tejidos que ya tenía conservan las
+       suyas; se quitan los que el origen no tiene y los nuevos entran sin medidas */
+    const consulta = destino.medidas ? `
+        delete from dbo.${destino.tabla} where ${where}
+          and tejido not in (select st.tejido from dbo.${lista.tabla} st where st.${lista.columna} = @origen);
+        insert into dbo.${destino.tabla} (${columnas})
+        select ${valores} from dbo.${lista.tabla} st where st.${lista.columna} = @origen
+          and not exists (select 1 from dbo.${destino.tabla} pt where pt.tejido = st.tejido and ${condicion(destino, 'pt')})` : `
+        delete from dbo.${destino.tabla}${where ? ' where ' + where : ''};
+        insert into dbo.${destino.tabla} (${columnas})
+        select ${valores} from dbo.${lista.tabla} st where st.${lista.columna} = @origen`;
     await conClave(new sql.Request(transaction), destino)
       .input('origen', sql.Int, origen)
       .input('usuario', sql.VarChar(100), usuario)
-      .query(`
-        delete from dbo.${destino.tabla}${where ? ' where ' + where : ''};
-        insert into dbo.${destino.tabla} (${columnas})
-        select ${valores} from dbo.${lista.tabla} st where st.${lista.columna} = @origen`);
+      .query(consulta);
     await transaction.commit();
 
     res.status(200).send({ message: 'OK', disponibles: await disponibles(pool, destino) });
@@ -1051,6 +1062,70 @@ async function tejidos_copiar(req, res) {
     }
     return copiarTejidos(req, res, pool, destinoSistema(sistema), origen);
   } catch (err) {
+    errorSql(err, res);
+  }
+}
+
+/* POST /acc/tejidos/:sistema/medidas { cambios: [{ tejido, ancho_min?, ancho_max?, alto_min?, alto_max? }] }
+   Mínimos y máximos (cm) de cada tejido en este sistema (sqlAccionamientos/41): generales, para todos los clientes;
+   el perfil del cliente puede estrecharlos. Solo se mandan las medidas que cambian; vacío = sin límite.
+   Solo tejidos disponibles en el sistema. Todo o nada */
+async function tejidos_medidas(req, res) {
+  const sistema = entero(req.params.sistema);
+  const cambios = req.body && Array.isArray(req.body.cambios) ? req.body.cambios : [];
+  if (cambios.length === 0) return res.status(400).send({ message: 'No hay cambios' });
+  if (cambios.length > 2000) return res.status(400).send({ message: 'Demasiados cambios de una vez' });
+  /* validación de los valores antes de tocar la BD */
+  const pedidos = [];
+  for (const c of cambios) {
+    const tejido = entero(c && c.tejido);
+    if (tejido === null) return res.status(400).send({ message: 'Tejido no válido' });
+    const m = {};
+    for (const k of MEDIDAS_TEJIDO) {
+      if (c[k] === undefined) continue;
+      const v = decimal(c[k]);
+      if (c[k] !== null && c[k] !== '' && (v === null || v <= 0)) {
+        return res.status(400).send({ message: 'Las medidas tienen que ser números mayores que 0 (o vacías)' });
+      }
+      m[k] = v === null ? null : Math.round(v * 100) / 100;
+    }
+    pedidos.push({ tejido, m });
+  }
+
+  let transaction;
+  try {
+    const pool = await sql.connect();
+    if (!await sistemaValido(pool, sistema)) return res.status(400).send({ message: 'Sistema no válido' });
+    transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    for (const p of pedidos) {
+      const actual = (await new sql.Request(transaction).input('sistema', sql.Int, sistema).input('tejido', sql.Int, p.tejido)
+        .query(`select ${MEDIDAS_TEJIDO.join(', ')} from dbo.SOL_ACC_SISTEMA_TEJIDO with (updlock)
+                where sistema_id = @sistema and tejido = @tejido`)).recordset[0];
+      if (!actual) {
+        await transaction.rollback();
+        return res.status(400).send({ message: 'El tejido ' + p.tejido + ' no está disponible en este sistema' });
+      }
+      const v = {};
+      MEDIDAS_TEJIDO.forEach(k => { v[k] = p.m[k] !== undefined ? p.m[k] : (actual[k] === null ? null : Number(actual[k])); });
+      const error = v.ancho_min !== null && v.ancho_max !== null && v.ancho_min > v.ancho_max ? 'El ancho mínimo no puede ser mayor que el máximo'
+        : v.alto_min !== null && v.alto_max !== null && v.alto_min > v.alto_max ? 'El alto mínimo no puede ser mayor que el máximo' : '';
+      if (error) {
+        await transaction.rollback();
+        return res.status(400).send({ message: error });
+      }
+      const r = new sql.Request(transaction).input('sistema', sql.Int, sistema).input('tejido', sql.Int, p.tejido);
+      MEDIDAS_TEJIDO.forEach(k => r.input(k, sql.Decimal(10, 2), v[k]));
+      await r.query(`update dbo.SOL_ACC_SISTEMA_TEJIDO
+        set ancho_min = @ancho_min, ancho_max = @ancho_max, alto_min = @alto_min, alto_max = @alto_max
+        where sistema_id = @sistema and tejido = @tejido`);
+    }
+    await transaction.commit();
+    res.status(200).send({ message: 'OK' });
+  } catch (err) {
+    if (transaction) {
+      try { await transaction.rollback(); } catch (e) { /* ya revertida */ }
+    }
     errorSql(err, res);
   }
 }
@@ -1691,6 +1766,7 @@ module.exports = {
   tejidos,
   tejidos_guardar,
   tejidos_copiar,
+  tejidos_medidas,
   suplementos,
   suplemento_fijo,
   suplementos_guardar,
