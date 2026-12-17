@@ -39,7 +39,9 @@ const BLOQUE = { 1: 'nenr', 4: 'nmini', 6: 'nzip' };
 /* Campos del contrato que el configurador nuevo no tiene: si llegan con valor, la línea no se fabrica */
 const SIN_CONFIGURADOR = {
   1: ['nucleo_inteligente', 'panel_solar'],
-  4: ['caida'],
+  /* Solar Mini: la «caida» del contrato es un error de su Excel (siempre es la misma y el configurador no la tiene): se ignora
+     (decisión del usuario, 2026-12-17) */
+  4: [],
   6: ['nucleo_inteligente', 'panel_solar', 'cargador', 'bateria']
 };
 
