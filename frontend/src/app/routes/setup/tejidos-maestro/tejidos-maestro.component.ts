@@ -10,6 +10,8 @@ import { ModalDirective } from 'ngx-bootstrap/modal';
  * Coste ml: solo en los tejidos y lamas (89 / 127 mm) que marque el usuario; depende del coste m²
  * y del precio minuto de mano de obra, que se cambia en "Parámetros ml".
  * No se borra: se da de baja.
+ * Reverso (sqlTejidos/04): tejido reversible; el configurador lo ofrece con cara V (verso) y R (reverso) en los productos
+ * activados en "Reverso por producto" (hoy preparados enrollable y cajón ZIP).
  */
 @Component({
     selector: 'app-tejidos-maestro',
@@ -23,6 +25,7 @@ export class TejidosMaestroComponent implements OnInit {
     @ViewChild('modalTipos', { static: false }) modalTipos!: ModalDirective;
     @ViewChild('modalMl', { static: false }) modalMl!: ModalDirective;
     @ViewChild('modalParamsMl', { static: false }) modalParamsMl!: ModalDirective;
+    @ViewChild('modalReverso', { static: false }) modalReverso!: ModalDirective;
 
     title = 'Maestro de Tejidos';
 
@@ -37,6 +40,7 @@ export class TejidosMaestroComponent implements OnInit {
     filtros: any = { cod_solupyme: '', desc_tipo: '', nombre: '', color: '', criterio: '', coste_m2: '', grupo: '' };
     filtroTipo: any = '';
     filtroImpresion = '';
+    filtroReverso = '';
     filtroEstado = 'activos';
     filtroIncompletos = false;
     filtroMl = '';
@@ -59,6 +63,11 @@ export class TejidosMaestroComponent implements OnInit {
     precioMinutoMontaje: number = null;
     precioMinutoMontajeEdit: any = null;
     mlLamas: any = {};
+
+    /* Reverso por producto (sqlTejidos/04): solo enrollable (1) y cajón ZIP (6) están preparados */
+    reversoProductos: any[] = [];
+    reversoSinScript = false;
+    private readonly productosConCara = [1, 6];
 
     constructor(private service: HaruService, private toaster: ToastrService) { }
 
@@ -131,6 +140,7 @@ export class TejidosMaestroComponent implements OnInit {
         Object.keys(this.filtros).forEach(k => this.filtros[k] = '');
         this.filtroTipo = '';
         this.filtroImpresion = '';
+        this.filtroReverso = '';
         this.filtroEstado = 'activos';
         this.filtroIncompletos = false;
         this.filtroMl = '';
@@ -148,6 +158,7 @@ export class TejidosMaestroComponent implements OnInit {
             result = result.filter(r => r.tipo_tejido === +this.filtroTipo);
         }
         if (this.filtroImpresion !== '') { result = result.filter(r => !!r.impresion_digital === (this.filtroImpresion === '1')); }
+        if (this.filtroReverso !== '') { result = result.filter(r => !!r.reverso === (this.filtroReverso === '1')); }
         if (this.filtroIncompletos) { result = result.filter(r => r.tipo_tejido == null || r.criterio == null); }
         if (this.filtroMl === 'con') { result = result.filter(r => Object.keys(r.ml || {}).length > 0); }
         if (this.filtroMl === 'sin') { result = result.filter(r => Object.keys(r.ml || {}).length === 0); }
@@ -238,7 +249,7 @@ export class TejidosMaestroComponent implements OnInit {
     openAdd() {
         this.form = {
             idrow: null, cod_solupyme: '', tipo_tejido: null, nombre: '', color: '', criterio: null,
-            impresion_digital: false, coste_m2: null, lamas: {}, ml: {}
+            impresion_digital: false, reverso: false, coste_m2: null, lamas: {}, ml: {}
         };
         this.modalTejido.show();
     }
@@ -254,7 +265,8 @@ export class TejidosMaestroComponent implements OnInit {
         }
         this.form = {
             idrow: fila.idrow, cod_solupyme: fila.cod_solupyme, tipo_tejido: fila.tipo_tejido, nombre: fila.nombre,
-            color: fila.color, criterio: fila.criterio, impresion_digital: !!fila.impresion_digital, coste_m2: fila.coste_m2,
+            color: fila.color, criterio: fila.criterio, impresion_digital: !!fila.impresion_digital, reverso: !!fila.reverso,
+            coste_m2: fila.coste_m2,
             grupo: fila.grupo, ml: fila.ml || {}, lamas: {}
         };
         Object.keys(fila.ml || {}).forEach(a => this.form.lamas[a] = true);
@@ -371,6 +383,53 @@ export class TejidosMaestroComponent implements OnInit {
                 this.loadData();
             },
             err => { this.error(err, 'No se ha podido guardar el precio minuto'); }
+        );
+    }
+
+    // ── Reverso (sqlTejidos/04) ─────────────────────────────────────
+
+    /* Marcar o quitar «reverso» en los tejidos seleccionados */
+    cambiarReverso(reverso: boolean) {
+        const ids = Array.from(this.seleccionados);
+        if (ids.length === 0) { return; }
+        const texto = reverso
+            ? '¿Marcar ' + ids.length + ' tejido(s) como reversibles? En el configurador saldrán con cara V y R y habrá que elegir una.'
+            : '¿Quitar la marca de reversible a ' + ids.length + ' tejido(s)?';
+        if (!confirm(texto)) { return; }
+        this.service.HTTP_Post('/sm/tejidos_maestro/reverso', JSON.stringify({ ids, reverso })).subscribe(
+            data => {
+                this.toaster.success((reverso ? 'Marcados como reversibles: ' : 'Ya no son reversibles: ') + data.filas + ' tejido(s)', this.title);
+                this.loadData();
+            },
+            err => { this.error(err, 'No se ha podido cambiar el reverso'); }
+        );
+    }
+
+    openReversoProductos() {
+        this.service.HTTP_Get('/sm/tejidos_maestro/reverso_productos').subscribe(
+            data => {
+                this.reversoProductos = data.Table || [];
+                this.reversoSinScript = !!data.sin_script;
+                this.modalReverso.show();
+            },
+            err => { this.error(err, 'No se han podido cargar los productos'); }
+        );
+    }
+
+    productoConCara(producto: number): boolean {
+        return this.productosConCara.indexOf(producto) >= 0;
+    }
+
+    guardarReversoProducto(p: any, activo: boolean) {
+        this.service.HTTP_Post('/sm/tejidos_maestro/reverso_productos', JSON.stringify({ producto: p.producto, activo })).subscribe(
+            () => {
+                this.toaster.success(p.descripcion + ': cara del tejido ' + (activo ? 'activada' : 'desactivada'), this.title);
+                this.openReversoProductos();
+            },
+            err => {
+                this.error(err, 'No se ha podido guardar');
+                this.openReversoProductos();
+            }
         );
     }
 

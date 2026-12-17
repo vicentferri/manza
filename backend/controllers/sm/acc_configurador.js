@@ -84,8 +84,44 @@ const ERRORES_LINEA = {
   '-23': 'Falta la tarifa (T1 o T2) con la que se calculó el precio',
   '-24': 'El tejido no está disponible en el configurador',
   /* sqlLeroy/16 */
-  '-25': 'El Smart Home solo se puede pedir con un motor de batería 25 o 35'
+  '-25': 'El Smart Home solo se puede pedir con un motor de batería 25 o 35',
+  /* sqlTejidos/06 */
+  '-26': 'Elija la cara del tejido (V o R): es un tejido reversible'
 };
+
+/* sqlTejidos/04-06: tejidos reversibles. Un tejido marcado como «reverso» en el maestro se ofrece dos veces (color V y color R)
+   en los productos con el interruptor activado (SOL_TEJIDOS_REVERSO_PRODUCTO) y la línea guarda la cara. Sin el script 04,
+   ningún tejido es reversible y todo sigue como antes */
+const columnaVista = {};
+async function tieneColumna(pool, tabla, columna) {
+  const k = tabla + '.' + columna;
+  if (columnaVista[k]) return true;
+  const r = await pool.request().input('t', sql.VarChar(200), 'dbo.' + tabla).input('c', sql.VarChar(200), columna)
+    .query('select case when col_length(@t, @c) is null then 0 else 1 end as n');
+  columnaVista[k] = r.recordset[0].n === 1;
+  return columnaVista[k];
+}
+
+/* { activa, reversibles: Set de ids del maestro } del producto (1 enrollable, 6 cajón ZIP...) */
+async function caraTejido(pool, producto) {
+  if (!await tieneColumna(pool, 'SOL_TEJIDOS_MAESTRO', 'reverso')) return { activa: false, reversibles: new Set() };
+  const r = await pool.request().input('producto', sql.Int, producto).query(`
+    select (select count(*) from dbo.SOL_TEJIDOS_REVERSO_PRODUCTO where producto = @producto and activo = 1) as activa;
+    select idrow from dbo.SOL_TEJIDOS_MAESTRO where reverso = 1 and activo = 1`);
+  const activa = r.recordsets[0][0].activa > 0;
+  return { activa, reversibles: new Set(activa ? r.recordsets[1].map(f => f.idrow) : []) };
+}
+
+/* Cada tejido de la lista con reverso = 1/0 */
+function marcarReversibles(tejidos, cara) {
+  tejidos.forEach(t => { t.reverso = cara.reversibles.has(t.id) ? 1 : 0; });
+}
+
+/* Cara que llega del configurador: 'V', 'R' o null */
+function caraLinea(value) {
+  const v = String(value || '').trim().toUpperCase();
+  return v === 'V' || v === 'R' ? v : null;
+}
 
 /* sqlLeroy/15-16: parámetros nuevos de los SPs del enrollable. Si el backend llega antes que el SQL, no se mandan (el SP
    de siempre no los conoce). Se mira una vez por SP y, cuando ya los tiene, se recuerda */
@@ -369,6 +405,9 @@ async function opciones(req, res) {
     const colPorContrapeso = agrupar(conCol, 'contrapeso_id', 'color_contrapeso_id');
     const shActivos = activos(smartHome);
     const shPorTipo = agrupar(tmSmart, 'tipo_motor_id', 'smart_home_id');
+    /* sqlTejidos/04: tejidos reversibles (color V y color R) del enrollable */
+    const cara = await caraTejido(pool, 1);
+    marcarReversibles(tejidos, cara);
 
     res.status(200).send({
       accionamientos: accionamientos.map(a => Object.assign(a, { sistemas: filtrar(sisPorAcc[a.id], sisActivos) })),
@@ -403,6 +442,8 @@ async function opciones(req, res) {
       coloresTapa,
       coloresContrapeso,
       tejidos,
+      /* sqlTejidos/04: el enrollable ofrece la cara de los tejidos reversibles (tejidos[].reverso) */
+      cara_tejido: cara.activa,
       /* sqlLeroy/09-13: Smart Home; rejilla = el cliente valora con su rejilla (no se elige T1/T2); códigos 48 del cliente por
          lista (modelos_motor, cargadores y mandos, estos con clave «motor|mando» o «mando») */
       smartHome,
@@ -820,7 +861,7 @@ async function mini_precio(req, res) {
    tarifa (la del modelo de cajón en el generador). La raíz es el modelo de cajón. Una línea de Cajón ZIP:
    { TipoCortina: 6, ancho, alto, cantidad, codeCentro, tipo_tarifa ('T1' o 'T2'),
      nzip: { modelo_cajon, soporte, posicion_salida, color_cajon, vista ('EXTERIOR' o 'INTERIOR'),
-             tejido (SOL_TEJIDOS_MAESTRO.idrow), tipo_motor, modelo_motor, mando, posicion (1 Derecha, 2 Izquierda),
+             tejido (SOL_TEJIDOS_MAESTRO.idrow), tejido_cara (V / R, sqlTejidos/06), tipo_motor, modelo_motor, mando, posicion (1 Derecha, 2 Izquierda),
              guia, color_guia, contrapeso, color_contrapeso, lacado },
      estancia_id, estancia_obs } */
 
@@ -849,7 +890,9 @@ const ERRORES_ZIP = {
   '-45': 'Faltan las medidas o la cantidad',
   '-46': 'La impresión digital necesita un tejido que la admita',
   /* sqlCajonZip/13: el color del cajón es un color de la lista o un RAL, nunca los dos */
-  '-47': 'El color del cajón es un color de la lista o un RAL, no los dos'
+  '-47': 'El color del cajón es un color de la lista o un RAL, no los dos',
+  /* sqlTejidos/06 */
+  '-48': 'Elija la cara del tejido (V o R): es un tejido reversible'
 };
 
 /* Interruptor del Cajón ZIP (sqlCajonZip/02), independiente de los del enrollable y del Solar Mini */
@@ -946,6 +989,9 @@ async function zip_opciones(req, res) {
       antiguos.forEach(a => { if (!porMaestro[a.tejido_maestro]) porMaestro[a.tejido_maestro] = { tejido: a.tejido_antiguo, color: a.color_antiguo }; });
       tejidosPerfil.forEach(t => { t.antiguo = porMaestro[t.id] || null; });
     }
+    /* sqlTejidos/04: tejidos reversibles (color V y color R) del cajón ZIP */
+    const cara = await caraTejido(pool, 6);
+    marcarReversibles(tejidosPerfil, cara);
 
     res.status(200).send({
       modelosCajon: modelosCajon.map(m => Object.assign(m, {
@@ -964,6 +1010,8 @@ async function zip_opciones(req, res) {
       contrapesos: contrapesos.map(c => Object.assign(c, { colores: filtrar(colPorContrapeso[c.id], colA) })),
       lacados,
       tejidos: tejidosPerfil,
+      /* sqlTejidos/04: el cajón ZIP ofrece la cara de los tejidos reversibles (tejidos[].reverso) */
+      cara_tejido: cara.activa,
       posiciones,
       vistas: [{ id: 'EXTERIOR', nombre: 'Visto desde el exterior' }, { id: 'INTERIOR', nombre: 'Visto desde el interior' }],
       /* sqlLeroy/38-41: el cliente valora con su rejilla (sin elegir T1/T2) */
@@ -1130,6 +1178,10 @@ async function altaLineaZip(transaction, doc, idDocumento, l, p) {
   if (p.c1_total !== null && p.c1_total !== undefined
       && await spTiene({ request: () => new sql.Request(transaction) }, doc.lineaZip, 'c1_total')) {
     req.input('c1_total', sql.Decimal(12, 2), p.c1_total);
+  }
+  /* sqlTejidos/06: cara del tejido reversible, si el SP ya la admite */
+  if (await spTiene({ request: () => new sql.Request(transaction) }, doc.lineaZip, 'tejido_cara')) {
+    req.input('tejido_cara', sql.Char(1), caraLinea(n.tejido_cara));
   }
   return req.execute(doc.lineaZip);
 }
@@ -2164,6 +2216,10 @@ async function altaLineaEnr(pool, transaction, doc, idDocumento, l, p) {
       .input('c1_cadena', sql.Decimal(12, 2), p.c1_columnas ? c1.cadena : null)
       .input('c1_smart_home', sql.Decimal(12, 2), p.c1_columnas && sh ? c1.smart_home : null);
   }
+  /* sqlTejidos/06: cara del tejido reversible, si el SP ya la admite */
+  if (await spTiene(pool, doc.linea, 'tejido_cara')) {
+    r.input('tejido_cara', sql.Char(1), caraLinea(n.tejido_cara));
+  }
   return r.execute(doc.linea);
 }
 
@@ -2173,7 +2229,7 @@ async function altaLineaEnr(pool, transaction, doc, idDocumento, l, p) {
                          color_cadena, tipo_motor, modelo_motor, mando, cargador, bateria,
                          soporte, soporte_color, tapa, tapa_color, contrapeso, contrapeso_color,
                          cadena_longitud (cm, solo en la cadena a medida),
-                         tejido (SOL_TEJIDOS_MAESTRO.idrow; con él tej_tipo_id/tej_color_id van a -1) },
+                         tejido (SOL_TEJIDOS_MAESTRO.idrow; con él tej_tipo_id/tej_color_id van a -1), tejido_cara (V / R, sqlTejidos/06) },
                  y los pasos que siguen en el modelo antiguo con los nombres de CortinaTipo:
                  acc_tubo_id, acc_posicion_id, tej_tipo_id, tej_color_id, tej_salida_id,
                  Tipo1_Cajon, Tipo1_Guia, impresion, impresion_imagen, instrucciones, estancia_id, estancia_obs }
