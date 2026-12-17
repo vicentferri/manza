@@ -20,6 +20,9 @@
  *   - Solo enrollable (1), Solar Mini (4) y cajón ZIP (6).
  *   - Campos que el configurador no tiene (se perderían en fabricación) => la línea no se puede fabricar.
  *   - Los pedidos de prueba también se pueden fabricar.
+ *   - (2026-12-17) El "vista" A/B del cajón no es la vista del cajón (exterior/interior), es la cara del tejido: A = V (verso),
+ *     B = R (reverso). Solo cuenta si el tejido es reversible (maestro, sqlTejidos/04); si no, se ignora. Un tejido
+ *     reversible sin cara (enrollable, o cajón sin vista) va con V. La vista exterior/interior no se manda.
  *
  * Una línea no se puede fabricar si: no es de esos productos, tiene avisos de la recepción (opción no reconocida,
  * atributos adicionales, tejido sin encontrar...), trae un campo que el configurador no tiene, trae impresión digital
@@ -54,6 +57,9 @@ const POSICION_ID = { DERECHA: 1, IZQUIERDA: 2 };
 const POSICION_MINI = { DERECHA: 'DER', IZQUIERDA: 'IZQ' };
 /* Caída del enrollable: id de SOL_ARTICULOS_SALIDATEJIDO */
 const SALIDA_ID = { CASCADA: 1, PEGADO_PARED: 2 };
+/* Frontal del cajón B2B -> cara del tejido reversible */
+const CARA_FRONTAL = { A: 'V', B: 'R' };
+const CARA_POR_DEFECTO = 'V';
 
 function entero(v) {
   const n = parseInt(v, 10);
@@ -141,9 +147,20 @@ function convertirLinea(b) {
   return {
     l: Object.assign(comun, {
       ancho: b.ancho, alto: b.alto,
-      nzip: Object.assign({}, ids, { vista: mayus(n.vista), posicion: POSICION_ID[posicion] || null, tejido: entero(b.tejido_id) })
+      nzip: Object.assign({}, ids, { posicion: POSICION_ID[posicion] || null, tejido: entero(b.tejido_id) }),
+      /* cara pedida por el frontal (A/B); grabarLinea decide si se usa */
+      cara_pedida: CARA_FRONTAL[mayus(n.vista)] || null
     })
   };
+}
+
+/* sqlTejidos/04: ¿el tejido de la línea pide cara (reversible y con el interruptor del producto activo)? Sin el script, no */
+async function tejidoPideCara(t, tejido, producto) {
+  if (!tejido) return false;
+  const r = await new sql.Request(t).input('tejido', sql.Int, tejido).input('producto', sql.Int, producto).query(
+    `select case when object_id('dbo.fn_tejido_cara_valida') is null then 0
+                 when dbo.fn_tejido_cara_valida(@tejido, @producto, null) = 1 then 0 else 1 end as pide`);
+  return r.recordset[0].pide === 1;
 }
 
 /* Graba una línea ya convertida (sin precio) y le pone el precio del cliente. Devuelve null si va bien o el motivo */
@@ -151,6 +168,9 @@ async function grabarLinea(pool, t, doc, idPedido, b, l) {
   const sinPrecio = { unitario: null, columnas: null, desglose: null, tipo_tarifa: null, c1_columnas: null, c1_total: null };
   const tipo = l.TipoCortina;
   let r, errores;
+  /* cara del tejido: la del frontal (cajón) o V por defecto, solo si el tejido es reversible */
+  const bloque = tipo === 1 ? l.nacc : tipo === 6 ? l.nzip : null;
+  if (bloque && await tejidoPideCara(t, bloque.tejido, tipo)) bloque.tejido_cara = l.cara_pedida || CARA_POR_DEFECTO;
   if (tipo === 1) {
     r = await Cfg.altaLineaEnr(pool, t, doc, idPedido, l, sinPrecio);
     errores = Cfg.ERRORES_LINEA;
