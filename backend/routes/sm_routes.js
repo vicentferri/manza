@@ -688,6 +688,8 @@ smapi.post('/cfg/admin/perfil/:id/opciones/:catalogo/todo', NuevoSistema, CfgPer
 smapi.get('/cfg/admin/perfil/:id/tejidos/:producto', NuevoSistema, CfgPerfilController.admin_tejidos);
 smapi.post('/cfg/admin/perfil/:id/tejidos/:producto', NuevoSistema, CfgPerfilController.admin_guardar_tejidos);
 smapi.post('/cfg/admin/perfil/:id/tejidos/:producto/todo', NuevoSistema, CfgPerfilController.admin_tejidos_todo);
+/* sqlAccionamientos/42: medidas del enrollable por sistema, copiadas de otro perfil y/o sistema */
+smapi.post('/cfg/admin/perfil/:id/tejidos/ENR/copiar_medidas', NuevoSistema, CfgPerfilController.admin_copiar_medidas);
 smapi.post('/cfg/admin/perfil/:id/copiar_surtido', NuevoSistema, CfgPerfilController.admin_copiar_surtido);
 smapi.get('/cfg/admin/perfil/:id/avisos', NuevoSistema, CfgPerfilController.admin_avisos);
 smapi.get('/cfg/admin/cliente/:cliente/codigos', NuevoSistema, CfgPerfilController.admin_codigos);

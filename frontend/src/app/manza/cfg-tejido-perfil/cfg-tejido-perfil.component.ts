@@ -15,9 +15,11 @@ import { Component, Input } from '@angular/core';
 export class CfgTejidoPerfilComponent {
 
    @Input() fila: any = null;
+   /* Enrollable (sqlAccionamientos/42): los límites del perfil en el sistema elegido; si no llegan, los de la fila */
+   @Input() limites: any = undefined;
 
    get texto(): string {
-      const l = this.fila && this.fila.limites;
+      const l = this.limites !== undefined ? this.limites : (this.fila && this.fila.limites);
       if (!l) { return ''; }
       const partes = [this.rango('ancho', l.ancho_min, l.ancho_max), this.rango('alto', l.alto_min, l.alto_max)].filter(p => p);
       return partes.length ? 'Con este tejido: ' + partes.join(' · ') : '';

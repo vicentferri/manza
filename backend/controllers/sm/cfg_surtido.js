@@ -117,14 +117,17 @@ async function perfilIdDeCliente(pool, cliente) {
  */
 async function cargarSurtido(pool, perfilId, cliente, idioma) {
   const req = () => pool.request().input('perfil', sql.Int, perfilId).input('cliente', sql.Int, cliente || 0);
-  const [perfiles, opciones, tejidos, textos, codigos] = await Promise.all([
+  const [perfiles, opciones, tejidos, textos, codigos, tejidosSistema] = await Promise.all([
     req().query('select id, codigo, idioma, politica_novedades from dbo.CFG_PERFIL where id = @perfil'),
     req().query('select catalogo, opcion_id, visible from dbo.CFG_PERFIL_OPCION where perfil_id = @perfil'),
     req().query(`select producto, tejido, visible, ancho_min, ancho_max, alto_min, alto_max
                  from dbo.CFG_PERFIL_TEJIDO where perfil_id = @perfil`),
     req().query(`select perfil_id, ambito, catalogo, clave, idioma, texto from dbo.CFG_TEXTO
                  where ambito in ('OPCION', 'TEJIDO') and (perfil_id = @perfil or perfil_id is null)`),
-    req().query('select ambito, catalogo, clave, codigo from dbo.CFG_CLIENTE_CODIGO where cliente = @cliente')
+    req().query('select ambito, catalogo, clave, codigo from dbo.CFG_CLIENTE_CODIGO where cliente = @cliente'),
+    /* sqlAccionamientos/42: medidas del enrollable por perfil + tejido + sistema (sin el script, ninguna) */
+    req().query(`select tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max
+                 from dbo.CFG_PERFIL_TEJIDO_SISTEMA where perfil_id = @perfil`).catch(() => ({ recordset: [] }))
   ]);
   const perfil = perfiles.recordset[0] || { id: null, idioma: 'ES', politica_novedades: POLITICA_POR_DEFECTO };
   const lang = idioma === 'ES' || idioma === 'PT' ? idioma : (perfil.idioma || 'ES');
@@ -149,11 +152,17 @@ async function cargarSurtido(pool, perfilId, cliente, idioma) {
     const f = filaTejido.get(producto + '|' + tejido);
     return f ? f.visible === true : porDefecto;
   };
-  const limitesTejido = (producto, tejido) => {
-    const f = filaTejido.get(producto + '|' + tejido);
+  const soloMedidas = (f) => {
     if (!f) return null;
-    const l = { ancho_min: f.ancho_min, ancho_max: f.ancho_max, alto_min: f.alto_min, alto_max: f.alto_max };
+    const l = {};
+    ['ancho_min', 'ancho_max', 'alto_min', 'alto_max'].forEach(k => { l[k] = f[k] === null || f[k] === undefined ? null : Number(f[k]); });
     return Object.values(l).some(v => v !== null) ? l : null;
+  };
+  /* Medidas del perfil para un tejido. El enrollable va por sistema (sqlAccionamientos/42): sin sistema, ninguna */
+  const filaSistema = new Map(tejidosSistema.recordset.map(t => [t.tejido + '|' + t.sistema_id, t]));
+  const limitesTejido = (producto, tejido, sistema) => {
+    if (producto === 'ENR') return sistema === null || sistema === undefined ? null : soloMedidas(filaSistema.get(tejido + '|' + sistema));
+    return soloMedidas(filaTejido.get(producto + '|' + tejido));
   };
 
   return {
@@ -170,12 +179,13 @@ async function cargarSurtido(pool, perfilId, cliente, idioma) {
     },
 
     /* Filas de tejidos del maestro ({ id, nombre, color, ... }): solo las que ve el perfil en ese producto, con su
-       nombre y color, sus límites (limites: { ancho_min, ... } o null) y el código del cliente (ref) */
+       nombre y color, sus límites (limites: { ancho_min, ... } o null) y el código del cliente (ref).
+       Enrollable: los límites son por sistema (limites null; el configurador los pide con limitesTejido('ENR', id, sistema)) */
     filtrarTejidos(producto, filas) {
       return (filas || []).filter(t => veTejido(producto, t.id)).map(t => Object.assign(t, {
         nombre: texto('TEJIDO', 'NOMBRE', t.id, t.nombre),
         color: texto('TEJIDO', 'COLOR', t.id, t.color),
-        limites: limitesTejido(producto, t.id),
+        limites: producto === 'ENR' ? null : limitesTejido(producto, t.id),
         ref: cod.get(['TEJIDO', producto, String(t.id)].join('|')) || null
       }));
     },
@@ -196,11 +206,13 @@ async function cargarSurtido(pool, perfilId, cliente, idioma) {
       for (const id of tejidos) {
         if (!veTejido(producto, id)) return 'El tejido elegido no está disponible para este cliente';
       }
-      /* Medidas: la de la línea (en el vertical inclinado, el alto máximo) contra los límites de cada tejido */
+      /* Medidas: la de la línea (en el vertical inclinado, el alto máximo) contra los límites de cada tejido
+         (en el enrollable, los del tejido en el sistema de la línea) */
       const ancho = numero(l.ancho);
       const alto = numero(l.alto) !== null ? numero(l.alto) : numero(n.alto_max);
+      const sistema = producto === 'ENR' ? entero(n.sistema) : null;
       for (const id of tejidos) {
-        const lim = limitesTejido(producto, id);
+        const lim = limitesTejido(producto, id, sistema);
         if (!lim) continue;
         if (ancho !== null && lim.ancho_min !== null && ancho < lim.ancho_min) return `Con este tejido el ancho mínimo es ${fmt(lim.ancho_min)} cm`;
         if (ancho !== null && lim.ancho_max !== null && ancho > lim.ancho_max) return `Con este tejido el ancho máximo es ${fmt(lim.ancho_max)} cm`;

@@ -9,6 +9,9 @@ import { ToastrService } from 'ngx-toastr';
  * La pinta app-acc-tejidos cuando en Productos se elige "Ver como: <perfil>". Lo que se incluye en el producto
  * se sigue decidiendo en el catálogo maestro.
  * Backend: GET/POST /api/sm/cfg/admin/perfil/:id/tejidos/:producto (y .../todo). producto: ENR, MINI, ZIP, VER, PJ, HC (HoneyComb: los tejidos del maestro enlazados a sus colores, sql/sqlHoney/21).
+ * Enrollable (sqlAccionamientos/42): las medidas son por perfil + tejido + SISTEMA. Se elige el sistema arriba y solo
+ * se editan las de los tejidos que están en él; sin sistema elegido no se ven medidas. "Copiar medidas de" trae las de
+ * otro perfil y/o sistema (POST .../tejidos/ENR/copiar_medidas). La visibilidad y los nombres siguen siendo por tejido.
  */
 @Component({
     selector: 'app-acc-perfil-tejidos',
@@ -32,10 +35,51 @@ export class AccPerfilTejidosComponent implements OnChanges {
     grupos: any[] = [];
     abiertos = new Set<string>();
 
+    /* Enrollable: sistema de las medidas, sistemas para elegir y origen de "Copiar medidas de" */
+    sistemas: any[] = [];
+    sistema: number = null;
+    perfiles: any[] = [];
+    origenPerfil: number = null;
+    origenSistema: number = null;
+
+    get porSistema(): boolean { return this.producto === 'ENR'; }
+    /* Hay medidas que editar en esta fila (en el enrollable, si el tejido está en el sistema elegido) */
+    conMedidas(f: any): boolean { return !this.porSistema || (!!this.sistema && f.en_sistema === true); }
+    get sistemaSel(): any { return this.sistemas.find(x => x.id === this.sistema) || null; }
+
     constructor(private service: HaruService, private toaster: ToastrService) { }
 
     ngOnChanges(changes: SimpleChanges) {
+        if (changes.producto) { this.sistema = null; }
         if (changes.perfilId || changes.producto) { this.cargar(); }
+        if (this.porSistema && this.perfiles.length === 0) {
+            this.service.HTTP_Get('/sm/cfg/admin/perfiles').subscribe(data => this.perfiles = Array.isArray(data) ? data : [], () => { });
+        }
+    }
+
+    cambiarSistema(id: any) {
+        this.sistema = id === null || id === '' ? null : Number(id);
+        this.cargar();
+    }
+
+    /* Las medidas de este perfil en el sistema elegido pasan a ser las de otro perfil y/o sistema */
+    copiarMedidas() {
+        const p = this.perfiles.find(x => x.id === Number(this.origenPerfil));
+        const s = this.sistemas.find(x => x.id === Number(this.origenSistema));
+        if (!p || !s || !this.sistemaSel) { return; }
+        if (p.id === this.perfilId && s.id === this.sistema) { this.toaster.warning('Elija otro perfil u otro sistema', this.title); return; }
+        if (!confirm('¿Dejar las medidas de ' + this.perfilCodigo + ' en ' + this.sistemaSel.nombre + ' como las de ' + p.codigo + ' en ' + s.nombre
+            + '? Se quitan las que tenga ahora.')) { return; }
+        this.guardando = true;
+        this.service.HTTP_Post('/sm/cfg/admin/perfil/' + this.perfilId + '/tejidos/ENR/copiar_medidas',
+            JSON.stringify({ sistema: this.sistema, origen_perfil: p.id, origen_sistema: s.id })).subscribe(
+            data => {
+                this.guardando = false;
+                this.toaster.success(data.tejidos + ' tejidos con medidas, como ' + p.codigo + ' en ' + s.nombre, this.title);
+                this.cargar();
+            },
+            err => { this.guardando = false; this.error(err, 'No se pudo copiar'); }
+        );
     }
 
     get visibles(): number { return this.filas.filter(f => f.visible).length; }
@@ -43,11 +87,13 @@ export class AccPerfilTejidosComponent implements OnChanges {
     cargar() {
         this.cargado = false;
         if (!this.perfilId || !this.producto) { this.filas = []; this.agrupar(); return; }
-        const clave = this.perfilId + '/' + this.producto;
-        this.service.HTTP_Get('/sm/cfg/admin/perfil/' + this.perfilId + '/tejidos/' + this.producto).subscribe(
+        const clave = this.perfilId + '/' + this.producto + '/' + this.sistema;
+        const url = '/sm/cfg/admin/perfil/' + this.perfilId + '/tejidos/' + this.producto + (this.porSistema && this.sistema ? '?sistema=' + this.sistema : '');
+        this.service.HTTP_Get(url).subscribe(
             data => {
-                if (clave !== this.perfilId + '/' + this.producto) { return; }
+                if (clave !== this.perfilId + '/' + this.producto + '/' + this.sistema) { return; }
                 this.politica = data.politica;
+                if (this.porSistema) { this.sistemas = data.sistemas || []; }
                 this.filas = data.filas || [];
                 this.cargado = true;
                 this.agrupar();
@@ -92,7 +138,8 @@ export class AccPerfilTejidosComponent implements OnChanges {
     private guardar(cambios: any[], ok?: string) {
         if (!cambios.length) { return; }
         this.guardando = true;
-        this.service.HTTP_Post('/sm/cfg/admin/perfil/' + this.perfilId + '/tejidos/' + this.producto, JSON.stringify({ cambios })).subscribe(
+        const body = this.porSistema ? { sistema: this.sistema, cambios } : { cambios };
+        this.service.HTTP_Post('/sm/cfg/admin/perfil/' + this.perfilId + '/tejidos/' + this.producto, JSON.stringify(body)).subscribe(
             () => { this.guardando = false; if (ok) { this.toaster.success(ok, this.title); } this.cargar(); },
             err => { this.guardando = false; this.error(err, 'No se pudo guardar'); this.cargar(); }
         );
@@ -128,13 +175,18 @@ export class AccPerfilTejidosComponent implements OnChanges {
         this.guardar([{ tejido: f.id, [campo]: valor }], 'Medida guardada');
     }
 
-    /* Medida para toda la serie */
+    /* Medida para toda la serie (en el enrollable, los colores que están en el sistema elegido) */
     medidaGrupo(g: any, campo: string, input: HTMLInputElement) {
         const valor = String(input.value || '').trim();
-        if (valor === '' && !g.filas.some(f => f[campo] !== null)) { return; }
-        this.guardar(g.filas.map(f => ({ tejido: f.id, [campo]: valor })), 'Medida guardada en toda la serie');
+        const filas = g.filas.filter(f => this.conMedidas(f));
+        if (filas.length === 0) { input.value = ''; return; }
+        if (valor === '' && !filas.some(f => f[campo] !== null)) { return; }
+        this.guardar(filas.map(f => ({ tejido: f.id, [campo]: valor })), 'Medida guardada en toda la serie');
         input.value = '';
     }
+
+    /* La serie tiene algún color con medidas editables */
+    conMedidasGrupo(g: any): boolean { return g.filas.some(f => this.conMedidas(f)); }
 
     marcarTodos(valor: boolean) {
         this.guardando = true;

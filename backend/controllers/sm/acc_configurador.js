@@ -341,9 +341,12 @@ async function opciones(req, res) {
       order by t.descripcion, m.nombre, m.color, m.criterio`);
     const tejidos = [];
     const tejidoPorId = {};
+    /* sqlAccionamientos/42: los mínimos y máximos del perfil van por sistema (limites_sistema: { sistema_id: {...} }) */
     s.filtrarTejidos('ENR', tejidosFilas).forEach(({ sistema_id, ...t }) => {
-      if (!tejidoPorId[t.id]) { tejidoPorId[t.id] = Object.assign(t, { sistemas: [] }); tejidos.push(tejidoPorId[t.id]); }
+      if (!tejidoPorId[t.id]) { tejidoPorId[t.id] = Object.assign(t, { sistemas: [], limites_sistema: {} }); tejidos.push(tejidoPorId[t.id]); }
       tejidoPorId[t.id].sistemas.push(sistema_id);
+      const lim = s.limitesTejido('ENR', t.id, sistema_id);
+      if (lim) tejidoPorId[t.id].limites_sistema[sistema_id] = lim;
     });
 
     /* sqlLeroy/09-14: Smart Home (con los tipos de motor que lo admiten), rejilla del cliente y códigos 48 del cliente.

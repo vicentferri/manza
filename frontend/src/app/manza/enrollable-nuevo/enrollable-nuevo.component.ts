@@ -440,6 +440,27 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       return criterios.length ? Math.max(...criterios) : null;
    }
 
+   /* Mínimos y máximos del perfil del cliente para el tejido en el sistema elegido (sqlAccionamientos/42), o null.
+      Es el mismo objeto que manda el servidor (va a un @Input). El servidor los vuelve a comprobar */
+   get limitesMedida(): any {
+      const f = this.filaPerfil;
+      const sistema = parseInt(this.sel.sistema, 10);
+      return f && f.limites_sistema ? (f.limites_sistema[sistema] || null) : null;
+   }
+
+   /* Mensaje si el ancho o el alto se salen de limitesMedida ('' si caben) */
+   get errorLimites(): string {
+      const l = this.limitesMedida;
+      if (!l) { return ''; }
+      const n = (v: number) => String(v).replace('.', ',');
+      const ancho = Number(this.ancho), alto = Number(this.alto);
+      if (ancho > 0 && l.ancho_min !== null && ancho < l.ancho_min) { return 'Con este tejido el ancho mínimo es ' + n(l.ancho_min) + ' cm'; }
+      if (ancho > 0 && l.ancho_max !== null && ancho > l.ancho_max) { return 'Con este tejido el ancho máximo es ' + n(l.ancho_max) + ' cm'; }
+      if (alto > 0 && l.alto_min !== null && alto < l.alto_min) { return 'Con este tejido el alto mínimo es ' + n(l.alto_min) + ' cm'; }
+      if (alto > 0 && l.alto_max !== null && alto > l.alto_max) { return 'Con este tejido el alto máximo es ' + n(l.alto_max) + ' cm'; }
+      return '';
+   }
+
    etiquetaAltura(a: any): string {
       return a.nombre || (Number(a.valor) + ' cm');
    }
@@ -460,6 +481,7 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
          if (!this.tejidoFila) { return 'El ancho (' + this.ancho + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
       }
       if (!this.tejidoFila) { return 'Seleccione el tejido y su color'; }
+      if (this.errorLimites) { return this.errorLimites; }
       if (this.impresion && !this.impresionTexto.trim()) {
          return this.conRejilla ? 'Indique la referencia de la imagen' : 'Indique el texto de la impresión digital';
       }

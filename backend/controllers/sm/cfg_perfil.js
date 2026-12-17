@@ -347,6 +347,10 @@ async function admin_duplicar(req, res) {
             select @nuevo, catalogo, opcion_id, visible from dbo.CFG_PERFIL_OPCION where perfil_id = @origen;
           insert into dbo.CFG_PERFIL_TEJIDO (perfil_id, producto, tejido, visible, ancho_min, ancho_max, alto_min, alto_max)
             select @nuevo, producto, tejido, visible, ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO where perfil_id = @origen;
+          /* sqlAccionamientos/42: medidas del enrollable por sistema */
+          if object_id('dbo.CFG_PERFIL_TEJIDO_SISTEMA') is not null
+            insert into dbo.CFG_PERFIL_TEJIDO_SISTEMA (perfil_id, tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max)
+              select @nuevo, tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO_SISTEMA where perfil_id = @origen;
           select @nuevo as id;`);
       const id = r.recordset[0].id;
       await auditar(t, usuarioDe(req), 'CFG_PERFIL', id, 'ALTA', null, { duplicado_de: p.codigo, codigo, nombre });
@@ -559,6 +563,39 @@ function medidaNull(value) {
   return Math.round(n * 100) / 100;
 }
 
+/* ---------- Enrollable: medidas por perfil + tejido + sistema (sqlAccionamientos/42) ----------
+   En el enrollable las medidas del perfil no van en CFG_PERFIL_TEJIDO sino en CFG_PERFIL_TEJIDO_SISTEMA, una fila por
+   tejido y sistema (vacío = sin límite; sin fila = sin límites). La visibilidad y los nombres siguen siendo por tejido */
+const MEDIDAS = ['ancho_min', 'ancho_max', 'alto_min', 'alto_max'];
+
+async function sistemaActivo(conexion, sistema) {
+  if (sistema === null) return null;
+  const r = await conexion.request().input('sistema', sql.Int, sistema)
+    .query('select id, nombre from dbo.SOL_ACC_SISTEMA where id = @sistema');
+  return r.recordset[0] || null;
+}
+
+/* Escribe las medidas de un tejido en un sistema (solo las que llegan; las demás se quedan). Sin ninguna, borra la fila */
+async function guardarMedidasSistema(t, perfilId, tejido, sistema, c) {
+  const incl = await t.request().input('tejido', sql.Int, tejido).input('sistema', sql.Int, sistema)
+    .query('select 1 as ok from dbo.SOL_ACC_SISTEMA_TEJIDO where tejido = @tejido and sistema_id = @sistema');
+  if (!incl.recordset.length) throw validacion('El tejido ' + tejido + ' no está en ese sistema');
+  const actual = (await t.request().input('perfil', sql.Int, perfilId).input('tejido', sql.Int, tejido).input('sistema', sql.Int, sistema)
+    .query(`select ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO_SISTEMA
+            where perfil_id = @perfil and tejido = @tejido and sistema_id = @sistema`)).recordset[0];
+  const m = {};
+  MEDIDAS.forEach(k => { m[k] = c[k] !== undefined ? medidaNull(c[k]) : (actual && actual[k] !== null ? Number(actual[k]) : null); });
+  if (m.ancho_min !== null && m.ancho_max !== null && m.ancho_min > m.ancho_max) throw validacion('El ancho mínimo no puede ser mayor que el máximo');
+  if (m.alto_min !== null && m.alto_max !== null && m.alto_min > m.alto_max) throw validacion('El alto mínimo no puede ser mayor que el máximo');
+  const r = t.request().input('perfil', sql.Int, perfilId).input('tejido', sql.Int, tejido).input('sistema', sql.Int, sistema);
+  MEDIDAS.forEach(k => r.input(k, sql.Decimal(10, 2), m[k]));
+  await r.query(`
+    delete from dbo.CFG_PERFIL_TEJIDO_SISTEMA where perfil_id = @perfil and tejido = @tejido and sistema_id = @sistema;
+    if coalesce(@ancho_min, @ancho_max, @alto_min, @alto_max) is not null
+      insert into dbo.CFG_PERFIL_TEJIDO_SISTEMA (perfil_id, tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max)
+      values (@perfil, @tejido, @sistema, @ancho_min, @ancho_max, @alto_min, @alto_max)`);
+}
+
 /* Escribe (o borra si viene vacío) un texto del perfil */
 async function guardarTexto(t, perfilId, ambito, catalogo, clave, idioma, valor) {
   const v = texto(valor, 200);
@@ -700,20 +737,43 @@ async function admin_tejidos(req, res) {
     const ptMap = new Map(pt.map(x => [x.tejido, x]));
     const txt = await textosPerfil(pool, perfilId, 'TEJIDO', ['NOMBRE', 'COLOR']);
     const porDefecto = perfil.politica_novedades === 'MOSTRAR';
-    res.status(200).send({
+    /* Enrollable (sqlAccionamientos/42): las medidas son las del sistema pedido (?sistema=); en_sistema = el tejido está en él */
+    let medidasDe = (f, p) => p;
+    let extra = {};
+    if (producto === 'ENR') {
+      const sistemas = (await pool.request().query(`
+        select s.id, s.nombre, s.activo, count(st.tejido) as tejidos from dbo.SOL_ACC_SISTEMA s
+        left join dbo.SOL_ACC_SISTEMA_TEJIDO st on st.sistema_id = s.id
+        group by s.id, s.nombre, s.activo, s.orden order by s.orden, s.nombre`)).recordset;
+      const sistema = entero(req.query && req.query.sistema);
+      const enSistema = new Set();
+      const porTejido = new Map();
+      if (sistema !== null) {
+        (await pool.request().input('sistema', sql.Int, sistema)
+          .query('select tejido from dbo.SOL_ACC_SISTEMA_TEJIDO where sistema_id = @sistema')).recordset.forEach(x => enSistema.add(x.tejido));
+        (await pool.request().input('perfil', sql.Int, perfilId).input('sistema', sql.Int, sistema)
+          .query(`select tejido, ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO_SISTEMA
+                  where perfil_id = @perfil and sistema_id = @sistema`)).recordset.forEach(x => porTejido.set(x.tejido, x));
+      }
+      medidasDe = (f) => Object.assign({ en_sistema: enSistema.has(f.id) }, porTejido.get(f.id) || {});
+      extra = { sistemas, sistema };
+    }
+    res.status(200).send(Object.assign({
       politica: perfil.politica_novedades,
       filas: filas.map(f => {
         const p = ptMap.get(f.id);
+        const med = medidasDe(f, p) || {};
         return Object.assign(f, {
           visible_perfil: p ? p.visible === true : null,
           visible: p ? p.visible === true : porDefecto,
-          ancho_min: p ? p.ancho_min : null, ancho_max: p ? p.ancho_max : null,
-          alto_min: p ? p.alto_min : null, alto_max: p ? p.alto_max : null,
+          en_sistema: med.en_sistema,
+          ancho_min: med.ancho_min !== undefined ? med.ancho_min : null, ancho_max: med.ancho_max !== undefined ? med.ancho_max : null,
+          alto_min: med.alto_min !== undefined ? med.alto_min : null, alto_max: med.alto_max !== undefined ? med.alto_max : null,
           nombre_es: txt['NOMBRE|' + f.id + '|ES'] || '', nombre_pt: txt['NOMBRE|' + f.id + '|PT'] || '',
           color_es: txt['COLOR|' + f.id + '|ES'] || '', color_pt: txt['COLOR|' + f.id + '|PT'] || ''
         });
       })
-    });
+    }, extra));
   } catch (err) { responderError(res, err); }
 }
 
@@ -724,6 +784,9 @@ async function admin_guardar_tejidos(req, res) {
   const cambios = req.body && Array.isArray(req.body.cambios) ? req.body.cambios : [];
   if (perfilId === null || !TEJIDOS_PRODUCTO[producto]) return error400(res, 'Perfil o producto no válidos');
   if (!cambios.length) return error400(res, 'No hay cambios');
+  /* Enrollable (sqlAccionamientos/42): las medidas van por sistema ({ sistema, cambios }) */
+  const porSistema = producto === 'ENR';
+  const sistema = entero(req.body && req.body.sistema);
   try {
     const pool = await sql.connect();
     await enTransaccion(pool, async (t) => {
@@ -737,14 +800,18 @@ async function admin_guardar_tejidos(req, res) {
           .query(`select 1 as ok where @tejido in (${TEJIDOS_PRODUCTO[producto]})`);
         if (!incl.recordset.length) throw validacion('El tejido ' + tejido + ' no está incluido en el producto');
         const medidas = ['ancho_min', 'ancho_max', 'alto_min', 'alto_max'];
-        const tocaFila = c.visible !== undefined || medidas.some(k => c[k] !== undefined);
+        if (porSistema && medidas.some(k => c[k] !== undefined)) {
+          if (!await sistemaActivo(t, sistema)) throw validacion('Elija el sistema de las medidas');
+          await guardarMedidasSistema(t, perfilId, tejido, sistema, c);
+        }
+        const tocaFila = c.visible !== undefined || (!porSistema && medidas.some(k => c[k] !== undefined));
         if (tocaFila) {
           const actual = (await t.request().input('perfil', sql.Int, perfilId).input('producto', sql.VarChar(5), producto)
             .input('tejido', sql.Int, tejido).query(`select visible, ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO
               where perfil_id = @perfil and producto = @producto and tejido = @tejido`)).recordset[0];
           const v = c.visible !== undefined ? (c.visible === true || c.visible === 1) : (actual ? actual.visible === true : porDefecto);
           const m = {};
-          medidas.forEach(k => { m[k] = c[k] !== undefined ? medidaNull(c[k]) : (actual ? actual[k] : null); });
+          medidas.forEach(k => { m[k] = c[k] !== undefined && !porSistema ? medidaNull(c[k]) : (actual ? actual[k] : null); });
           if (m.ancho_min !== null && m.ancho_max !== null && m.ancho_min > m.ancho_max) throw validacion('El ancho mínimo no puede ser mayor que el máximo');
           if (m.alto_min !== null && m.alto_max !== null && m.alto_min > m.alto_max) throw validacion('El alto mínimo no puede ser mayor que el máximo');
           const r = t.request().input('perfil', sql.Int, perfilId).input('producto', sql.VarChar(5), producto)
@@ -764,9 +831,44 @@ async function admin_guardar_tejidos(req, res) {
         if (c.color !== undefined) await guardarTexto(t, perfilId, 'TEJIDO', 'COLOR', tejido, 'ES', c.color);
         if (c.color_pt !== undefined) await guardarTexto(t, perfilId, 'TEJIDO', 'COLOR', tejido, 'PT', c.color_pt);
       }
-      await auditar(t, usuarioDe(req), 'CFG_PERFIL_TEJIDO', perfilId + '/' + producto, 'CAMBIO', null, cambios);
+      await auditar(t, usuarioDe(req), 'CFG_PERFIL_TEJIDO', perfilId + '/' + producto, 'CAMBIO', null,
+        porSistema && sistema !== null ? { sistema, cambios } : cambios);
     });
     res.status(200).send({ message: 'OK' });
+  } catch (err) { responderError(res, err); }
+}
+
+/* POST /cfg/admin/perfil/:id/tejidos/ENR/copiar_medidas { sistema, origen_perfil, origen_sistema }
+   Enrollable (sqlAccionamientos/42): las medidas de este perfil en el sistema pasan a ser las de otro perfil y/o sistema,
+   para los tejidos que están en el sistema de destino (las que tenía se quitan) */
+async function admin_copiar_medidas(req, res) {
+  const perfilId = entero(req.params.id);
+  const b = req.body || {};
+  const sistema = entero(b.sistema);
+  const origenPerfil = entero(b.origen_perfil);
+  const origenSistema = entero(b.origen_sistema);
+  if (perfilId === null || sistema === null || origenPerfil === null || origenSistema === null) return error400(res, 'Faltan datos para copiar');
+  if (perfilId === origenPerfil && sistema === origenSistema) return error400(res, 'El origen es el mismo que el destino');
+  try {
+    const pool = await sql.connect();
+    let n = 0;
+    await enTransaccion(pool, async (t) => {
+      if (!await perfilPorId(t, perfilId) || !await perfilPorId(t, origenPerfil)) throw validacion('El perfil no existe');
+      if (!await sistemaActivo(t, sistema) || !await sistemaActivo(t, origenSistema)) throw validacion('Sistema no válido');
+      const r = await t.request().input('perfil', sql.Int, perfilId).input('sistema', sql.Int, sistema)
+        .input('origen_perfil', sql.Int, origenPerfil).input('origen_sistema', sql.Int, origenSistema).query(`
+          delete from dbo.CFG_PERFIL_TEJIDO_SISTEMA where perfil_id = @perfil and sistema_id = @sistema;
+          insert into dbo.CFG_PERFIL_TEJIDO_SISTEMA (perfil_id, tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max)
+            select @perfil, o.tejido, @sistema, o.ancho_min, o.ancho_max, o.alto_min, o.alto_max
+            from dbo.CFG_PERFIL_TEJIDO_SISTEMA o
+            join dbo.SOL_ACC_SISTEMA_TEJIDO st on st.tejido = o.tejido and st.sistema_id = @sistema
+            where o.perfil_id = @origen_perfil and o.sistema_id = @origen_sistema;
+          select @@rowcount as n;`);
+      n = r.recordset[0].n;
+      await auditar(t, usuarioDe(req), 'CFG_PERFIL_TEJIDO', perfilId + '/ENR', 'CAMBIO', null,
+        { copiar_medidas: { sistema, origen_perfil: origenPerfil, origen_sistema: origenSistema, tejidos: n } });
+    });
+    res.status(200).send({ message: 'OK', tejidos: n });
   } catch (err) { responderError(res, err); }
 }
 
@@ -811,6 +913,13 @@ async function admin_copiar_surtido(req, res) {
           select @perfil, catalogo, opcion_id, visible from dbo.CFG_PERFIL_OPCION where perfil_id = @origen;
         insert into dbo.CFG_PERFIL_TEJIDO (perfil_id, producto, tejido, visible, ancho_min, ancho_max, alto_min, alto_max)
           select @perfil, producto, tejido, visible, ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO where perfil_id = @origen;
+        /* sqlAccionamientos/42: medidas del enrollable por sistema */
+        if object_id('dbo.CFG_PERFIL_TEJIDO_SISTEMA') is not null
+        begin
+          delete from dbo.CFG_PERFIL_TEJIDO_SISTEMA where perfil_id = @perfil;
+          insert into dbo.CFG_PERFIL_TEJIDO_SISTEMA (perfil_id, tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max)
+            select @perfil, tejido, sistema_id, ancho_min, ancho_max, alto_min, alto_max from dbo.CFG_PERFIL_TEJIDO_SISTEMA where perfil_id = @origen;
+        end
         insert into dbo.CFG_TEXTO (perfil_id, ambito, catalogo, clave, idioma, texto)
           select @perfil, ambito, catalogo, clave, idioma, texto from dbo.CFG_TEXTO where perfil_id = @origen and ambito in ('OPCION', 'TEJIDO');`);
       await auditar(t, usuarioDe(req), 'CFG_PERFIL_OPCION', perfilId, 'CAMBIO', null, { copiado_de: o.codigo });
@@ -963,6 +1072,7 @@ module.exports = {
   admin_guardar_tejidos,
   admin_tejidos_todo,
   admin_copiar_surtido,
+  admin_copiar_medidas,
   admin_avisos,
   admin_codigos,
   admin_guardar_codigos,
