@@ -9,7 +9,8 @@
  *   SOLO PANELES  trae "NÚMERO DE PANELES" y el ancho de cada panel:  precio = tejido
  *
  *   Mecanismo : hoja MECANISMO PANEL, tabla "<vías> VIAS BLANCO", celda por el ancho total (escalón superior).
- *               Vías = nº de paneles, sea cual sea la recogida (también a ambos lados).
+ *               Vías = nº de paneles, sea cual sea la recogida (también a ambos lados), salvo a ambos lados con más
+ *               de 5 paneles: riel de la mitad de vías (6 → 3, 8 → 4, 10 → 5).
  *   Tejido    : hoja TEJIDO PANEL. Ancho de cada panel = ancho total / nº de paneles + 7 cm (COMPLETO) o el ancho
  *               que llega (SOLO PANELES). Celda (ancho del panel x alto), redondeada a céntimos, x nº de paneles.
  *               Tabla: reglas del panel de tarifas -> tejido del diccionario (+ ASIA) -> nombre de la referencia
@@ -21,6 +22,7 @@
 const HOJA_TEJIDO = 'TEJIDO PANEL';
 const HOJA_MECANISMO = 'MECANISMO PANEL';
 const PRODUCTO_PANEL = 2;       // "Aplica a: Paneles" en los incrementos
+const MAX_VIAS_AMBOS_LADOS = 5; // a ambos lados, por encima de esto se cobra el riel de paneles / 2 vías
 const SOLAPE_CM = 7;            // se suma al ancho de cada panel (ancho total / nº de paneles)
 const EPSILON = 1e-9;
 const TOLERANCIA_PANEL = 0.02;  // € por panel: diferencias de redondeo
@@ -172,9 +174,10 @@ function revisarPanel(linea, ref) {
 
   /* Mecanismo (solo panel completo) */
   if (completo) {
-    /* Vías = nº de paneles, también con recogida a ambos lados (pedido 335548: 4 paneles a ambos lados, tabla de 4 vías;
-       la mitad de las vías era una suposición mía a partir de una sola línea y no cuadra) */
-    const vias = paneles;
+    /* Vías = nº de paneles, también con recogida a ambos lados hasta 5 paneles (pedido 335548: 4 paneles a ambos lados,
+       tabla de 4 vías). Con más de 5 paneles a ambos lados se cobra el riel de la mitad de vías: 6 → 3, 8 → 4, 10 → 5 */
+    const ambosLados = /AMBOS/i.test(recogida || '');
+    const vias = ambosLados && paneles > MAX_VIAS_AMBOS_LADOS && paneles % 2 === 0 ? paneles / 2 : paneles;
     panel.vias = vias;
     panel.vias_texto = paneles + ' paneles → ' + vias + ' vías';
     if (colorRiel && colorRiel !== 'BLANCO') avisos.push('Riel ' + colorRiel + ': solo hay tablas de mecanismo en blanco, se usa la de blanco');
