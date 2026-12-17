@@ -31,13 +31,6 @@
                   <option *ngFor="let s of salidas" [value]="s.id">{{ s.nombre }}</option>
                </select>
             </div>
-            <div class="col-md-3 col-6 form-group">
-               <label>{{ "VISTA CAJON" | translate }}</label>
-               <select class="form-control form-control-sm" [(ngModel)]="vista" [ngModelOptions]="{ standalone: true }">
-                  <option value="">Seleccionar</option>
-                  <option *ngFor="let v of vistas" [value]="v.id">{{ v.nombre }}</option>
-               </select>
-            </div>
             <!-- Color del cajón (sqlCajonZip/13): un color del modelo o un RAL, como la perfilería del Solar Mini -->
             <div class="col-md-3 col-6 form-group" *ngIf="hayColorCajon">
                <label>Color del cajón</label>

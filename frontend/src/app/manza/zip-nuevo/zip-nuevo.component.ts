@@ -14,7 +14,7 @@ import { Cara, OpcionColor, opcionesColor, valorColor, leerValorColor, textoColo
  * hoy solo el cliente 4). El Cajón ZIP de siempre (subtipo del enrollable) no cambia.
  *
  * Cascada (la raíz es el modelo de cajón):
- *   modelo de cajón → soporte, posición de salida, color del cajón (los del modelo) y vista (exterior/interior)
+ *   modelo de cajón → soporte, posición de salida, color del cajón (los del modelo) (la vista exterior/interior ya no se pide: sqlCajonZip/15)
  *   tejido (los del maestro marcados para el Cajón ZIP; el criterio lo elige el configurador según el ancho)
  *   motor (siempre): tipo (los del modelo) → modelo → mando (los del modelo de motor) y posición del mando
  *   guía (las del modelo) → su color y su contrapeso → el color del contrapeso
@@ -64,6 +64,7 @@ export class ZipNuevoComponent implements OnChanges {
    soporte = '';
    salida = '';
    colorCajon = '';
+   /* sqlCajonZip/15: ya no se pide; solo se conserva la de una línea antigua que se edita */
    vista = '';
    tipoMotor = '';
    modeloMotor = '';
@@ -194,7 +195,6 @@ export class ZipNuevoComponent implements OnChanges {
    get soportes(): any[] { return this.modeloSel ? this.de(this.opc.soportes, this.modeloSel.soportes) : []; }
    get salidas(): any[] { return this.modeloSel ? this.de(this.opc.salidas, this.modeloSel.salidas) : []; }
    get coloresCajon(): any[] { return this.modeloSel ? this.de(this.opc.colores, this.modeloSel.colores) : []; }
-   get vistas(): any[] { return this.opc ? this.opc.vistas : []; }
 
    get tiposMotor(): any[] { return this.modeloSel ? this.de(this.opc.tiposMotor, this.modeloSel.tiposMotor) : []; }
    get tipoMotorSel(): any { return this.porId(this.tiposMotor, this.tipoMotor); }
@@ -369,7 +369,6 @@ export class ZipNuevoComponent implements OnChanges {
       if (this.salidas.length > 0 && !this.salida) { return 'Seleccione la posición de salida'; }
       if (this.modoCajon === 'color' && this.coloresCajon.length > 0 && !this.colorCajon) { return 'Seleccione el color del cajón'; }
       if (this.modoCajon === 'ral' && !this.lacado) { return 'Seleccione el color RAL del cajón'; }
-      if (!this.vista) { return 'Seleccione la vista del cajón'; }
       if (!this.tipoTejido || !this.nombreTejido || !this.colorTejido) { return 'Seleccione el tejido y su color'; }
       if (this.faltaCara) { return 'Seleccione la cara del tejido (V o R)'; }
       if (this.impresion && !this.impresionTexto.trim()) { return 'Indique el texto de la impresión digital'; }
@@ -480,7 +479,7 @@ export class ZipNuevoComponent implements OnChanges {
          soporte: nombre(this.soportes, this.soporte),
          salida: nombre(this.salidas, this.salida),
          colorCajon: ral ? { nombre: 'RAL ' + ral.nombre, ral: '', hex: ral.hex || '' } : color(this.coloresCajon, this.colorCajon),
-         vista: nombre(this.vistas, this.vista),
+         vista: this.vista === 'INTERIOR' ? 'Visto desde el interior' : this.vista === 'EXTERIOR' ? 'Visto desde el exterior' : '',
          tipoMotor: nombre(this.tiposMotor, this.tipoMotor),
          motor: nombre(this.modelosMotor, this.modeloMotor),
          mando: nombre(this.mandos, this.mando),
@@ -499,7 +498,7 @@ export class ZipNuevoComponent implements OnChanges {
          soporte: id(this.soporte),
          posicion_salida: id(this.salida),
          color_cajon: this.modoCajon === 'color' ? id(this.colorCajon) : null,
-         vista: this.vista,
+         vista: this.vista || null,
          tejido: fila ? fila.id : null,
          /* sqlTejidos/06 */
          tejido_cara: fila && this.caraTejido ? this.caraTejido : null,

@@ -119,3 +119,50 @@
 .b2b-json-linea {
   max-height: 180px;
 }
+
+/* Ficha a pantalla completa: la cabecera queda arriba y las líneas bajan en su caja (b2b-lineas-caja) */
+.b2b-fija {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #c8ced3;
+}
+.b2b-lineas-caja {
+  overflow: auto;
+  border: 1px solid #e4e7ea;
+}
+.b2b-tabla-lineas {
+  margin-bottom: 0;
+}
+.b2b-tabla-lineas thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f0f3f5;
+}
+.b2b-navegacion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.b2b-barra-lineas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.b2b-barra-lineas .btn-link {
+  font-size: 12px;
+}
+/* Primer aviso de la línea en la propia fila (todos en el título y en el desglose) */
+.b2b-aviso-celda {
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b2b-aviso-texto {
+  margin-left: 4px;
+  color: #c0392b;
+}
