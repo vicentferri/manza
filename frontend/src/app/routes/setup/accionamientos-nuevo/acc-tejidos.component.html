@@ -87,15 +87,15 @@
                         <td colspan="2"></td>
                         <ng-container *ngIf="conMedidas">
                             <td class="text-nowrap" (click)="$event.stopPropagation()">
-                                <input #gamin class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
+                                <input #gamin class="form-control form-control-sm acc-input-medida" placeholder="serie"
                                     (keyup.enter)="medidaGrupo(g, 'ancho_min', gamin)" title="Intro: se aplica a todos los colores disponibles" />
-                                <input #gamax class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
+                                <input #gamax class="form-control form-control-sm acc-input-medida" placeholder="serie"
                                     (keyup.enter)="medidaGrupo(g, 'ancho_max', gamax)" title="Intro: se aplica a todos los colores disponibles" />
                             </td>
                             <td class="text-nowrap" (click)="$event.stopPropagation()">
-                                <input #galmin class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
+                                <input #galmin class="form-control form-control-sm acc-input-medida" placeholder="serie"
                                     (keyup.enter)="medidaGrupo(g, 'alto_min', galmin)" title="Intro: se aplica a todos los colores disponibles" />
-                                <input #galmax class="form-control form-control-sm acc-input-medida" placeholder="toda la serie"
+                                <input #galmax class="form-control form-control-sm acc-input-medida" placeholder="serie"
                                     (keyup.enter)="medidaGrupo(g, 'alto_max', galmax)" title="Intro: se aplica a todos los colores disponibles" />
                             </td>
                         </ng-container>
