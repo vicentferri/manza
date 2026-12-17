@@ -236,6 +236,41 @@ function errorMedidas(l) {
   return '';
 }
 
+/* { ancho_min, ancho_max, alto_min, alto_max } con números (null = sin límite), o null si no hay ninguno */
+function limitesMedida(f) {
+  const l = {};
+  ['ancho_min', 'ancho_max', 'alto_min', 'alto_max'].forEach(k => { l[k] = f && f[k] !== null && f[k] !== undefined ? Number(f[k]) : null; });
+  return Object.values(l).some(v => v !== null) ? l : null;
+}
+
+const cm = (v) => String(Number(v)).replace('.', ',');
+
+/* sqlAccionamientos/41: medidas mínimas y máximas del enrollable por sistema + tejido (las generales, de fabricación;
+   el perfil del cliente puede estrecharlas aparte, cfg_surtido.validarLinea). '' si la línea cabe o no hay límites.
+   Sin el script (columnas que no existen), sin límites */
+async function errorLimitesSistemaTejido(pool, l) {
+  const n = (l && l.nacc) || {};
+  const sistema = entero(n.sistema);
+  const tejido = entero(n.tejido);
+  if (sistema === null || tejido === null) return '';
+  const r = await pool.request().input('sistema', sql.Int, sistema).input('tejido', sql.Int, tejido)
+    .query(`select s.nombre, st.ancho_min, st.ancho_max, st.alto_min, st.alto_max
+            from dbo.SOL_ACC_SISTEMA_TEJIDO st join dbo.SOL_ACC_SISTEMA s on s.id = st.sistema_id
+            where st.sistema_id = @sistema and st.tejido = @tejido`)
+    .catch(() => ({ recordset: [] }));
+  const f = r.recordset[0];
+  const lim = limitesMedida(f);
+  if (!lim) return '';
+  const ancho = decimal(l.ancho);
+  const alto = decimal(l.alto);
+  const con = `Con el sistema ${f.nombre} y este tejido`;
+  if (ancho !== null && lim.ancho_min !== null && ancho < lim.ancho_min) return `${con} el ancho mínimo es ${cm(lim.ancho_min)} cm`;
+  if (ancho !== null && lim.ancho_max !== null && ancho > lim.ancho_max) return `${con} el ancho máximo es ${cm(lim.ancho_max)} cm`;
+  if (alto !== null && lim.alto_min !== null && alto < lim.alto_min) return `${con} el alto mínimo es ${cm(lim.alto_min)} cm`;
+  if (alto !== null && lim.alto_max !== null && alto > lim.alto_max) return `${con} el alto máximo es ${cm(lim.alto_max)} cm`;
+  return '';
+}
+
 function texto(value, max) {
   if (value === null || value === undefined) return null;
   const t = String(value).trim().substring(0, max);
@@ -331,9 +366,13 @@ async function opciones(req, res) {
 
     /* Tejidos del maestro disponibles en algún sistema (Productos -> Tejidos, script 36): una fila por
        tejido + color + criterio, con los sistemas que lo ofrecen. El configurador enseña los del sistema
-       elegido y elige el criterio según el ancho de la cortina */
+       elegido y elige el criterio según el ancho de la cortina.
+       sqlAccionamientos/41: cada tejido lleva los mínimos y máximos de cada sistema (limites_sistema: { sistema_id: {...} });
+       sin el script, sin límites */
+    const conMedidas = (await q(`select col_length('dbo.SOL_ACC_SISTEMA_TEJIDO', 'ancho_min') as c`))[0].c !== null;
     const tejidosFilas = await q(`
-      select m.idrow as id, m.nombre, m.color, m.criterio, m.grupo, m.impresion_digital, t.descripcion as tipo, st.sistema_id
+      select m.idrow as id, m.nombre, m.color, m.criterio, m.grupo, m.impresion_digital, t.descripcion as tipo, st.sistema_id,
+             ${conMedidas ? 'st.ancho_min, st.ancho_max, st.alto_min, st.alto_max' : 'null as ancho_min, null as ancho_max, null as alto_min, null as alto_max'}
       from dbo.SOL_ACC_SISTEMA_TEJIDO st
       join dbo.SOL_ACC_SISTEMA s on s.id = st.sistema_id and s.activo = 1
       join dbo.SOL_TEJIDOS_MAESTRO m on m.idrow = st.tejido and m.activo = 1
@@ -341,9 +380,11 @@ async function opciones(req, res) {
       order by t.descripcion, m.nombre, m.color, m.criterio`);
     const tejidos = [];
     const tejidoPorId = {};
-    s.filtrarTejidos('ENR', tejidosFilas).forEach(({ sistema_id, ...t }) => {
-      if (!tejidoPorId[t.id]) { tejidoPorId[t.id] = Object.assign(t, { sistemas: [] }); tejidos.push(tejidoPorId[t.id]); }
+    s.filtrarTejidos('ENR', tejidosFilas).forEach(({ sistema_id, ancho_min, ancho_max, alto_min, alto_max, ...t }) => {
+      if (!tejidoPorId[t.id]) { tejidoPorId[t.id] = Object.assign(t, { sistemas: [], limites_sistema: {} }); tejidos.push(tejidoPorId[t.id]); }
       tejidoPorId[t.id].sistemas.push(sistema_id);
+      const lim = limitesMedida({ ancho_min, ancho_max, alto_min, alto_max });
+      if (lim) tejidoPorId[t.id].limites_sistema[sistema_id] = lim;
     });
 
     /* sqlLeroy/09-14: Smart Home (con los tipos de motor que lo admiten), rejilla del cliente y códigos 48 del cliente.
@@ -650,6 +691,9 @@ async function precio(req, res) {
     /* Fase 2: lo que el perfil del cliente no ve, o medidas fuera de los límites del tejido */
     const errorPerfil = (await surtido.surtidoDeCliente(pool, cliente)).validarLinea('ENR', l);
     if (errorPerfil) return res.status(400).send({ message: errorPerfil });
+    /* sqlAccionamientos/41: medidas del sistema + tejido */
+    const errorSisTej = await errorLimitesSistemaTejido(pool, l);
+    if (errorSisTej) return res.status(400).send({ message: errorSisTej });
     const p = await precioLinea(pool, cliente, l);
     if (p.codigo !== 0) return res.status(400).send({ message: p.mensaje, codigo: p.codigo, aviso: p.aviso });
     res.status(200).send(p);
@@ -2311,6 +2355,9 @@ async function alta(doc, req, res) {
       const producto = esHcNuevo(l) ? 'HC' : esMiniNuevo(l) ? 'MINI' : esZipNuevo(l) ? 'ZIP' : esVerNuevo(l) ? 'VER' : esPjNuevo(l) ? 'PJ' : 'ENR';
       const errorPerfil = s.validarLinea(producto, l);
       if (errorPerfil) return res.status(400).send({ message: `Línea ${i + 1}: ${errorPerfil}` });
+      /* sqlAccionamientos/41: medidas del sistema + tejido del enrollable */
+      const errorSisTej = esEnrollableNuevo(l) ? await errorLimitesSistemaTejido(pool, l) : '';
+      if (errorSisTej) return res.status(400).send({ message: `Línea ${i + 1}: ${errorSisTej}` });
     }
 
     /* Precio de cada línea, fuera de la transacción */

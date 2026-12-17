@@ -178,7 +178,8 @@
             <small *ngIf="faltaCara" class="enx-error">Elija la cara del tejido (V o R)</small>
             <small *ngIf="tejidoFila && !conRejilla" class="enx-nota">Rollo de {{ tejidoFila.criterio }} cm<span *ngIf="tejidoFila.grupo"> · grupo {{ tejidoFila.grupo }}</span></small>
             <small *ngIf="colorTejido && ancho > 0 && !tejidoFila && anchoMaximo" class="enx-error">Supera el ancho máximo ({{ anchoMaximo }} cm)</small>
-            <app-cfg-tejido-perfil [fila]="filaPerfil"></app-cfg-tejido-perfil>
+            <app-cfg-tejido-perfil [fila]="filaPerfil" [limites]="limitesMedida"></app-cfg-tejido-perfil>
+            <small *ngIf="errorLimites" class="enx-error d-block">{{ errorLimites }}</small>
             <app-tejido-imagen *ngIf="fotoTejido" [cliente]="Cliente" [tejido]="fotoTejido.tejido" [color]="fotoTejido.color" [cara]="caraFoto"></app-tejido-imagen>
          </div>
          <div class="col-md-3 col-6 form-group">
