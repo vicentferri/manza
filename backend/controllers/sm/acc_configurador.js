@@ -860,7 +860,7 @@ async function mini_precio(req, res) {
    Producto propio (tipo 6), con sus listas (Productos → Cajón ZIP), su interruptor (SOL_ACC_ZIP_CLIENTE) y su
    tarifa (la del modelo de cajón en el generador). La raíz es el modelo de cajón. Una línea de Cajón ZIP:
    { TipoCortina: 6, ancho, alto, cantidad, codeCentro, tipo_tarifa ('T1' o 'T2'),
-     nzip: { modelo_cajon, soporte, posicion_salida, color_cajon, vista ('EXTERIOR' o 'INTERIOR'),
+     nzip: { modelo_cajon, soporte, posicion_salida, color_cajon, vista (opcional desde sqlCajonZip/15: 'EXTERIOR', 'INTERIOR' o nada),
              tejido (SOL_TEJIDOS_MAESTRO.idrow), tejido_cara (V / R, sqlTejidos/06), tipo_motor, modelo_motor, mando, posicion (1 Derecha, 2 Izquierda),
              guia, color_guia, contrapeso, color_contrapeso, lacado },
      estancia_id, estancia_obs } */
@@ -885,7 +885,6 @@ const ERRORES_ZIP = {
   '-40': 'El contrapeso no es de esa guía',
   '-41': 'El color del contrapeso no es de ese contrapeso',
   '-42': 'Lacado no válido',
-  '-43': 'Vista del cajón no válida (exterior o interior)',
   '-44': 'Posición del mando no válida',
   '-45': 'Faltan las medidas o la cantidad',
   '-46': 'La impresión digital necesita un tejido que la admita',
@@ -1013,7 +1012,6 @@ async function zip_opciones(req, res) {
       /* sqlTejidos/04: el cajón ZIP ofrece la cara de los tejidos reversibles (tejidos[].reverso) */
       cara_tejido: cara.activa,
       posiciones,
-      vistas: [{ id: 'EXTERIOR', nombre: 'Visto desde el exterior' }, { id: 'INTERIOR', nombre: 'Visto desde el interior' }],
       /* sqlLeroy/38-41: el cliente valora con su rejilla (sin elegir T1/T2) */
       rejilla: rejillaFilas.length > 0
     });
@@ -1155,7 +1153,8 @@ async function altaLineaZip(transaction, doc, idDocumento, l, p) {
     .input('soporte', sql.Int, entero(n.soporte))
     .input('posicion_salida', sql.Int, entero(n.posicion_salida))
     .input('color_cajon', sql.Int, entero(n.color_cajon))
-    .input('vista', sql.VarChar(10), String(n.vista || '').toUpperCase().substring(0, 10))
+    /* sqlCajonZip/15: la vista ya no se pide (null); las líneas antiguas que la traen la conservan */
+    .input('vista', sql.VarChar(10), n.vista ? String(n.vista).toUpperCase().substring(0, 10) : null)
     .input('tejido', sql.Int, entero(n.tejido))
     .input('tipo_motor', sql.Int, entero(n.tipo_motor))
     .input('modelo_motor', sql.Int, entero(n.modelo_motor))
