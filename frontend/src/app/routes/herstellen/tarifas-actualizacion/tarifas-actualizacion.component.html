@@ -374,7 +374,7 @@
             <tbody>
               <tr *ngFor="let h of historial" class="fila-click" [class.table-active]="detalleAct === h" (click)="verActualizacion(h)">
                 <td>{{ h.fecha | date:'dd/MM/yyyy HH:mm' }}</td>
-                <td><b>{{ h.nombre }}</b> <small *ngIf="h.tipo === 'ARTICULOS'" class="text-muted">(cambio de artículos)</small></td>
+                <td><b>{{ h.nombre }}</b> <small *ngIf="h.tipo === 'ARTICULOS'" class="text-muted ml-1">(cambio de artículos)</small></td>
                 <td>{{ h.usuario }}</td>
                 <td [class.text-danger]="h.estado === 'ERROR' || h.estado === 'EXCLUIDA'">{{ resultado(h) }}</td>
                 <td>{{ h.motivo }}</td>
