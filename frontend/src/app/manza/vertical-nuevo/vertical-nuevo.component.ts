@@ -190,6 +190,21 @@ export class VerticalNuevoComponent implements OnChanges {
    get soportes(): any[] { return this.tipoSel && this.conMecanismo ? this.tipoSel.soportes : []; }
    get recogidas(): any[] { return this.tipoSel && this.conMecanismo ? this.tipoSel.recogidas : []; }
 
+   /* sqlAccionamientos/43: ancho mínimo del accionamiento elegido (solo el Motor lo tiene, en Productos), o null.
+      El servidor lo vuelve a comprobar */
+   get anchoMinMotor(): number {
+      const a = this.porId(this.accionamientos, this.accionamiento);
+      return a && a.ancho_min !== null && a.ancho_min !== undefined ? Number(a.ancho_min) : null;
+   }
+
+   get errorMotor(): string {
+      const min = this.anchoMinMotor;
+      return min !== null && Number(this.ancho) > 0 && Number(this.ancho) < min
+         ? 'Con este motor el ancho mínimo es ' + this.textoCm(min) + ' cm' : '';
+   }
+
+   textoCm(v: number): string { return String(v).replace('.', ','); }
+
    /* Después de cada cambio: se quita lo que ya no vale y se elige solo lo que tiene una única opción */
    ajustar(): void {
       if (!this.opc) { return; }
@@ -351,6 +366,7 @@ export class VerticalNuevoComponent implements OnChanges {
       });
       if (errorMedida) { return errorMedida; }
       if (!(this.cantidad > 0) || !Number.isInteger(Number(this.cantidad))) { return 'Indique ' + this.etiquetaCantidad.toLowerCase() + ' (número entero)'; }
+      if (this.errorMotor) { return this.errorMotor; }
       return '';
    }
 

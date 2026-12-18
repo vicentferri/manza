@@ -134,6 +134,20 @@ export class ZipNuevoComponent implements OnChanges {
    /* Foto del color (parámetro imagenes_tejido del perfil): los ids de su configurador de siempre */
    get fotoTejido(): any { const f = this.filaPerfil; return f && f.antiguo ? f.antiguo : null; }
 
+   /* sqlAccionamientos/43: ancho mínimo del modelo de motor elegido (general, en Productos), o null. El servidor lo vuelve a comprobar */
+   get anchoMinMotor(): number {
+      const m = this.modeloMotorSel;
+      return m && m.ancho_min !== null && m.ancho_min !== undefined ? Number(m.ancho_min) : null;
+   }
+
+   get errorMotor(): string {
+      const min = this.anchoMinMotor;
+      return min !== null && Number(this.ancho) > 0 && Number(this.ancho) < min
+         ? 'Con este motor el ancho mínimo es ' + this.textoCm(min) + ' cm' : '';
+   }
+
+   textoCm(v: number): string { return String(v).replace('.', ','); }
+
    /* Con rejilla, medidas fuera del rango del tejido en su perfil: el mismo aviso que su pantalla de siempre */
    get avisoMedidas(): string {
       const f = this.filaPerfil;
@@ -388,6 +402,7 @@ export class ZipNuevoComponent implements OnChanges {
       if (!this.anchoMaximo) { return 'Este tejido no tiene criterio (ancho del rollo): complételo en el Maestro de tejidos'; }
       if (!this.tejidoFila) { return 'El ancho (' + this.ancho + ' cm) supera el máximo de este tejido (' + this.anchoMaximo + ' cm)'; }
       if (this.avisoMedidas) { return this.avisoMedidas; }
+      if (this.errorMotor) { return this.errorMotor; }
       return '';
    }
 

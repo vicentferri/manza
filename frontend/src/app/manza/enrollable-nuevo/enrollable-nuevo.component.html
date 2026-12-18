@@ -103,6 +103,9 @@
                   <option value="">Seleccionar</option>
                   <option *ngFor="let m of modelos" [value]="m.id">{{ m.nombre }}</option>
                </select>
+               <!-- sqlAccionamientos/43: ancho mínimo del motor -->
+               <small *ngIf="anchoMinMotor !== null" class="enx-nota d-block">Ancho mínimo con este motor: {{ textoCm(anchoMinMotor) }} cm</small>
+               <small *ngIf="errorMotor" class="enx-error d-block">{{ errorMotor }}</small>
             </div>
             <div class="col-md-2 col-6 form-group" *ngIf="sel.modelo_motor && mandos.length > 0">
                <label>Mando<span class="enx-nota" *ngIf="codigoMando"> ({{ codigoMando }})</span></label>

@@ -236,6 +236,24 @@ function errorMedidas(l) {
   return '';
 }
 
+/* sqlAccionamientos/43: ancho mínimo del motor elegido (general, no depende del perfil). Enrollable y Cajón ZIP: el del modelo
+   de motor; Vertical: el del accionamiento (solo el MOTOR lo tiene). Sin la columna o sin mínimo, nada */
+const ANCHO_MIN_MOTOR = {
+  ENR: { tabla: 'SOL_ACC_MODELO_MOTOR', id: (l) => (l.nacc || {}).modelo_motor },
+  ZIP: { tabla: 'SOL_ACC_ZIP_MODELO_MOTOR', id: (l) => (l.nzip || {}).modelo_motor },
+  VER: { tabla: 'SOL_ACC_VER_ACCIONAMIENTO', id: (l) => (l.nver || {}).accionamiento }
+};
+async function errorAnchoMotor(pool, producto, l) {
+  const c = ANCHO_MIN_MOTOR[producto];
+  const id = c ? entero(c.id(l)) : null;
+  const ancho = decimal(l.ancho);
+  if (id === null || ancho === null || !await tieneColumna(pool, c.tabla, 'ancho_min')) return '';
+  const r = await pool.request().input('id', sql.Int, id).query(`select ancho_min from dbo.${c.tabla} where id = @id`);
+  const min = r.recordset.length ? r.recordset[0].ancho_min : null;
+  if (min === null || min === undefined || ancho >= Number(min)) return '';
+  return `Con este motor el ancho mínimo es ${String(Number(min)).replace('.', ',')} cm`;
+}
+
 function texto(value, max) {
   if (value === null || value === undefined) return null;
   const t = String(value).trim().substring(0, max);
@@ -290,6 +308,8 @@ async function opciones(req, res) {
     const q = async (consulta) => (await pool.request().query(consulta)).recordset;
     const lista = (tabla, extra = '') =>
       q(`select id, codigo, nombre${extra} from dbo.${tabla} where activo = 1 order by orden, nombre`);
+    /* sqlAccionamientos/43: ancho mínimo de cada modelo de motor (sin el script, sin mínimo) */
+    const anchoMin = await tieneColumna(pool, 'SOL_ACC_MODELO_MOTOR', 'ancho_min') ? 'ancho_min' : 'null as ancho_min';
 
     const [accionamientos, sistemas, tiposCadena, alturas, colores,
            tiposMotor, modelos, mandos, cargadores, baterias,
@@ -302,7 +322,7 @@ async function opciones(req, res) {
       q(`select id, codigo, valor, nombre from dbo.SOL_ACC_ALTURA where activo = 1 order by orden, valor`).then(conPerfil(s, 'alturas')),
       lista('SOL_ACC_COLOR_CADENA', ', hex').then(conPerfil(s, 'colores_cadena')),
       q(`select id, accionamiento_id, codigo, nombre from dbo.SOL_ACC_TIPO_MOTOR where activo = 1 order by orden, nombre`).then(conPerfil(s, 'tipos_motor')),
-      q(`select id, tipo_motor_id, codigo, nombre from dbo.SOL_ACC_MODELO_MOTOR where activo = 1 order by orden, nombre`).then(conPerfil(s, 'modelos_motor')),
+      q(`select id, tipo_motor_id, codigo, nombre, ${anchoMin} from dbo.SOL_ACC_MODELO_MOTOR where activo = 1 order by orden, nombre`).then(conPerfil(s, 'modelos_motor')),
       lista('SOL_ACC_MANDO').then(conPerfil(s, 'mandos')),
       lista('SOL_ACC_CARGADOR').then(conPerfil(s, 'cargadores')),
       lista('SOL_ACC_BATERIA').then(conPerfil(s, 'baterias')),
@@ -425,7 +445,7 @@ async function opciones(req, res) {
          (un tipo aparece en un sistema si alguno de sus modelos está asignado a él) */
       tiposMotor: tiposMotor.map(t => {
         const mods = modelos.filter(m => m.tipo_motor_id === t.id).map(m => ({
-          id: m.id, codigo: m.codigo, nombre: m.nombre,
+          id: m.id, codigo: m.codigo, nombre: m.nombre, ancho_min: m.ancho_min === null ? null : Number(m.ancho_min),
           sistemas: filtrar(sisPorModelo[m.id], sisActivos),
           mandos: filtrar(manPorModelo[m.id], manActivos),
           cargadores: filtrar(carPorModelo[m.id], carActivos),
@@ -653,6 +673,9 @@ async function precio(req, res) {
     /* Fase 2: lo que el perfil del cliente no ve, o medidas fuera de los límites del tejido */
     const errorPerfil = (await surtido.surtidoDeCliente(pool, cliente)).validarLinea('ENR', l);
     if (errorPerfil) return res.status(400).send({ message: errorPerfil });
+    /* sqlAccionamientos/43: ancho mínimo del motor */
+    const errorMotor = await errorAnchoMotor(pool, 'ENR', l);
+    if (errorMotor) return res.status(400).send({ message: errorMotor });
     const p = await precioLinea(pool, cliente, l);
     if (p.codigo !== 0) return res.status(400).send({ message: p.mensaje, codigo: p.codigo, aviso: p.aviso });
     res.status(200).send(p);
@@ -931,6 +954,8 @@ async function zip_opciones(req, res) {
     const s = await surtido.surtidoDeCliente(pool, cliente, surtido.idiomaDe(req));
     const q = async (consulta) => (await pool.request().query(consulta)).recordset;
     const lista = (tabla, extra = '') => q(`select id, codigo, nombre${extra} from dbo.${tabla} where activo = 1 order by orden, nombre`);
+    /* sqlAccionamientos/43: ancho mínimo de cada modelo de motor (sin el script, sin mínimo) */
+    const anchoMinZip = await tieneColumna(pool, 'SOL_ACC_ZIP_MODELO_MOTOR', 'ancho_min') ? 'ancho_min' : 'null as ancho_min';
     const [modelosCajon, soportes, salidas, colores, tiposMotor, modelosMotor, mandos, guias, contrapesos, lacados,
            mcSop, mcSal, mcCol, mcTm, mcGuia, mmMan, gCon, gCol, cCol, tejidos, posiciones] = await Promise.all([
       lista('SOL_ACC_ZIP_MODELO_CAJON').then(conPerfil(s, 'zip_modelos_cajon')),
@@ -938,7 +963,7 @@ async function zip_opciones(req, res) {
       lista('SOL_ACC_ZIP_POSICION_SALIDA').then(conPerfil(s, 'zip_posiciones_salida')),
       lista('SOL_ACC_ZIP_COLOR', ', ral, hex').then(conPerfil(s, 'zip_colores')),
       lista('SOL_ACC_ZIP_TIPO_MOTOR').then(conPerfil(s, 'zip_tipos_motor')),
-      lista('SOL_ACC_ZIP_MODELO_MOTOR', ', tipo_motor_id').then(conPerfil(s, 'zip_modelos_motor')),
+      lista('SOL_ACC_ZIP_MODELO_MOTOR', `, tipo_motor_id, ${anchoMinZip}`).then(conPerfil(s, 'zip_modelos_motor')),
       lista('SOL_ACC_ZIP_MANDO').then(conPerfil(s, 'zip_mandos')),
       lista('SOL_ACC_ZIP_GUIA').then(conPerfil(s, 'zip_guias')),
       lista('SOL_ACC_ZIP_CONTRAPESO').then(conPerfil(s, 'zip_contrapesos')),
@@ -1005,7 +1030,8 @@ async function zip_opciones(req, res) {
       /* cada tipo de motor con sus modelos, y cada modelo con sus mandos */
       tiposMotor: tiposMotor.map(t => Object.assign(t, {
         modelos: modelosMotor.filter(m => m.tipo_motor_id === t.id)
-          .map(m => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, mandos: filtrar(manPorMotor[m.id], manA) }))
+          .map(m => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, ancho_min: m.ancho_min === null ? null : Number(m.ancho_min),
+                       mandos: filtrar(manPorMotor[m.id], manA) }))
       })),
       mandos,
       guias: guias.map(g => Object.assign(g, { contrapesos: filtrar(conPorGuia[g.id], conA), colores: filtrar(colPorGuia[g.id], colA) })),
@@ -1134,6 +1160,9 @@ async function zip_precio(req, res) {
     /* Fase 2: lo que el perfil del cliente no ve, o medidas fuera de los límites del tejido */
     const errorPerfil = (await surtido.surtidoDeCliente(pool, cliente)).validarLinea('ZIP', l);
     if (errorPerfil) return res.status(400).send({ message: errorPerfil });
+    /* sqlAccionamientos/43: ancho mínimo del motor */
+    const errorMotor = await errorAnchoMotor(pool, 'ZIP', l);
+    if (errorMotor) return res.status(400).send({ message: errorMotor });
     const p = await precioLineaZip(pool, cliente, l);
     if (p.codigo !== 0) return res.status(400).send({ message: p.mensaje, codigo: p.codigo, aviso: p.aviso });
     res.status(200).send(p);
@@ -1270,6 +1299,8 @@ async function ver_opciones(req, res) {
     const q = async (consulta) => (await pool.request().query(consulta)).recordset;
     const porTipo = (tabla, extra = '') =>
       q(`select id, tipo_id, codigo, nombre${extra} from dbo.${tabla} where activo = 1 order by orden, ${extra ? 'valor' : 'nombre'}`);
+    /* sqlAccionamientos/43: ancho mínimo del accionamiento MOTOR de cada tipo (sin el script, sin mínimo) */
+    const anchoMinVer = await tieneColumna(pool, 'SOL_ACC_VER_ACCIONAMIENTO', 'ancho_min') ? 'cast(ancho_min as float)' : 'null';
     const [tipos, modalidades, tipoMod, lamas, posiciones, rieles, accionamientos, soportes, recogidas, tipoTej, tejidos] = await Promise.all([
       q('select id, codigo, nombre from dbo.SOL_ACC_VER_TIPO where activo = 1 order by orden, nombre').then(conPerfil(s, 'ver_tipos')),
       q('select id, codigo, nombre from dbo.SOL_ACC_VER_MODALIDAD where activo = 1 order by orden, nombre').then(conPerfil(s, 'ver_modalidades')),
@@ -1280,7 +1311,8 @@ async function ver_opciones(req, res) {
       porTipo('SOL_ACC_VER_POSICION_MECANISMO').then(conPerfil(s, 'ver_posiciones_mecanismo')),
       /* con hex (sqlColoresMuestra/01); porTipo con extra ordena por valor, que el riel no tiene */
       q('select id, tipo_id, codigo, nombre, hex from dbo.SOL_ACC_VER_COLOR_RIEL where activo = 1 order by orden, nombre').then(conPerfil(s, 'ver_colores_riel')),
-      porTipo('SOL_ACC_VER_ACCIONAMIENTO').then(conPerfil(s, 'ver_accionamientos')),
+      q(`select id, tipo_id, codigo, nombre, ${anchoMinVer} as ancho_min from dbo.SOL_ACC_VER_ACCIONAMIENTO
+         where activo = 1 order by orden, nombre`).then(conPerfil(s, 'ver_accionamientos')),
       porTipo('SOL_ACC_VER_SOPORTE').then(conPerfil(s, 'ver_soportes')),
       porTipo('SOL_ACC_VER_RECOGIDA').then(conPerfil(s, 'ver_recogidas')),
       q('select vt.tipo_id, vt.tejido from dbo.SOL_ACC_VER_TIPO_TEJIDO vt join dbo.SOL_TEJIDOS_MAESTRO m on m.idrow = vt.tejido and m.activo = 1'),
@@ -1470,6 +1502,9 @@ async function ver_precio(req, res) {
     /* Fase 2: lo que el perfil del cliente no ve, o medidas fuera de los límites del tejido */
     const errorPerfil = (await surtido.surtidoDeCliente(pool, cliente)).validarLinea('VER', l);
     if (errorPerfil) return res.status(400).send({ message: errorPerfil });
+    /* sqlAccionamientos/43: ancho mínimo del motor */
+    const errorMotor = await errorAnchoMotor(pool, 'VER', l);
+    if (errorMotor) return res.status(400).send({ message: errorMotor });
     const p = await precioLineaVer(pool, cliente, l);
     if (p.codigo !== 0) return res.status(400).send({ message: p.mensaje, codigo: p.codigo, aviso: p.aviso });
     res.status(200).send(p);
@@ -2314,6 +2349,9 @@ async function alta(doc, req, res) {
       const producto = esHcNuevo(l) ? 'HC' : esMiniNuevo(l) ? 'MINI' : esZipNuevo(l) ? 'ZIP' : esVerNuevo(l) ? 'VER' : esPjNuevo(l) ? 'PJ' : 'ENR';
       const errorPerfil = s.validarLinea(producto, l);
       if (errorPerfil) return res.status(400).send({ message: `Línea ${i + 1}: ${errorPerfil}` });
+      /* sqlAccionamientos/43: ancho mínimo del motor (enrollable, Cajón ZIP y Vertical) */
+      const errorMotor = await errorAnchoMotor(pool, producto, l);
+      if (errorMotor) return res.status(400).send({ message: `Línea ${i + 1}: ${errorMotor}` });
     }
 
     /* Precio de cada línea, fuera de la transacción */

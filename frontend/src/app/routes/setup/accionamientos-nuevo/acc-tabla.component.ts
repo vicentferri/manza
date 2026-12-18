@@ -31,7 +31,10 @@ export class AccTablaComponent implements OnDestroy, OnChanges {
     /* Campos propios del catálogo, opcionales (el color del ZIP: [{ campo: 'ral', ... }, { campo: 'hex', color: true }]).
        Se editan en el formulario y se enseñan bajo el nombre; con color: true, además una muestra del color */
     /* numero: campo entero (el diámetro del motor), con unidad opcional junto al valor */
-    @Input() extras: { campo: string, label: string, max: number, placeholder?: string, color?: boolean, numero?: boolean, unidad?: string }[] = [];
+    /* decimales: número con hasta 2 decimales (si no, entero); soloCodigo: el campo solo se ve y se guarda en la fila con ese código
+       (sqlAccionamientos/43: el ancho mínimo, solo en el accionamiento MOTOR de la vertical) */
+    @Input() extras: { campo: string, label: string, max: number, placeholder?: string, color?: boolean, numero?: boolean, unidad?: string,
+                       decimales?: boolean, soloCodigo?: string }[] = [];
     /* Lista fija (tipos y modalidades del Vertical): no se añaden ni se borran registros */
     @Input() fijo = false;
     /* Padres de los que se pueden copiar los registros a este (los otros tipos de vertical): [{ id, nombre }].
@@ -171,7 +174,7 @@ export class AccTablaComponent implements OnDestroy, OnChanges {
         const f = this.filaSeleccionada;
         this.form = { id: f.id, codigo: f.codigo, nombre: f.nombre || '', valor: f.valor !== undefined && f.valor !== null ? f.valor : '',
                       protegido: f.protegido };
-        this.extras.forEach(e => this.form[e.campo] = f[e.campo] || '');
+        this.extras.forEach(e => this.form[e.campo] = f[e.campo] !== null && f[e.campo] !== undefined ? f[e.campo] : '');
         this.avanzado = false;
         this.modalForm.show();
     }
@@ -179,7 +182,12 @@ export class AccTablaComponent implements OnDestroy, OnChanges {
     /* Texto de los campos propios bajo el nombre (el RAL; el hex ya se ve en la muestra) */
     extrasTexto(d: any): string {
         return this.extras.filter(e => !e.color && d[e.campo])
-            .map(e => e.numero ? e.label + ' ' + d[e.campo] + (e.unidad ? ' ' + e.unidad : '') : d[e.campo]).join(' · ');
+            .map(e => e.numero ? e.label + ' ' + String(d[e.campo]).replace('.', ',') + (e.unidad ? ' ' + e.unidad : '') : d[e.campo]).join(' · ');
+    }
+
+    /* Campos propios que se ven en el formulario: los de soloCodigo, solo en la fila con ese código */
+    get extrasForm(): any[] {
+        return this.extras.filter(e => !e.soloCodigo || this.form.codigo === e.soloCodigo);
     }
 
     /* Color válido para la muestra: #RRGGBB */
