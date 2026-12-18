@@ -2,7 +2,8 @@
     <div class="acc-bloque-titulo d-flex align-items-center flex-wrap">
         <strong>Tejidos</strong>
         <span class="badge badge-info ml-2">{{ perfilCodigo }}</span>
-        <span class="text-muted small ml-2" *ngIf="cargado">{{ visibles }} de {{ filas.length }} visibles</span>
+        <span class="text-muted small ml-2" *ngIf="cargado && !filtraSistema">{{ visibles }} de {{ filas.length }} visibles</span>
+        <span class="text-muted small ml-2" *ngIf="cargado && filtraSistema">{{ delSistema - ocultosSistema }} de {{ delSistema }} tejidos de {{ sistemaSel.nombre }} visibles</span>
         <span class="acc-estado ml-2" *ngIf="guardando"><i class="fa fa-spinner fa-spin"></i> Guardando...</span>
         <div class="ml-auto" *ngIf="filas.length > 1">
             <button type="button" class="btn btn-link btn-sm p-0 mr-2" [disabled]="guardando" (click)="marcarTodos(true)">Todos</button>
@@ -20,8 +21,12 @@
         <span class="small mr-2"><strong>Medidas del sistema</strong></span>
         <select class="form-control form-control-sm acc-copiar-select mr-3" [ngModel]="sistema" (ngModelChange)="cambiarSistema($event)" [ngModelOptions]="{ standalone: true }">
             <option [ngValue]="null">Elegir sistema...</option>
-            <option *ngFor="let s of sistemas" [ngValue]="s.id">{{ s.nombre }} ({{ s.tejidos }} tejidos){{ s.activo ? '' : ' (oculto)' }}</option>
+            <option *ngFor="let s of sistemas" [ngValue]="s.id">{{ s.nombre }} ({{ s.tejidos }} tejidos){{ s.activo ? '' : ' (oculto)' }}{{ s.visible_perfil === false ? ' · oculto para ' + perfilCodigo : '' }}</option>
         </select>
+        <div class="custom-control custom-checkbox mr-3" *ngIf="sistema">
+            <input type="checkbox" class="custom-control-input" id="accSoloSistema" [(ngModel)]="soloSistema" [ngModelOptions]="{ standalone: true }" (ngModelChange)="agrupar()" />
+            <label class="custom-control-label small" for="accSoloSistema">Solo los de este sistema</label>
+        </div>
         <ng-container *ngIf="sistema">
             <span class="small text-muted mr-2">Copiar medidas de</span>
             <select class="form-control form-control-sm acc-copiar-select mr-1" [(ngModel)]="origenPerfil" [ngModelOptions]="{ standalone: true }">
@@ -38,6 +43,16 @@
             </button>
         </ng-container>
         <span *ngIf="!sistema" class="small text-muted">Elija un sistema para ver y cambiar las medidas.</span>
+    </div>
+    <!-- Con un sistema elegido: el perfil no ve el sistema, o no ve alguno de sus tejidos -->
+    <div class="acc-aviso mb-2" *ngIf="cargado && sistemaSel && sistemaSel.visible_perfil === false">
+        <i class="fa fa-exclamation-triangle"></i> {{ perfilCodigo }} no tiene visible {{ sistemaSel.nombre }}: sus tejidos no se ofrecerán
+        hasta que lo active en Accionamientos.
+    </div>
+    <div class="acc-aviso mb-2" *ngIf="cargado && sistemaSel && ocultosSistema > 0">
+        <i class="fa fa-exclamation-triangle"></i> {{ ocultosSistema }} {{ ocultosSistema === 1 ? 'tejido' : 'tejidos' }} de {{ sistemaSel.nombre }}
+        no {{ ocultosSistema === 1 ? 'es visible' : 'son visibles' }} para {{ perfilCodigo }}: el configurador no {{ ocultosSistema === 1 ? 'lo' : 'los' }} ofrecerá.
+        <button type="button" class="btn btn-link btn-sm p-0 ml-1 align-baseline" (click)="verOcultosSistema()">Ver solo esos</button>
     </div>
     <div class="acc-aviso mb-2" *ngIf="cargado && filas.length > 0 && visibles === 0">
         <i class="fa fa-exclamation-triangle"></i> Este perfil no ve ningún tejido de este producto: si tiene el configurador
