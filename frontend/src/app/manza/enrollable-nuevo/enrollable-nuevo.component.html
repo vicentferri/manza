@@ -156,8 +156,7 @@
          No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para este sistema.<span *ngIf="!conRejilla"> Márquelos en Configuración → Productos → Tejidos.</span>
       </div>
       <div class="row">
-         <!-- con rejilla del cliente (Leroy) no se elige el tipo: se elige solo -->
-         <div class="col-md-3 col-6 form-group" *ngIf="!conRejilla">
+         <div class="col-md-3 col-6 form-group">
             <label>{{ "TIPO DE TEJIDO" | translate }}</label>
             <select class="form-control form-control-sm" [(ngModel)]="tipoTejido" [ngModelOptions]="{ standalone: true }" (change)="cambiarTipoTejido()" [disabled]="!sel.sistema">
                <option value="">Seleccionar</option>
@@ -165,7 +164,7 @@
             </select>
          </div>
          <div class="col-md-3 col-6 form-group">
-            <label>{{ (conRejilla ? "TEJIDO" : "SERIE") | translate }}</label>
+            <label>{{ "SERIE" | translate }}</label>
             <select class="form-control form-control-sm" [(ngModel)]="nombreTejido" [ngModelOptions]="{ standalone: true }" (change)="cambiarNombreTejido()" [disabled]="!tipoTejido">
                <option value="">Seleccionar</option>
                <option *ngFor="let n of nombresTejido" [value]="n">{{ n }}</option>

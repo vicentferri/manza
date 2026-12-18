@@ -24,8 +24,8 @@ import { Cara, OpcionColor, opcionesColor, valorColor, leerValorColor, textoColo
  * se puede añadir a la cesta con el precio calculado para la configuración actual; al grabar, el
  * servidor lo vuelve a calcular.
  *
- * Cliente con rejilla propia (Leroy, sql/sqlLeroy 09-16; `opc.rejilla`): precio con su tarifa de siempre, sin T1/T2 ni tipo de
- * tejido; C1 en pantalla y en la cesta; códigos 48; Smart Home; fotos del tejido y del contrapeso; el ancho del rollo no bloquea
+ * Cliente con rejilla propia (Leroy, sql/sqlLeroy 09-16; `opc.rejilla`): precio con su tarifa de siempre, sin T1/T2 (el tipo de tejido
+ * sí se elige, del maestro); C1 en pantalla y en la cesta; códigos 48; Smart Home; fotos del tejido y del contrapeso; el ancho del rollo no bloquea
  * (mandan los límites de su perfil y su rejilla) y las preselecciones de su pantalla de siempre.
  *
  * La línea viaja en la cesta como un CortinaTipo con los textos de siempre (para la cesta y el
@@ -217,8 +217,8 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
    }
    /* Cliente con rejilla propia (Leroy) */
    get conRejilla(): boolean { return !!(this.opc && this.opc.rejilla); }
-   /* Con rejilla, todos los tejidos van en un único "tipo" que se elige solo (el desplegable no se ve) */
-   etiquetaTipo(t: any): string { return this.conRejilla ? 'Tejidos' : (t.tipo || 'Sin tipo'); }
+   /* Tipo del maestro de tejidos, también con rejilla (Leroy), como el filtro del configurador antiguo */
+   etiquetaTipo(t: any): string { return t.tipo || 'Sin tipo'; }
    get tiposTejido(): string[] { return this.distintos(this.tejidosDisponibles.map(t => this.etiquetaTipo(t))); }
    get nombresTejido(): string[] {
       return this.distintos(this.tejidosDisponibles.filter(t => this.etiquetaTipo(t) === this.tipoTejido).map(t => t.nombre));
