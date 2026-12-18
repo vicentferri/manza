@@ -13,6 +13,10 @@ const archiver = require('archiver');
  * en segundo plano, una tarifa por llamada a sp_tarifas_act_tarifa (cada una todo o nada) → cerrar.
  * La pantalla consulta el progreso con GET /tarifas_act/:id. El historial y el ZIP salen de las
  * tablas SOL_TARIFAS_ACT*, así que se pueden consultar y descargar siempre.
+ *
+ * Dos tipos (SOL_TARIFAS_ACT.tipo, script 07): 'PRECIOS' (la de siempre) y 'ARTICULOS' («Cambio de
+ * artículos»: quitar unos artículos y añadir otros; con «Solo sustituir», 1 y 1 y solo donde se quita).
+ * Llega en el body como tipo, quitar y anadir (listas de idrow de artículo) y solo_sustituir.
  */
 
 /* Rejilla del mapa por tipo de producto del generador: última columna de ancho (c02 = 0,40 m, +0,20) */
@@ -60,10 +64,103 @@ function error500(err, res) {
   return res.status(500).send({ message: 'KO' });
 }
 
-/* POST /tarifas_act/validar { idrows: [...] } — resumen previo, no escribe nada */
+/* ---------- Cambio de artículos ---------- */
+
+/* Lista de idrow de artículo → '2295,123' (sin repetidos), o '' */
+function listaArticulos(lista) {
+  if (!Array.isArray(lista)) return '';
+  return [...new Set(lista.map(entero).filter(n => n !== null && n > 0))].join(',');
+}
+
+const ERRORES_ARTICULOS = {
+  '-3': 'No has seleccionado ninguna tarifa',
+  '-5': 'Elige al menos un artículo a quitar o a añadir',
+  '-6': 'Alguno de los artículos elegidos no existe',
+  '-7': 'Un mismo artículo no puede estar para quitar y para añadir',
+  '-8': 'Con «Solo sustituir» hay que elegir exactamente un artículo a quitar y uno a añadir'
+};
+
+/* Datos del body de un cambio de artículos, o un mensaje de error */
+function datosArticulos(body) {
+  const quitar = listaArticulos(body.quitar);
+  const anadir = listaArticulos(body.anadir);
+  const solo = body.solo_sustituir === true || body.solo_sustituir === 1 || body.solo_sustituir === '1';
+  if (quitar.length > 4000 || anadir.length > 4000) return { error: 'Demasiados artículos' };
+  return { quitar, anadir, solo };
+}
+
+/* Códigos de Solupyme sin repetidos: sin espacios en los bordes y sin vacíos (los ceros a la izquierda cuentan) */
+function listaCodigos(lista) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  return lista.map(c => String(c == null ? '' : c).trim()).filter(c => {
+    const k = c.toUpperCase();
+    if (!c || c.length > 50 || vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+}
+
+/* POST /tarifas_act/articulos { ids: [...] } o { codigos: [...] } — datos de los artículos elegidos (para la
+   pantalla). Por código de Solupyme la búsqueda es exacta (mayúsculas y espacios de los bordes no cuentan) */
+async function articulos(req, res) {
+  const body = req.body || {};
+  const ids = listaArticulos(body.ids);
+  const codigos = listaCodigos(body.codigos).slice(0, 500);
+  if (!ids && !codigos.length) return res.status(200).send([]);
+  try {
+    const pool = await sql.connect();
+    const peticion = pool.request().input('ids', sql.VarChar(4000), ids);
+    codigos.forEach((c, i) => peticion.input('c' + i, sql.VarChar(50), c));
+    const filtro = codigos.length
+      ? `ltrim(rtrim(a.COD_SOLUPYME)) in (${codigos.map((c, i) => '@c' + i).join(', ')})`
+      : `a.IDROW in (select try_cast(data as int) from dbo.string_to_table(@ids, ','))`;
+    const r = await peticion.query(`
+      select a.IDROW as articulo, a.COD_SOLUPYME as cod_solupyme, a.DESCRIPCION as descripcion, a.TIPOCALCULO as tipocalculo,
+             tc.descripcion as tipocalculo_nombre, u.descripcion as unidad, a.PRECIO_COSTE1 as precio, isnull(a.VERTICAL, 0) as vertical,
+             (select count(distinct l.idrow) from dbo.SOL_TARIFAS_SIMULATE_LINES l where l.articulo = a.IDROW) as en_tarifas
+      from dbo.ARTICULOS a
+      left join dbo.SOL_ARTICULOS_TIPOCALCULO tc on tc.idrow = a.TIPOCALCULO
+      left join dbo.SOL_ARTICULOS_UNIDADES u on u.unidad = a.UNIDAD1
+      where ${filtro}
+      order by a.IDROW`);
+    res.status(200).send(r.recordset);
+  } catch (err) {
+    error500(err, res);
+  }
+}
+
+async function validarArticulos(req, res, xml) {
+  const d = datosArticulos(req.body || {});
+  if (d.error) return res.status(400).send({ message: d.error });
+  try {
+    const pool = await sql.connect();
+    const r = await pool.request()
+      .input('tarifas', sql.Xml, xml)
+      .input('quitar', sql.VarChar(4000), d.quitar)
+      .input('anadir', sql.VarChar(4000), d.anadir)
+      .input('solo', sql.Bit, d.solo)
+      .execute('sp_tarifas_act_art_validar');
+    if (r.returnValue !== 1) {
+      return res.status(400).send({ message: ERRORES_ARTICULOS[String(r.returnValue)] || 'Los artículos no son válidos' });
+    }
+    res.status(200).send({
+      tipo: 'ARTICULOS',
+      solo_sustituir: d.solo,
+      tarifas: r.recordsets[0],
+      lineas: r.recordsets[1],
+      articulos: r.recordsets[2]
+    });
+  } catch (err) {
+    error500(err, res);
+  }
+}
+
+/* POST /tarifas_act/validar { idrows: [...], tipo?, quitar?, anadir?, solo_sustituir? } — resumen previo, no escribe nada */
 async function validar(req, res) {
   const xml = xmlTarifas((req.body || {}).idrows);
   if (!xml) return res.status(400).send({ message: 'No has seleccionado ninguna tarifa' });
+  if ((req.body || {}).tipo === 'ARTICULOS') return validarArticulos(req, res, xml);
   try {
     const pool = await sql.connect();
     const r = await pool.request().input('tarifas', sql.Xml, xml).execute('sp_tarifas_act_validar');
@@ -112,16 +209,23 @@ async function crear(req, res) {
   if (nombre.length > 60) return res.status(400).send({ message: 'El nombre no puede tener más de 60 caracteres' });
   const xml = xmlTarifas(body.idrows);
   if (!xml) return res.status(400).send({ message: ERRORES_CREAR['-3'] });
+  const esArticulos = body.tipo === 'ARTICULOS';
+  const d = esArticulos ? datosArticulos(body) : null;
+  if (d && d.error) return res.status(400).send({ message: d.error });
   try {
     const pool = await sql.connect();
-    const r = await pool.request()
+    const request = pool.request()
       .input('nombre', sql.VarChar(60), nombre)
       .input('usuario', sql.Int, await usuarioId(pool, req))
       .input('tarifas', sql.Xml, xml)
-      .output('act_id', sql.Int)
-      .execute('sp_tarifas_act_crear');
+      .output('act_id', sql.Int);
+    if (esArticulos) {
+      request.input('quitar', sql.VarChar(4000), d.quitar).input('anadir', sql.VarChar(4000), d.anadir).input('solo', sql.Bit, d.solo);
+    }
+    const r = await request.execute(esArticulos ? 'sp_tarifas_act_art_crear' : 'sp_tarifas_act_crear');
     if (r.returnValue !== 1) {
-      return res.status(400).send({ message: ERRORES_CREAR[String(r.returnValue)] || 'No se ha podido crear la actualización' });
+      const texto = ERRORES_CREAR[String(r.returnValue)] || ERRORES_ARTICULOS[String(r.returnValue)];
+      return res.status(400).send({ message: texto || 'No se ha podido crear la actualización' });
     }
     const actId = r.output.act_id;
     res.status(200).send({ message: 'OK', act_id: actId });
@@ -137,11 +241,13 @@ async function procesar(actId) {
   enCurso.add(actId);
   try {
     const pool = await sql.connect();
+    const tipo = await pool.request().input('act_id', sql.Int, actId).query(`select tipo from dbo.SOL_TARIFAS_ACT where id = @act_id`);
+    const sp = tipo.recordset.length && tipo.recordset[0].tipo === 'ARTICULOS' ? 'sp_tarifas_act_art_tarifa' : 'sp_tarifas_act_tarifa';
     const pendientes = await pool.request().input('act_id', sql.Int, actId)
       .query(`select idrow from dbo.SOL_TARIFAS_ACT_TARIFA where act_id = @act_id and estado = 'PENDIENTE' order by idrow`);
     for (const fila of pendientes.recordset) {
       try {
-        await pool.request().input('act_id', sql.Int, actId).input('idrow', sql.Int, fila.idrow).execute('sp_tarifas_act_tarifa');
+        await pool.request().input('act_id', sql.Int, actId).input('idrow', sql.Int, fila.idrow).execute(sp);
       } catch (err) {
         /* El SP recoge sus errores; esto es un fallo de conexión o similar */
         console.error('tarifas_act', actId, fila.idrow, err.message);
@@ -171,7 +277,7 @@ async function estado(req, res) {
   try {
     const pool = await sql.connect();
     const cab = await pool.request().input('id', sql.Int, id).query(`
-      select a.id, a.nombre, a.fecha, a.fin, a.estado, a.precio_minuto_montaje, a.seleccionadas,
+      select a.id, a.nombre, a.fecha, a.fin, a.estado, a.precio_minuto_montaje, a.seleccionadas, a.tipo, a.solo_sustituir,
              ltrim(rtrim(isnull(u.NAME, '') + ' ' + isnull(u.SURNAME, ''))) as usuario,
              (select count(*) from dbo.SOL_TARIFAS_ACT_TARIFA t where t.act_id = a.id and t.estado = 'PENDIENTE') as pendientes,
              (select count(*) from dbo.SOL_TARIFAS_ACT_TARIFA t where t.act_id = a.id and t.estado = 'ACTUALIZADA') as actualizadas,
@@ -184,12 +290,12 @@ async function estado(req, res) {
     if (!cab.recordset.length) return res.status(404).send({ message: 'La actualización no existe' });
     const tarifas = await pool.request().input('id', sql.Int, id).query(`
       select idrow, nombre_tarifa, tipoproducto, estado, motivo, avisos, origen_tela, preciom2_ant, preciom2_nuevo,
-             criterio_ant, criterio_nuevo, preciomontaje_ant, preciomontaje_nuevo, lineas_cambiadas, tenia_mapa
+             criterio_ant, criterio_nuevo, preciomontaje_ant, preciomontaje_nuevo, lineas_cambiadas, tenia_mapa, quitadas, anadidas
       from dbo.SOL_TARIFAS_ACT_TARIFA where act_id = @id
       order by case estado when 'ERROR' then 1 when 'EXCLUIDA' then 2 when 'PENDIENTE' then 3 else 4 end, idrow`);
     const a = cab.recordset[0];
     a.en_proceso = procesando;
-    res.status(200).send({ actualizacion: a, tarifas: tarifas.recordset });
+    res.status(200).send({ actualizacion: a, tarifas: tarifas.recordset, articulos: await articulosDe(pool, id) });
   } catch (err) {
     error500(err, res);
   }
@@ -202,10 +308,11 @@ async function historial(req, res) {
   try {
     const pool = await sql.connect();
     const r = await pool.request().input('idrow', sql.Int, idrow).query(`
-      select a.id as act_id, a.nombre, a.fecha, a.estado as estado_actualizacion,
+      select a.id as act_id, a.nombre, a.fecha, a.estado as estado_actualizacion, a.tipo, a.solo_sustituir,
              ltrim(rtrim(isnull(u.NAME, '') + ' ' + isnull(u.SURNAME, ''))) as usuario,
              t.estado, t.motivo, t.avisos, t.origen_tela, t.preciom2_ant, t.preciom2_nuevo, t.criterio_ant, t.criterio_nuevo,
-             t.preciomontaje_ant, t.preciomontaje_nuevo, t.lineas_cambiadas, t.tenia_mapa, t.fecha as fecha_tarifa
+             t.preciomontaje_ant, t.preciomontaje_nuevo, t.lineas_cambiadas, t.tenia_mapa, t.fecha as fecha_tarifa,
+             t.quitadas, t.anadidas
       from dbo.SOL_TARIFAS_ACT_TARIFA t
       join dbo.SOL_TARIFAS_ACT a on a.id = t.act_id
       left join dbo.USERS u on u.IDROW = a.usuario
@@ -217,18 +324,27 @@ async function historial(req, res) {
   }
 }
 
+/* Artículos a quitar ('Q') y a añadir ('A') de un cambio de artículos (vacío en las de precios) */
+async function articulosDe(pool, actId) {
+  const r = await pool.request().input('act_id', sql.Int, actId).query(`
+    select accion, articulo, cod_solupyme, descripcion, tipocalculo, precio
+    from dbo.SOL_TARIFAS_ACT_ARTICULO where act_id = @act_id order by case accion when 'Q' then 0 else 1 end, articulo`);
+  return r.recordset;
+}
+
 /* Lee de la BD todo lo de una tarifa en una actualización: fila, mapas A/N y artículos */
 async function leerTarifa(pool, actId, idrow) {
   const fila = await pool.request().input('act_id', sql.Int, actId).input('idrow', sql.Int, idrow).query(`
-    select t.*, a.nombre as actualizacion, a.fecha as fecha_actualizacion
+    select t.*, a.nombre as actualizacion, a.fecha as fecha_actualizacion, a.tipo, a.solo_sustituir
     from dbo.SOL_TARIFAS_ACT_TARIFA t join dbo.SOL_TARIFAS_ACT a on a.id = t.act_id
     where t.act_id = @act_id and t.idrow = @idrow`);
   if (!fila.recordset.length) return null;
   const mapas = await pool.request().input('act_id', sql.Int, actId).input('idrow', sql.Int, idrow).query(`
     select * from dbo.SOL_TARIFAS_ACT_MAPA where act_id = @act_id and idrow = @idrow order by version, c00`);
   const lineas = await pool.request().input('act_id', sql.Int, actId).input('idrow', sql.Int, idrow).query(`
-    select linea_id, articulo, cod_solupyme, descripcion, precio_ant, precio_nuevo
-    from dbo.SOL_TARIFAS_ACT_LINEA where act_id = @act_id and idrow = @idrow order by descripcion, linea_id`);
+    select linea_id, articulo, cod_solupyme, descripcion, precio_ant, precio_nuevo, accion, cantidad, desde, hasta
+    from dbo.SOL_TARIFAS_ACT_LINEA where act_id = @act_id and idrow = @idrow
+    order by case accion when 'Q' then 0 when 'A' then 1 else 2 end, descripcion, linea_id`);
   const t = fila.recordset[0];
   return {
     tarifa: t,
@@ -303,8 +419,35 @@ async function excelMapa(d, filas, titulo) {
   return wb.xlsx.writeBuffer();
 }
 
+function cm(v) {
+  return v === null || v === undefined ? '-' : String(v);
+}
+
+/* Articulos.txt de un cambio de artículos: líneas quitadas y añadidas */
+function textoCambioArticulos(d) {
+  const t = d.tarifa;
+  const l = [];
+  l.push(`Actualización: ${t.actualizacion} (cambio de artículos${t.solo_sustituir ? ', solo sustituir' : ''})`);
+  l.push(`Fecha: ${new Date(t.fecha_actualizacion).toLocaleString('es-ES')}`);
+  l.push(`Tarifa: ${t.nombre_tarifa || ''} (${t.idrow}) · ${PRODUCTOS[t.tipoproducto] || 'Tipo ' + t.tipoproducto}`);
+  if (t.avisos) {
+    l.push('');
+    l.push('Avisos:');
+    String(t.avisos).split('\n').filter(a => a.trim()).forEach(a => l.push('  - ' + a.trim()));
+  }
+  l.push('');
+  l.push(['Acción', 'Código Solupyme', 'Descripción', 'Cantidad', 'Desde (cm)', 'Hasta (cm)', 'Precio'].join('\t'));
+  d.lineas.forEach(a => l.push([
+    a.accion === 'Q' ? 'Quitado' : a.accion === 'A' ? 'Añadido' : 'Precio',
+    a.cod_solupyme || '', a.descripcion || '', euros(a.cantidad), cm(a.desde), cm(a.hasta),
+    euros(a.accion === 'Q' ? a.precio_ant : a.precio_nuevo)
+  ].join('\t')));
+  return '﻿' + l.join('\r\n') + '\r\n';
+}
+
 function textoArticulos(d) {
   const t = d.tarifa;
+  if (t.tipo === 'ARTICULOS') return textoCambioArticulos(d);
   const l = [];
   l.push(`Actualización: ${t.actualizacion}`);
   l.push(`Fecha: ${new Date(t.fecha_actualizacion).toLocaleString('es-ES')}`);
@@ -338,11 +481,13 @@ async function zip(req, res) {
   if (id === null) return res.status(400).send({ message: 'Actualización no válida' });
   try {
     const pool = await sql.connect();
-    const cab = await pool.request().input('id', sql.Int, id).query(`select nombre, estado from dbo.SOL_TARIFAS_ACT where id = @id`);
+    const cab = await pool.request().input('id', sql.Int, id).query(`select nombre, estado, tipo from dbo.SOL_TARIFAS_ACT where id = @id`);
     if (!cab.recordset.length) return res.status(404).send({ message: 'La actualización no existe' });
     if (cab.recordset[0].estado === 'EN CURSO') return res.status(400).send({ message: 'La actualización todavía está en curso' });
-    const ids = await pool.request().input('id', sql.Int, id).query(`
-      select idrow from dbo.SOL_TARIFAS_ACT_TARIFA where act_id = @id and estado in ('ACTUALIZADA', 'SIN CAMBIOS') order by idrow`);
+    /* En un cambio de artículos, las SIN CAMBIOS no se tocaron (ni su mapa): no van en el ZIP */
+    const ids = await pool.request().input('id', sql.Int, id).input('tipo', sql.VarChar(10), cab.recordset[0].tipo).query(`
+      select idrow from dbo.SOL_TARIFAS_ACT_TARIFA
+      where act_id = @id and (estado = 'ACTUALIZADA' or (estado = 'SIN CAMBIOS' and @tipo <> 'ARTICULOS')) order by idrow`);
 
     const raiz = nombreCarpeta(cab.recordset[0].nombre, 60);
     const archivo = raiz + '.zip';
@@ -372,6 +517,7 @@ async function zip(req, res) {
 module.exports = {
   validar,
   resolver,
+  articulos,
   crear,
   estado,
   historial,

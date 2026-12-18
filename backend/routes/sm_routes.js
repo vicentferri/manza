@@ -354,6 +354,7 @@ smapi.get('/tarifas_update_manoobra_apply', TarifasController.tarifas_update_man
 var TarifasActualizacionController = require('../controllers/sm/tarifas_actualizacion');
 smapi.post('/tarifas_act/validar', Auth.ensureAuth, TarifasActualizacionController.validar);
 smapi.post('/tarifas_act/resolver', Auth.ensureAuth, TarifasActualizacionController.resolver);
+smapi.post('/tarifas_act/articulos', Auth.ensureAuth, TarifasActualizacionController.articulos);
 smapi.post('/tarifas_act', Auth.ensureAuth, TarifasActualizacionController.crear);
 smapi.get('/tarifas_act/:id', Auth.ensureAuth, TarifasActualizacionController.estado);
 smapi.get('/tarifas_act/:id/tarifa/:idrow', Auth.ensureAuth, TarifasActualizacionController.detalle);

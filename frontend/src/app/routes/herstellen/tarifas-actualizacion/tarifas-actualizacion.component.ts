@@ -4,6 +4,7 @@ import { ModalDirective } from 'ngx-bootstrap/modal';
 import { ToastrService } from 'ngx-toastr';
 import { HaruService } from '../../../services/haru.service';
 import { environment } from '../../../../environments/environment';
+import { SearchArtikelComponent } from '../../../shared/search-artikel/search-artikel.component';
 import * as XLSX from 'xlsx';
 
 /*
@@ -15,6 +16,8 @@ import * as XLSX from 'xlsx';
  *     Excel) o se cargan de un Excel/CSV/TXT; antes de seguir se comprueba qué idrow existen.
  *   - abrirHistorial(idrow, nombre): actualizaciones de una tarifa; al elegir una, tabla antigua,
  *     tabla nueva (celdas que cambian marcadas) y artículos que cambiaron.
+ * En el paso del nombre se elige el tipo: «Precios» (la de siempre) o «Cambio de artículos» (artículos a
+ * quitar y a añadir; con «Solo sustituir», 1 y 1 y solo donde se quita; script 07).
  * Backend: controllers/sm/tarifas_actualizacion.js · BD: sql/sqlTarifasActualizacion.
  */
 @Component({
@@ -53,6 +56,16 @@ export class TarifasActualizacionComponent implements OnDestroy {
   lista: any = null;              // resultado de comprobarLista()
   @ViewChild('ficheroLista', { static: false }) ficheroLista: any;
 
+  /* ---------- Cambio de artículos ---------- */
+  tipo: 'PRECIOS' | 'ARTICULOS' = 'PRECIOS';
+  soloSustituir = false;
+  quitar: any[] = [];             // artículos a quitar (datos de /tarifas_act/articulos)
+  anadir: any[] = [];             // artículos a añadir
+  codigoArticulo = '';            // códigos de Solupyme tecleados para añadir a una lista sin usar el buscador
+  buscadorVisible = false;
+  sinCambios: any[] = [];         // revisión: tarifas en las que no hay nada que quitar ni añadir
+  @ViewChild('buscador', { static: false }) buscador!: SearchArtikelComponent;
+
   /* ---------- Historial ---------- */
   historialIdrow: number | null = null;
   historialNombre = '';
@@ -79,7 +92,107 @@ export class TarifasActualizacionComponent implements OnDestroy {
     this.estado = null;
     this.actId = null;
     this.abierta = null;
+    this.tipo = 'PRECIOS';
+    this.soloSustituir = false;
+    this.quitar = [];
+    this.anadir = [];
+    this.codigoArticulo = '';
+    this.buscadorVisible = false;
+    this.sinCambios = [];
     this.modalActualizacion.show();
+  }
+
+  /* ===================== Cambio de artículos ===================== */
+
+  get esArticulos(): boolean {
+    return this.tipo === 'ARTICULOS';
+  }
+
+  /* Pide los datos de los artículos (por idrow o por código de Solupyme) y los pone en la lista de quitar ('Q')
+     o de añadir ('A') */
+  private anadirArticulos(destino: 'Q' | 'A', ids: number[], codigos: string[] = []) {
+    ids = (ids || []).map(Number).filter(n => n > 0);
+    if (!ids.length && !codigos.length) {
+      this.toaster.warning('No has elegido ningún artículo', 'Cambio de artículos');
+      return;
+    }
+    const body = codigos.length ? { codigos } : { ids };
+    this.service.HTTP_Post('/sm/tarifas_act/articulos', JSON.stringify(body)).subscribe(
+      (data: any[]) => {
+        const lista = destino === 'Q' ? this.quitar : this.anadir;
+        const otra = destino === 'Q' ? this.anadir : this.quitar;
+        let noExisten: string[];
+        if (codigos.length) {
+          const encontrados = new Set((data || []).map(a => String(a.cod_solupyme || '').trim().toUpperCase()));
+          noExisten = codigos.filter(c => !encontrados.has(c.toUpperCase()));
+        } else {
+          const encontrados = new Set((data || []).map(a => Number(a.articulo)));
+          noExisten = ids.filter(id => !encontrados.has(id)).map(String);
+        }
+        if (noExisten.length) {
+          this.toaster.warning('No existe' + (noExisten.length > 1 ? 'n' : '') + ': ' + noExisten.join('; ')
+            + (codigos.length ? ' (el código tiene que ser exacto, con sus ceros a la izquierda)' : ''), 'Cambio de artículos');
+        }
+        (data || []).forEach(a => {
+          if (otra.some(o => o.articulo === a.articulo)) {
+            this.toaster.warning(String(a.cod_solupyme || a.articulo).trim() + ' ya está en la otra lista', 'Cambio de artículos');
+          } else if (!lista.some(o => o.articulo === a.articulo)) {
+            lista.push(a);
+          }
+        });
+      },
+      error => this.toaster.error(this.mensaje(error), 'Cambio de artículos'));
+  }
+
+  desdeBuscador(destino: 'Q' | 'A') {
+    if (!this.buscador) { return; }
+    this.anadirArticulos(destino, this.buscador.getRows());
+    this.buscador.clearSelection();
+  }
+
+  /* Códigos de Solupyme separados por punto y coma o uno por línea (columna de Excel). No se separa por comas
+     ni espacios: hay códigos que los llevan dentro (03905,03905, 2.VOLO S-R) */
+  porCodigo(destino: 'Q' | 'A') {
+    const vistos = new Set<string>();
+    const codigos = String(this.codigoArticulo || '').split(/[;\r\n\t]+/).map(c => c.trim()).filter(c => {
+      const k = c.toUpperCase();
+      if (!c || vistos.has(k)) { return false; }
+      vistos.add(k);
+      return true;
+    });
+    if (!codigos.length) { return; }
+    this.anadirArticulos(destino, [], codigos);
+    this.codigoArticulo = '';
+  }
+
+  sacarDeLista(lista: any[], a: any) {
+    const i = lista.indexOf(a);
+    if (i >= 0) { lista.splice(i, 1); }
+  }
+
+  /* Comprobación antes de la revisión; null si todo está bien */
+  private problemaArticulos(): string | null {
+    if (!this.quitar.length && !this.anadir.length) { return 'Elige al menos un artículo a quitar o a añadir'; }
+    if (this.soloSustituir && (this.quitar.length !== 1 || this.anadir.length !== 1)) {
+      return 'Con «Solo sustituir» hay que elegir exactamente un artículo a quitar y uno a añadir';
+    }
+    return null;
+  }
+
+  private cuerpo(): any {
+    const body: any = { nombre: this.nombre.trim(), idrows: this.ids };
+    if (this.esArticulos) {
+      body.tipo = 'ARTICULOS';
+      body.quitar = this.quitar.map(a => a.articulo);
+      body.anadir = this.anadir.map(a => a.articulo);
+      body.solo_sustituir = this.soloSustituir;
+    }
+    return body;
+  }
+
+  /* Líneas de la revisión de una tarifa, por acción */
+  lineasDe(idrow: number, accion: string): any[] {
+    return (this.lineasPorTarifa[idrow] || []).filter((l: any) => l.accion === accion);
   }
 
   /* ===================== Actualización por lista ===================== */
@@ -200,12 +313,19 @@ export class TarifasActualizacionComponent implements OnDestroy {
       this.toaster.warning('El nombre tiene que tener al menos 3 caracteres', 'Actualización múltiple');
       return;
     }
+    const problema = this.esArticulos ? this.problemaArticulos() : null;
+    if (problema) {
+      this.toaster.warning(problema, 'Cambio de artículos');
+      return;
+    }
     this.cargando = true;
-    this.service.HTTP_Post('/sm/tarifas_act/validar', JSON.stringify({ idrows: this.ids })).subscribe(
+    this.service.HTTP_Post('/sm/tarifas_act/validar', JSON.stringify(this.cuerpo())).subscribe(
       (data: any) => {
         this.cargando = false;
         this.resumen = data;
-        this.seActualizan = data.tarifas.filter((t: any) => !t.excluida);
+        /* En el cambio de artículos, las que no tienen nada que quitar ni añadir quedarán «sin cambios» */
+        this.seActualizan = data.tarifas.filter((t: any) => !t.excluida && (!this.esArticulos || t.quitar + t.anadir > 0));
+        this.sinCambios = this.esArticulos ? data.tarifas.filter((t: any) => !t.excluida && t.quitar + t.anadir === 0) : [];
         this.excluidas = data.tarifas.filter((t: any) => t.excluida);
         this.lineasPorTarifa = {};
         data.lineas.forEach((l: any) => (this.lineasPorTarifa[l.idrow] = this.lineasPorTarifa[l.idrow] || []).push(l));
@@ -220,8 +340,7 @@ export class TarifasActualizacionComponent implements OnDestroy {
   actualizar() {
     if (!this.seActualizan.length) { return; }
     this.cargando = true;
-    const body = { nombre: this.nombre.trim(), idrows: this.ids };
-    this.service.HTTP_Post('/sm/tarifas_act', JSON.stringify(body)).subscribe(
+    this.service.HTTP_Post('/sm/tarifas_act', JSON.stringify(this.cuerpo())).subscribe(
       (data: any) => {
         this.cargando = false;
         this.actId = data.act_id;
@@ -259,8 +378,13 @@ export class TarifasActualizacionComponent implements OnDestroy {
     return a.actualizadas + a.sin_cambios + a.errores + a.excluidas - this.excluidas.length;
   }
 
+  /* Tarifas que se procesan (las «sin cambios» del cambio de artículos también pasan por el proceso) */
+  get aProcesar(): number {
+    return this.seActualizan.length + this.sinCambios.length;
+  }
+
   get porcentaje(): number {
-    const total = this.seActualizan.length || 1;
+    const total = this.aProcesar || 1;
     return Math.max(0, Math.min(100, Math.round(100 * this.procesadas / total)));
   }
 
@@ -297,6 +421,8 @@ export class TarifasActualizacionComponent implements OnDestroy {
     this.detalleAct = h;
     this.detalle = null;
     if (h.estado !== 'ACTUALIZADA' && h.estado !== 'SIN CAMBIOS') { return; }
+    /* Cambio de artículos sin nada que cambiar: la tarifa no se tocó (no hay mapas) */
+    if (h.tipo === 'ARTICULOS' && h.estado === 'SIN CAMBIOS') { return; }
     this.service.HTTP_Get('/sm/tarifas_act/' + h.act_id + '/tarifa/' + this.historialIdrow).subscribe(
       (data: any) => {
         this.detalle = data;
@@ -320,6 +446,16 @@ export class TarifasActualizacionComponent implements OnDestroy {
     if (Number(ahora) > Number(antes)) { return 'sube'; }
     if (Number(ahora) < Number(antes)) { return 'baja'; }
     return '';
+  }
+
+  resultado(h: any): string {
+    switch (h.estado) {
+      case 'ACTUALIZADA': return h.tipo === 'ARTICULOS' ? 'Artículos cambiados' : 'Actualizada';
+      case 'SIN CAMBIOS': return h.tipo === 'ARTICULOS' ? 'Sin nada que cambiar' : 'Sin cambios de precio';
+      case 'EXCLUIDA': return 'Excluida';
+      case 'ERROR': return 'Error';
+      default: return 'Pendiente';
+    }
   }
 
   /* ===================== Comunes ===================== */
