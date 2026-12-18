@@ -177,7 +177,7 @@
                             <div class="col-xl-4 col-lg-6">
                                 <div class="acc-columna-titulo"><span class="acc-paso">b</span> Modelo<span *ngIf="tipoMotorSel"> de {{ tipoMotorSel.nombre }}</span></div>
                                 <ng-container *ngIf="tipoMotorSel; else elijaTipoMotor">
-                                    <app-acc-tabla catalogo="modelos_motor" titulo="Modelos" singular="modelo"
+                                    <app-acc-tabla catalogo="modelos_motor" titulo="Modelos" singular="modelo" [extras]="extrasModeloMotor"
                                         padreCampo="tipo_motor_id" [padreId]="tipoMotorSel.id"
                                         [recarga]="recargaModelo" (seleccion)="modeloMotorSel = $event"
                                         (cambio)="recargaTipoMotor = recargaTipoMotor + 1"></app-acc-tabla>
@@ -415,7 +415,7 @@
                         <div class="col-xl-4 col-lg-6">
                             <div class="acc-columna-titulo"><span class="acc-paso">b</span> Modelo<span *ngIf="tipoMotorZipSel"> de {{ tipoMotorZipSel.nombre }}</span></div>
                             <ng-container *ngIf="tipoMotorZipSel; else elijaTipoMotorZip">
-                                <app-acc-tabla catalogo="zip_modelos_motor" titulo="Modelos" singular="modelo"
+                                <app-acc-tabla catalogo="zip_modelos_motor" titulo="Modelos" singular="modelo" [extras]="extrasModeloMotor"
                                     padreCampo="tipo_motor_id" [padreId]="tipoMotorZipSel.id"
                                     [recarga]="recargaZipModeloMotor" (seleccion)="modeloMotorZipSel = $event"
                                     (cambio)="recargaZipTipoMotor = recargaZipTipoMotor + 1"></app-acc-tabla>

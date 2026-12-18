@@ -175,6 +175,11 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
     /* Colores RAL (sqlColoresRal/01): muestra del color y tipo, opcionales; se cargan del Excel */
     /* Diámetro del motor (sqlAccionamientos/39): relaciona los tipos de motor y llega a la fabricación v3 como @DIAMETRO_MOTOR */
     readonly extrasMotor = [{ campo: 'diametro', label: 'Diámetro', max: 4, numero: true, unidad: 'mm', placeholder: 'p. ej. 35' }];
+    /* sqlAccionamientos/43: ancho mínimo de la cortina con este motor (cm, con decimales; vacío = sin mínimo). General, todos los clientes */
+    readonly extrasModeloMotor = [{ campo: 'ancho_min', label: 'Ancho mín.', max: 10, numero: true, decimales: true, unidad: 'cm',
+                                    placeholder: 'vacío = sin mínimo' }];
+    /* En la vertical no hay modelos: el ancho mínimo va en el accionamiento Motor de cada tipo */
+    readonly extrasAccVer = [Object.assign({ soloCodigo: 'MOTOR' }, this.extrasModeloMotor[0])];
     readonly extrasRal = [
         { campo: 'hex', label: 'Color (hex)', max: 7, placeholder: '#FFFFFF', color: true },
         { campo: 'tipo', label: 'Tipo', max: 30, placeholder: 'Básico, Básico texturado, No básico' }
@@ -227,7 +232,8 @@ export class AccionamientosNuevoComponent implements OnInit, OnDestroy {
           ayuda: 'Anchos de lama en mm. Si el tipo solo tiene uno (la Viena, 127), el configurador lo asigna sin preguntar.' },
         { id: 'ver_posiciones_mecanismo', label: 'Posición del mecanismo', singular: 'posición del mecanismo', ayuda: '' },
         { id: 'ver_colores_riel', label: 'Color del riel', singular: 'color del riel', extras: this.extrasHex, ayuda: '' },
-        { id: 'ver_accionamientos', label: 'Accionamiento', singular: 'accionamiento', ayuda: 'El motor es una opción más (sin modelos ni mandos por ahora).' },
+        { id: 'ver_accionamientos', label: 'Accionamiento', singular: 'accionamiento', extras: this.extrasAccVer,
+          ayuda: 'El motor es una opción más (sin modelos ni mandos por ahora). Su ancho mínimo se pone al editar el Motor.' },
         { id: 'ver_soportes', label: 'Soporte', singular: 'soporte', ayuda: '' },
         { id: 'ver_recogidas', label: 'Recogida', singular: 'recogida', ayuda: '' },
         /* sqlLeroy/21: fija (una fila COMBINADA en los tipos que la admiten): solo para su suplemento */

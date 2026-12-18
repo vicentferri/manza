@@ -461,6 +461,20 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
       return '';
    }
 
+   /* sqlAccionamientos/43: ancho mínimo del modelo de motor elegido (general, en Productos), o null. El servidor lo vuelve a comprobar */
+   get anchoMinMotor(): number {
+      const m = this.esMotor ? this.modeloSel : null;
+      return m && m.ancho_min !== null && m.ancho_min !== undefined ? Number(m.ancho_min) : null;
+   }
+
+   get errorMotor(): string {
+      const min = this.anchoMinMotor;
+      return min !== null && Number(this.ancho) > 0 && Number(this.ancho) < min
+         ? 'Con este motor el ancho mínimo es ' + this.textoCm(min) + ' cm' : '';
+   }
+
+   textoCm(v: number): string { return String(v).replace('.', ','); }
+
    etiquetaAltura(a: any): string {
       return a.nombre || (Number(a.valor) + ' cm');
    }
@@ -493,6 +507,7 @@ export class EnrollableNuevoComponent implements OnInit, OnChanges {
          if (this.coloresCadena.length > 0 && !this.sel.color_cadena) { return 'Seleccione el color de la cadena'; }
       }
       if (this.esMotor && (!this.sel.tipo_motor || !this.sel.modelo_motor)) { return 'Seleccione el tipo y el modelo de motor'; }
+      if (this.errorMotor) { return this.errorMotor; }
       /* como en su pantalla de siempre, el mando hay que elegirlo (aunque sea «Sin mando») */
       if (this.conRejilla && this.esMotor && this.mandos.length > 0 && !this.sel.mando) { return 'Seleccione el mando (o «Sin mando»)'; }
       /* cada pieza es obligatoria si hay alguna que elegir, y su color si admite alguno */

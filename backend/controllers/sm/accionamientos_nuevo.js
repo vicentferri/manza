@@ -32,6 +32,11 @@ const EXTRAS_HEX = [EXTRAS_RAL[0]];
 /* Diámetro del motor (sqlAccionamientos/39): entero en mm, opcional. entero: true → columna int (los demás extras son texto) */
 const EXTRA_DIAMETRO_MOTOR = { columna: 'diametro', entero: true, etiqueta: 'El diámetro' };
 
+/* Ancho mínimo del motor (sqlAccionamientos/43): cm con decimales, opcional, general para todos los clientes.
+   decimal: true → columna decimal(10,2). soloCodigo: solo se guarda en las filas con ese código (en la vertical,
+   el accionamiento MOTOR de cada tipo); en las demás queda vacío */
+const EXTRA_ANCHO_MIN_MOTOR = { columna: 'ancho_min', decimal: true, etiqueta: 'El ancho mínimo' };
+
 /* padre: columna FK; tablaPadre: catálogo del que cuelga;
    codigoPadre: código obligatorio del registro padre (TIPO_CADENA solo bajo CADENA...) */
 const CATALOGOS = {
@@ -50,7 +55,8 @@ const CATALOGOS = {
   /* sqlAccionamientos/39: el diámetro del motor (mm) relaciona los tipos entre sí; es el parámetro @DIAMETRO_MOTOR de la fabricación v3 */
   tipos_motor:         { tabla: 'SOL_ACC_TIPO_MOTOR', padre: 'accionamiento_id', tablaPadre: 'SOL_ACC_ACCIONAMIENTO', codigoPadre: 'MOTOR',
                          extras: [EXTRA_DIAMETRO_MOTOR] },
-  modelos_motor:       { tabla: 'SOL_ACC_MODELO_MOTOR', padre: 'tipo_motor_id', tablaPadre: 'SOL_ACC_TIPO_MOTOR' },
+  modelos_motor:       { tabla: 'SOL_ACC_MODELO_MOTOR', padre: 'tipo_motor_id', tablaPadre: 'SOL_ACC_TIPO_MOTOR',
+                         extras: [EXTRA_ANCHO_MIN_MOTOR] },
   /* Soportes, tapas y contrapesos genéricos: cada sistema marca los suyos (contrapesos desde el script 37).
      Cada pieza tiene su propio catálogo de colores (script 07) */
   soportes:            { tabla: 'SOL_ACC_SOPORTE' },
@@ -76,7 +82,8 @@ const CATALOGOS = {
   zip_soportes:          { tabla: 'SOL_ACC_ZIP_SOPORTE', sinSistema: true },
   zip_posiciones_salida: { tabla: 'SOL_ACC_ZIP_POSICION_SALIDA', sinSistema: true },
   zip_tipos_motor:       { tabla: 'SOL_ACC_ZIP_TIPO_MOTOR', sinSistema: true, extras: [EXTRA_DIAMETRO_MOTOR] },
-  zip_modelos_motor:     { tabla: 'SOL_ACC_ZIP_MODELO_MOTOR', sinSistema: true, padre: 'tipo_motor_id', tablaPadre: 'SOL_ACC_ZIP_TIPO_MOTOR' },
+  zip_modelos_motor:     { tabla: 'SOL_ACC_ZIP_MODELO_MOTOR', sinSistema: true, padre: 'tipo_motor_id', tablaPadre: 'SOL_ACC_ZIP_TIPO_MOTOR',
+                           extras: [EXTRA_ANCHO_MIN_MOTOR] },
   zip_mandos:            { tabla: 'SOL_ACC_ZIP_MANDO', sinSistema: true },
   zip_guias:             { tabla: 'SOL_ACC_ZIP_GUIA', sinSistema: true },
   zip_contrapesos:       { tabla: 'SOL_ACC_ZIP_CONTRAPESO', sinSistema: true },
@@ -94,7 +101,8 @@ const CATALOGOS = {
   ver_anchos_lama:           { tabla: 'SOL_ACC_VER_ANCHO_LAMA', sinSistema: true, valor: true, positivo: true, unidad: 'mm', ...POR_TIPO_VERTICAL },
   ver_posiciones_mecanismo:  { tabla: 'SOL_ACC_VER_POSICION_MECANISMO', sinSistema: true, ...POR_TIPO_VERTICAL },
   ver_colores_riel:          { tabla: 'SOL_ACC_VER_COLOR_RIEL', sinSistema: true, ...POR_TIPO_VERTICAL, extras: EXTRAS_HEX },
-  ver_accionamientos:        { tabla: 'SOL_ACC_VER_ACCIONAMIENTO', sinSistema: true, ...POR_TIPO_VERTICAL },
+  ver_accionamientos:        { tabla: 'SOL_ACC_VER_ACCIONAMIENTO', sinSistema: true, ...POR_TIPO_VERTICAL,
+                               extras: [Object.assign({ soloCodigo: 'MOTOR' }, EXTRA_ANCHO_MIN_MOTOR)] },
   ver_soportes:              { tabla: 'SOL_ACC_VER_SOPORTE', sinSistema: true, ...POR_TIPO_VERTICAL },
   ver_recogidas:             { tabla: 'SOL_ACC_VER_RECOGIDA', sinSistema: true, ...POR_TIPO_VERTICAL },
   /* sqlLeroy/21: combinada (dos colores), una fila fija COMBINADA en los tipos que la admiten (Normal e Inclinada): el elemento
@@ -212,6 +220,23 @@ async function faltaTabla(pool, ...tablas) {
   const r = await pool.request().query("select name from sys.objects where type in ('U', 'V')");
   const existentes = new Set(r.recordset.map(o => o.name.toUpperCase()));
   return tablas.some(t => !existentes.has(t.toUpperCase()));
+}
+
+/* Extras del catálogo cuya columna ya existe en la BD: el backend puede desplegarse antes que el script que la crea
+   (p. ej. ancho_min, sqlAccionamientos/43); sin la columna, el extra se ignora */
+const columnaExiste = {};
+async function extrasConColumna(pool, cat) {
+  const lista = [];
+  for (const e of (cat.extras || [])) {
+    const k = cat.tabla + '.' + e.columna;
+    if (columnaExiste[k] === undefined) {
+      const r = await pool.request().input('t', sql.VarChar(200), 'dbo.' + cat.tabla).input('c', sql.VarChar(200), e.columna)
+        .query('select case when col_length(@t, @c) is null then 0 else 1 end as n');
+      columnaExiste[k] = r.recordset[0].n === 1;
+    }
+    if (columnaExiste[k]) lista.push(e);
+  }
+  return lista;
 }
 
 function errorSql(err, res) {
@@ -365,6 +390,17 @@ async function guardar(req, res) {
       extras.push({ columna: e.columna, entero: true, valor: n });
       continue;
     }
+    if (e.decimal) {
+      /* Número con hasta 2 decimales (coma o punto), mayor que 0; vacío → NULL */
+      const t = texto(body[e.columna], 12);
+      const n = t === '' ? null : decimal(t);
+      if (t !== '' && (n === null || !/^[0-9]+([.,][0-9]{1,2})?$/.test(t))) {
+        return res.status(400).send({ message: `${e.etiqueta || e.columna} tiene que ser un número (hasta 2 decimales)` });
+      }
+      if (n !== null && n <= 0) return res.status(400).send({ message: `${e.etiqueta || e.columna} tiene que ser mayor que 0` });
+      extras.push({ columna: e.columna, decimal: true, soloCodigo: e.soloCodigo, valor: n });
+      continue;
+    }
     let v = texto(body[e.columna], e.max);
     if (e.mayusculas) v = v.toUpperCase();
     if (v && e.patron && !e.patron.test(v)) return res.status(400).send({ message: e.error || `Valor no válido en ${e.columna}` });
@@ -407,6 +443,11 @@ async function guardar(req, res) {
       }
     }
 
+    /* Solo los extras con columna en la BD; los de soloCodigo, vacíos en las filas de otro código */
+    const conColumna = new Set((await extrasConColumna(pool, cat)).map(e => e.columna));
+    const extrasBd = extras.filter(e => conColumna.has(e.columna))
+      .map(e => (e.soloCodigo && codigo !== e.soloCodigo ? Object.assign({}, e, { valor: null }) : e));
+
     const request = pool.request()
       .input('id', sql.Int, id)
       .input('codigo', sql.VarChar(50), codigo)
@@ -416,8 +457,8 @@ async function guardar(req, res) {
       request.input('valor', sql.Decimal(10, 2), valor);
       columnas.push('valor');
     }
-    extras.forEach(e => {
-      request.input(e.columna, e.entero ? sql.Int : sql.VarChar(e.max), e.valor);
+    extrasBd.forEach(e => {
+      request.input(e.columna, e.entero ? sql.Int : e.decimal ? sql.Decimal(10, 2) : sql.VarChar(e.max), e.valor);
       columnas.push(e.columna);
     });
 
@@ -1157,7 +1198,7 @@ async function copiar(req, res) {
   if (origen === destino) return res.status(400).send({ message: 'Elija otro del que copiar' });
 
   /* Columnas que se copian (el padre y el orden se ponen aparte; el código se conserva: es único dentro del padre) */
-  const columnas = ['codigo', 'nombre', 'nombre_pt'].concat(cat.valor ? ['valor'] : [], (cat.extras || []).map(e => e.columna), ['activo']);
+  let columnas = ['codigo', 'nombre', 'nombre_pt'].concat(cat.valor ? ['valor'] : [], ['activo']);
   /* Ya lo tiene si coincide el código, el nombre (no vacío) o el valor */
   const repetido = ['d.codigo = o.codigo', 'd.nombre = o.nombre'].concat(cat.valor ? ['d.valor = o.valor'] : []).join(' or ');
 
@@ -1167,6 +1208,8 @@ async function copiar(req, res) {
     const padres = await pool.request().input('origen', sql.Int, origen).input('destino', sql.Int, destino)
       .query(`select id from dbo.${cat.tablaPadre} where id in (@origen, @destino)`);
     if (padres.recordset.length !== 2) return res.status(400).send({ message: 'El origen o el destino no existen' });
+    /* Los extras (hex, ancho mínimo del motor...) también, si su columna existe */
+    columnas = columnas.concat((await extrasConColumna(pool, cat)).map(e => e.columna));
 
     const c1 = await conC1(pool);
     transaction = new sql.Transaction(pool);
