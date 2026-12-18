@@ -12,6 +12,8 @@ import { ToastrService } from 'ngx-toastr';
  * Enrollable (sqlAccionamientos/42): las medidas son por perfil + tejido + SISTEMA. Se elige el sistema arriba y solo
  * se editan las de los tejidos que están en él; sin sistema elegido no se ven medidas. "Copiar medidas de" trae las de
  * otro perfil y/o sistema (POST .../tejidos/ENR/copiar_medidas). La visibilidad y los nombres siguen siendo por tejido.
+ * Con un sistema elegido, "Solo los de este sistema" (marcado por defecto) deja en la lista sus tejidos, y se avisa de los
+ * que el perfil no ve y de si el perfil no tiene visible el sistema (sistemas[].visible_perfil).
  */
 @Component({
     selector: 'app-acc-perfil-tejidos',
@@ -41,11 +43,25 @@ export class AccPerfilTejidosComponent implements OnChanges {
     perfiles: any[] = [];
     origenPerfil: number = null;
     origenSistema: number = null;
+    /* Con un sistema elegido: la lista solo con sus tejidos */
+    soloSistema = true;
 
     get porSistema(): boolean { return this.producto === 'ENR'; }
     /* Hay medidas que editar en esta fila (en el enrollable, si el tejido está en el sistema elegido) */
     conMedidas(f: any): boolean { return !this.porSistema || (!!this.sistema && f.en_sistema === true); }
     get sistemaSel(): any { return this.sistemas.find(x => x.id === this.sistema) || null; }
+    /* Hay un sistema elegido y la lista se filtra por él */
+    get filtraSistema(): boolean { return this.porSistema && !!this.sistemaSel && this.soloSistema; }
+    /* Tejidos del sistema elegido: cuántos hay y cuántos no ve el perfil */
+    get delSistema(): number { return this.filas.filter(f => f.en_sistema === true).length; }
+    get ocultosSistema(): number { return this.filas.filter(f => f.en_sistema === true && !f.visible).length; }
+
+    /* Aviso de los tejidos del sistema que el perfil no ve: deja la lista solo con ellos */
+    verOcultosSistema() {
+        this.soloSistema = true;
+        this.filtroEstado = 'no';
+        this.agrupar();
+    }
 
     constructor(private service: HaruService, private toaster: ToastrService) { }
 
@@ -105,7 +121,9 @@ export class AccPerfilTejidosComponent implements OnChanges {
     agrupar() {
         const b = this.buscar.trim().toLowerCase();
         const porSerie = new Map<string, any>();
+        const soloDelSistema = this.filtraSistema;
         this.filas.forEach(f => {
+            if (soloDelSistema && f.en_sistema !== true) { return; }
             if (this.filtroEstado === 'si' && !f.visible) { return; }
             if (this.filtroEstado === 'no' && f.visible) { return; }
             if (b && ![f.nombre, f.color, f.tipo, f.cod_solupyme, f.nombre_es, f.color_es]

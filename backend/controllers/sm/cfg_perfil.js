@@ -741,10 +741,15 @@ async function admin_tejidos(req, res) {
     let medidasDe = (f, p) => p;
     let extra = {};
     if (producto === 'ENR') {
-      const sistemas = (await pool.request().query(`
-        select s.id, s.nombre, s.activo, count(st.tejido) as tejidos from dbo.SOL_ACC_SISTEMA s
+      /* visible_perfil: si el perfil ve el sistema (su casilla en Accionamientos o, sin ella, la política de novedades) */
+      const sistemas = (await pool.request().input('perfil', sql.Int, perfilId).query(`
+        select s.id, s.nombre, s.activo, count(st.tejido) as tejidos,
+               (select top 1 cast(po.visible as int) from dbo.CFG_PERFIL_OPCION po
+                where po.perfil_id = @perfil and po.catalogo = 'sistemas' and po.opcion_id = s.id) as visible_opcion
+        from dbo.SOL_ACC_SISTEMA s
         left join dbo.SOL_ACC_SISTEMA_TEJIDO st on st.sistema_id = s.id
-        group by s.id, s.nombre, s.activo, s.orden order by s.orden, s.nombre`)).recordset;
+        group by s.id, s.nombre, s.activo, s.orden order by s.orden, s.nombre`)).recordset
+        .map(({ visible_opcion, ...x }) => Object.assign(x, { visible_perfil: visible_opcion === null ? porDefecto : visible_opcion === 1 }));
       const sistema = entero(req.query && req.query.sistema);
       const enSistema = new Set();
       const porTejido = new Map();
