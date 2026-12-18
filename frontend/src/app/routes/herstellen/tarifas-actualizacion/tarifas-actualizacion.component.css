@@ -84,6 +84,23 @@
   width: 95%;
 }
 
+.tabla-articulos {
+  max-height: 150px;
+}
+
+.buscador-articulos {
+  border: 1px solid #dde3ec;
+  border-radius: 4px;
+  padding: 8px;
+  margin-bottom: 10px;
+  background: #fbfcfe;
+}
+
+.tipo-actualizacion label {
+  font-weight: bold;
+  cursor: pointer;
+}
+
 .lista-idrow {
   height: 300px;
   font-family: monospace;
