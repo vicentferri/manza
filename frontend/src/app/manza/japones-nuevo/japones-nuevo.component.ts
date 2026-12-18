@@ -279,8 +279,8 @@ export class JaponesNuevoComponent implements OnChanges {
       elige como en su configurador de siempre (tejido y color, sin tipo de tejido) */
    get conRejilla(): boolean { return !!(this.opc && this.opc.rejilla); }
 
-   /* Con rejilla, todos los tejidos van en un único "tipo" que se elige solo (el desplegable no se ve) */
-   etiquetaTipo(t: any): string { return this.conRejilla ? 'Tejidos' : (t.tipo || 'Sin tipo'); }
+   /* Tipo del maestro de tejidos, también con rejilla (Leroy), como el filtro del configurador antiguo */
+   etiquetaTipo(t: any): string { return t.tipo || 'Sin tipo'; }
 
    /* C1 de Leroy ('C1 0001234', céntimos) de un importe ya calculado por el servidor */
    c1Texto(valor: any): string {

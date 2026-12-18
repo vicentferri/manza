@@ -68,8 +68,7 @@
             No hay tejidos disponibles{{ impresion ? ' con impresión digital' : '' }} para el Cajón ZIP. Márquelos en Configuración → Productos → Cajón ZIP → Tejido.
          </div>
          <div class="row">
-            <!-- con rejilla del cliente (Leroy) no se elige el tipo: se elige solo -->
-            <div class="col-md-3 col-6 form-group" *ngIf="!conRejilla">
+            <div class="col-md-3 col-6 form-group">
                <label>{{ "TIPO DE TEJIDO" | translate }}</label>
                <select class="form-control form-control-sm" [(ngModel)]="tipoTejido" [ngModelOptions]="{ standalone: true }" (change)="cambiarTipoTejido()">
                   <option value="">Seleccionar</option>
