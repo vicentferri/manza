@@ -89,20 +89,40 @@ function datosArticulos(body) {
   return { quitar, anadir, solo };
 }
 
-/* POST /tarifas_act/articulos { ids: [...] } — datos de los artículos elegidos (para la pantalla) */
+/* Códigos de Solupyme sin repetidos: sin espacios en los bordes y sin vacíos (los ceros a la izquierda cuentan) */
+function listaCodigos(lista) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  return lista.map(c => String(c == null ? '' : c).trim()).filter(c => {
+    const k = c.toUpperCase();
+    if (!c || c.length > 50 || vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+}
+
+/* POST /tarifas_act/articulos { ids: [...] } o { codigos: [...] } — datos de los artículos elegidos (para la
+   pantalla). Por código de Solupyme la búsqueda es exacta (mayúsculas y espacios de los bordes no cuentan) */
 async function articulos(req, res) {
-  const ids = listaArticulos((req.body || {}).ids);
-  if (!ids) return res.status(200).send([]);
+  const body = req.body || {};
+  const ids = listaArticulos(body.ids);
+  const codigos = listaCodigos(body.codigos).slice(0, 500);
+  if (!ids && !codigos.length) return res.status(200).send([]);
   try {
     const pool = await sql.connect();
-    const r = await pool.request().input('ids', sql.VarChar(4000), ids).query(`
+    const peticion = pool.request().input('ids', sql.VarChar(4000), ids);
+    codigos.forEach((c, i) => peticion.input('c' + i, sql.VarChar(50), c));
+    const filtro = codigos.length
+      ? `ltrim(rtrim(a.COD_SOLUPYME)) in (${codigos.map((c, i) => '@c' + i).join(', ')})`
+      : `a.IDROW in (select try_cast(data as int) from dbo.string_to_table(@ids, ','))`;
+    const r = await peticion.query(`
       select a.IDROW as articulo, a.COD_SOLUPYME as cod_solupyme, a.DESCRIPCION as descripcion, a.TIPOCALCULO as tipocalculo,
              tc.descripcion as tipocalculo_nombre, u.descripcion as unidad, a.PRECIO_COSTE1 as precio, isnull(a.VERTICAL, 0) as vertical,
              (select count(distinct l.idrow) from dbo.SOL_TARIFAS_SIMULATE_LINES l where l.articulo = a.IDROW) as en_tarifas
-      from (select distinct try_cast(data as int) as id from dbo.string_to_table(@ids, ',')) x
-      join dbo.ARTICULOS a on a.IDROW = x.id
+      from dbo.ARTICULOS a
       left join dbo.SOL_ARTICULOS_TIPOCALCULO tc on tc.idrow = a.TIPOCALCULO
       left join dbo.SOL_ARTICULOS_UNIDADES u on u.unidad = a.UNIDAD1
+      where ${filtro}
       order by a.IDROW`);
     res.status(200).send(r.recordset);
   } catch (err) {

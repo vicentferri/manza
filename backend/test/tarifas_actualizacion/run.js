@@ -174,6 +174,14 @@ async function main() {
     r = await E.llamar(C.articulos, { body: { ids: [2295, 2294, 'x', 2295] }, user: usuario });
     ok(r.status === 200 && r.data.length === 2 && r.data.every(a => a.tipocalculo_nombre === 'Metro Lineal' && a.en_tarifas > 0),
       'datos de los artículos elegidos (2, Metro Lineal): ' + (r.data || []).map(a => a.articulo + ' ' + a.tipocalculo_nombre));
+    /* Por código de Solupyme: exacto (los ceros cuentan), sin mayúsculas ni espacios de los bordes; admite comas dentro */
+    const conComa = await E.valor(`select top 1 COD_SOLUPYME from ARTICULOS where COD_SOLUPYME like '%,%' order by IDROW`);
+    const conEspacio = await E.valor(`select top 1 ltrim(rtrim(COD_SOLUPYME)) from ARTICULOS where ltrim(rtrim(COD_SOLUPYME)) like '%[a-z] %' order by IDROW`);
+    r = await E.llamar(C.articulos, { body: { codigos: [' 00220 ', '00001', '220', '00220', conComa, conEspacio.toLowerCase(), ''] }, user: usuario });
+    const porCodigo = (r.data || []).map(a => a.cod_solupyme.trim());
+    ok(r.status === 200 && r.data.length === 4 && r.data[0].articulo === 2294 && r.data[1].articulo === 2295,
+      'por código: 00220 y 00001 (2295 y 2294), «220» no, repetido una vez: ' + porCodigo.join(' | '));
+    ok(porCodigo.indexOf(conComa.trim()) >= 0 && porCodigo.indexOf(conEspacio) >= 0, 'por código: con coma (' + conComa + ') y con espacio en minúsculas (' + conEspacio + ')');
     const base = { tipo: 'ARTICULOS', idrows: idsArt };
     r = await E.llamar(C.validar, { body: Object.assign({}, base, { quitar: [], anadir: [] }), user: usuario });
     ok(r.status === 400 && /al menos un artículo/.test(r.data.message), 'sin artículos → 400');

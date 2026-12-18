@@ -61,7 +61,7 @@ export class TarifasActualizacionComponent implements OnDestroy {
   soloSustituir = false;
   quitar: any[] = [];             // artículos a quitar (datos de /tarifas_act/articulos)
   anadir: any[] = [];             // artículos a añadir
-  idArticulo = '';                // idrow tecleados para añadir a una lista sin usar el buscador
+  codigoArticulo = '';            // códigos de Solupyme tecleados para añadir a una lista sin usar el buscador
   buscadorVisible = false;
   sinCambios: any[] = [];         // revisión: tarifas en las que no hay nada que quitar ni añadir
   @ViewChild('buscador', { static: false }) buscador!: SearchArtikelComponent;
@@ -96,7 +96,7 @@ export class TarifasActualizacionComponent implements OnDestroy {
     this.soloSustituir = false;
     this.quitar = [];
     this.anadir = [];
-    this.idArticulo = '';
+    this.codigoArticulo = '';
     this.buscadorVisible = false;
     this.sinCambios = [];
     this.modalActualizacion.show();
@@ -108,23 +108,34 @@ export class TarifasActualizacionComponent implements OnDestroy {
     return this.tipo === 'ARTICULOS';
   }
 
-  /* Pide los datos de los artículos y los pone en la lista de quitar ('Q') o de añadir ('A') */
-  private anadirArticulos(destino: 'Q' | 'A', ids: number[]) {
+  /* Pide los datos de los artículos (por idrow o por código de Solupyme) y los pone en la lista de quitar ('Q')
+     o de añadir ('A') */
+  private anadirArticulos(destino: 'Q' | 'A', ids: number[], codigos: string[] = []) {
     ids = (ids || []).map(Number).filter(n => n > 0);
-    if (!ids.length) {
+    if (!ids.length && !codigos.length) {
       this.toaster.warning('No has elegido ningún artículo', 'Cambio de artículos');
       return;
     }
-    this.service.HTTP_Post('/sm/tarifas_act/articulos', JSON.stringify({ ids })).subscribe(
+    const body = codigos.length ? { codigos } : { ids };
+    this.service.HTTP_Post('/sm/tarifas_act/articulos', JSON.stringify(body)).subscribe(
       (data: any[]) => {
         const lista = destino === 'Q' ? this.quitar : this.anadir;
         const otra = destino === 'Q' ? this.anadir : this.quitar;
-        const encontrados = new Set((data || []).map(a => Number(a.articulo)));
-        const noExisten = ids.filter(id => !encontrados.has(id));
-        if (noExisten.length) { this.toaster.warning('No existen: ' + noExisten.join(', '), 'Cambio de artículos'); }
+        let noExisten: string[];
+        if (codigos.length) {
+          const encontrados = new Set((data || []).map(a => String(a.cod_solupyme || '').trim().toUpperCase()));
+          noExisten = codigos.filter(c => !encontrados.has(c.toUpperCase()));
+        } else {
+          const encontrados = new Set((data || []).map(a => Number(a.articulo)));
+          noExisten = ids.filter(id => !encontrados.has(id)).map(String);
+        }
+        if (noExisten.length) {
+          this.toaster.warning('No existe' + (noExisten.length > 1 ? 'n' : '') + ': ' + noExisten.join('; ')
+            + (codigos.length ? ' (el código tiene que ser exacto, con sus ceros a la izquierda)' : ''), 'Cambio de artículos');
+        }
         (data || []).forEach(a => {
           if (otra.some(o => o.articulo === a.articulo)) {
-            this.toaster.warning(a.articulo + ' ya está en la otra lista', 'Cambio de artículos');
+            this.toaster.warning(String(a.cod_solupyme || a.articulo).trim() + ' ya está en la otra lista', 'Cambio de artículos');
           } else if (!lista.some(o => o.articulo === a.articulo)) {
             lista.push(a);
           }
@@ -139,10 +150,19 @@ export class TarifasActualizacionComponent implements OnDestroy {
     this.buscador.clearSelection();
   }
 
-  porId(destino: 'Q' | 'A') {
-    const ids = String(this.idArticulo || '').split(/[\s,;]+/).filter(v => /^\d+$/.test(v)).map(Number);
-    this.anadirArticulos(destino, ids);
-    this.idArticulo = '';
+  /* Códigos de Solupyme separados por punto y coma o uno por línea (columna de Excel). No se separa por comas
+     ni espacios: hay códigos que los llevan dentro (03905,03905, 2.VOLO S-R) */
+  porCodigo(destino: 'Q' | 'A') {
+    const vistos = new Set<string>();
+    const codigos = String(this.codigoArticulo || '').split(/[;\r\n\t]+/).map(c => c.trim()).filter(c => {
+      const k = c.toUpperCase();
+      if (!c || vistos.has(k)) { return false; }
+      vistos.add(k);
+      return true;
+    });
+    if (!codigos.length) { return; }
+    this.anadirArticulos(destino, [], codigos);
+    this.codigoArticulo = '';
   }
 
   sacarDeLista(lista: any[], a: any) {

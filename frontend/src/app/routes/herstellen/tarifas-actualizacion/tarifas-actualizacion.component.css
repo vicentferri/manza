@@ -96,6 +96,11 @@
   background: #fbfcfe;
 }
 
+.codigo-articulo textarea {
+  width: 200px;
+  resize: vertical;
+}
+
 .tipo-actualizacion label {
   font-weight: bold;
   cursor: pointer;
